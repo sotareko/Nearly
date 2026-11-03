@@ -1313,6 +1313,8 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: ""
 
       - name: Set up JDK for build
         uses: actions/setup-java@v4
