@@ -3,6 +3,12 @@
     package="com.melnikgames.rave">
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <queries>
         <intent>
             <action android:name="android.view.InputMethod" />
@@ -103,5 +109,9 @@
             android:exported="false"
             android:theme="@style/Theme.Nearly" />
         <activity android:name=".CropActivity" android:exported="false" android:theme="@android:style/Theme.Black.NoTitleBar" />
+        <service
+            android:name=".VoiceService"
+            android:exported="false"
+            android:foregroundServiceType="microphone" />
     </application>
 </manifest>

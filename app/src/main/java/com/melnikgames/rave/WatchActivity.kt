@@ -59,6 +59,7 @@ class WatchActivity : BaseActivity() {
     internal val wPip = WatchPip(this)
     internal val wRestore = WatchRestore(this)
     internal val wSend = WatchSend(this)
+    internal val wVoice = WatchVoice(this)
     init {
         lifecycle.addObserver(wPip.observer)
     }
@@ -114,6 +115,7 @@ class WatchActivity : BaseActivity() {
         b.btnSend.setOnClickListener { wChat.sendMessage() }
         b.btnSend.setOnLongClickListener { StickerLog.show(this@WatchActivity); true }
         wMedia.setupPhotoButton()
+        wVoice.bind()
         wTyping.setupTypingAndRead()
         wStyle.setupGradientToggle()
         wSend.setupTelegramSend()
@@ -183,6 +185,7 @@ class WatchActivity : BaseActivity() {
     }
     override fun onDestroy() {
         super.onDestroy()
+        if (::b.isInitialized) wVoice.onDestroy(isFinishing)
         if (::b.isInitialized) b.reactionFx.clear()
     }
     private fun attach() {
@@ -263,6 +266,7 @@ class WatchActivity : BaseActivity() {
         wPlayer.destroyPlayer()
     }
     private fun leaveRoom() {
+        wVoice.leave()
         RoomRestore.clear(this)
         if (uid.isNotEmpty()) {
             Fb.room(roomId).child("presence").child(uid).removeValue()

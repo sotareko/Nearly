@@ -1,102 +1,86 @@
-name: Build debug APK
+name: Build APK
 
 on:
   push:
-    branches: [main, master]
   workflow_dispatch:
 
 permissions:
   contents: write
 
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v4
 
-      - uses: actions/setup-java@v4
+      - name: Pick JDK for this Gradle
+        id: jdk
+        run: |
+          jdk=11
+          if [ -f gradle/wrapper/gradle-wrapper.properties ]; then
+            major=$(grep -o 'gradle-[0-9]*' gradle/wrapper/gradle-wrapper.properties | head -1 | grep -o '[0-9]*')
+            if [ "${major:-0}" -ge 8 ]; then jdk=17; fi
+          fi
+          echo "version=$jdk" >> "$GITHUB_OUTPUT"
+
+      - name: Set up JDK
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '11'
+          java-version: ${{ steps.jdk.outputs.version }}
 
-      - uses: actions/cache@v4
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Gradle (если в проекте нет gradlew)
+        if: ${{ hashFiles('gradlew') == '' }}
+        uses: gradle/actions/setup-gradle@v4
         with:
-          path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
-          key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle', '**/gradle-wrapper.properties') }}
-          restore-keys: |
-            gradle-${{ runner.os }}-
+          gradle-version: 6.7.1
 
-      - name: Android SDK
+      - name: Fixed debug keystore (если лежит debug.keystore в корне)
         run: |
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager "platforms;android-34" "build-tools;29.0.2" "build-tools;34.0.0" > /dev/null || true
-
-      - name: Secrets to files
-        env:
-          GSJ: ${{ secrets.GOOGLE_SERVICES_JSON }}
-          ADMIN: ${{ secrets.ADMIN_UID }}
-          KS: ${{ secrets.DEBUG_KEYSTORE_B64 }}
-        run: |
-          if [ -n "$GSJ" ]; then printf '%s' "$GSJ" > app/google-services.json; fi
-          {
-            echo "sdk.dir=$ANDROID_HOME"
-            echo "admin.uid=$ADMIN"
-          } > local.properties
-          if [ -f ci/debug.keystore ]; then
+          if [ -f debug.keystore ]; then
             mkdir -p ~/.android
-            cp ci/debug.keystore ~/.android/debug.keystore
-          fi
-          if [ -n "$KS" ]; then
-            mkdir -p ~/.android
-            printf '%s' "$KS" | base64 -d > ~/.android/debug.keystore
+            cp debug.keystore ~/.android/debug.keystore
+            echo "Используется debug.keystore из репозитория"
           fi
 
-      - name: Build
+      - name: Build debug APK
         run: |
-          set -o pipefail
-          if [ ! -f ./gradlew ]; then echo "gradlew не найден: закоммить gradlew и папку gradle/"; exit 1; fi
-          chmod +x ./gradlew
-          AAPT2="$ANDROID_HOME/build-tools/34.0.0/aapt2"
-          EXTRA=""
-          if [ -x "$AAPT2" ]; then EXTRA="-Pandroid.aapt2FromMavenOverride=$AAPT2"; fi
-          ./gradlew assembleDebug --no-daemon --stacktrace $EXTRA 2>&1 | tee build.log
-
-      - name: Publish APK to branch apk
-        if: success()
-        env:
-          GH: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          APK=$(ls app/build/outputs/apk/debug/*.apk | head -1)
-          mkdir /tmp/pub
-          cp "$APK" /tmp/pub/rave.apk
-          cd /tmp/pub
-          git init -q -b apk
-          git config user.name github-actions
-          git config user.email actions@github.com
-          git add -f rave.apk
-          git commit -q -m "OK $GITHUB_SHA"
-          git push -q -f "https://x-access-token:${GH}@github.com/${GITHUB_REPOSITORY}.git" apk
-
-      - name: Publish error log to branch apk
-        if: failure()
-        env:
-          GH: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          mkdir /tmp/pub
-          cd /tmp/pub
-          if [ -f "$GITHUB_WORKSPACE/build.log" ]; then
-            tail -n 100 "$GITHUB_WORKSPACE/build.log" > error.txt
-            echo "=================== ПРИЧИНА ===================" >> error.txt
-            grep -m1 -A12 "What went wrong" "$GITHUB_WORKSPACE/build.log" >> error.txt || true
+          if [ -f ./gradlew ]; then
+            chmod +x ./gradlew
+            ./gradlew --no-daemon --stacktrace assembleDebug
           else
-            echo "Сборка упала до запуска Gradle. Открой лог во вкладке Actions." > error.txt
+            gradle --no-daemon --stacktrace assembleDebug
           fi
-          git init -q -b apk
-          git config user.name github-actions
-          git config user.email actions@github.com
-          git add -f error.txt
-          git commit -q -m "FAIL $GITHUB_SHA"
-          git push -q -f "https://x-access-token:${GH}@github.com/${GITHUB_REPOSITORY}.git" apk
+
+      - name: Upload APK
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Nearly-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+      - name: Email me the result (comment with @mention)
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "${{ job.status }}" = "success" ]; then
+            ICON="✅"; TXT="сборка прошла успешно, APK лежит в Artifacts"
+          elif [ "${{ job.status }}" = "cancelled" ]; then
+            ICON="⚠️"; TXT="сборка отменена"
+          else
+            ICON="❌"; TXT="сборка упала, смотри лог"
+          fi
+          URL="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          gh api "repos/${{ github.repository }}/commits/${{ github.sha }}/comments" \
+            -f body="@${{ github.actor }} ${ICON} Nearly: ${TXT}. ${URL}" >/dev/null || echo "не удалось оставить комментарий"

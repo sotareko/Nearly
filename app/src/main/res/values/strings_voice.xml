@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="voice_btn">Голосовой чат</string>
+    <string name="voice_you">Вы</string>
+    <string name="voice_guest">Гость</string>
+    <string name="voice_mute">Выключить микрофон</string>
+    <string name="voice_unmute">Включить микрофон</string>
+    <string name="voice_speaker">Громкая связь</string>
+    <string name="voice_leave">Выйти из голоса</string>
+    <string name="voice_mic_denied">Нужен доступ к микрофону, чтобы говорить в комнате</string>
+    <string name="voice_full">В голосовом чате уже максимум участников (%1$d)</string>
+    <string name="voice_denied_db">Нет доступа к голосовому чату. Обнови правила Firebase (ветка voice)</string>
+    <string name="voice_error">Голос: %1$s</string>
+    <string name="voice_notif_channel">Голосовой чат</string>
+    <string name="voice_notif_title">Голосовой чат Nearly</string>
+    <string name="voice_notif_text">Микрофон включён в комнате %1$s</string>
+    <string name="voice_notif_stop">Выйти</string>
+</resources>
