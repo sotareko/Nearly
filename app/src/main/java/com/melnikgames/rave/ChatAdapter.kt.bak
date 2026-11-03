@@ -1,0 +1,225 @@
+package com.melnikgames.rave
+
+import android.app.Dialog
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.util.Base64
+import android.util.LruCache
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.widget.GridLayout
+import android.widget.ImageView
+import android.widget.TextView
+import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.melnikgames.rave.databinding.ItemMessageInBinding
+import com.melnikgames.rave.databinding.ItemMessageOutBinding
+import com.melnikgames.rave.databinding.ItemMessageSystemBinding
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+class ChatAdapter(
+    private val myUid: () -> String,
+    private val onReact: (String, String, String?) -> Unit
+) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+
+    companion object {
+        // НОВЫЙ НАБОР РЕАКЦИЙ (35 эмодзи)
+        private val REACTIONS = arrayOf(
+            "❤️", "💞", "💘", "❤️‍🔥", "😘", "😍", "🥰", "🤗", "🫶",
+            "😔", "😞", "😣", "😭", "😠", "😤", "😡",
+            "👍", "👎", "🍌", "👅", "😝", "😏", "😒", "🥺", "🥹", "😨", "🫳",
+            "🌲", "🌹", "🍔", "🌟", "🔥", "🏅", "💍", "✂️"
+        )
+        private const val GRID_COLUMNS = 7
+        private const val TYPE_IN = 0
+        private const val TYPE_OUT = 1
+        private const val TYPE_SYSTEM = 2
+    }
+
+    private val items = ArrayList<ChatMessage>()
+    private val timeFormat = SimpleDateFormat("HH:mm", Locale.getDefault())
+
+    private val stickerCache = object : LruCache<String, Bitmap>(8 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount
+    }
+
+    fun add(m: ChatMessage) {
+        items.add(m)
+        notifyItemInserted(items.size - 1)
+    }
+
+    fun addSystem(text: String) {
+        add(ChatMessage("", "", "", text, System.currentTimeMillis(), null, emptyMap(), true))
+    }
+
+    fun updateReactions(id: String, reactions: Map<String, String>) {
+        if (id.isEmpty()) return
+        val idx = items.indexOfFirst { it.id == id }
+        if (idx < 0) return
+        val old = items[idx]
+        if (old.reactions == reactions) return
+        items[idx] = old.copy(reactions = reactions)
+        notifyItemChanged(idx)
+    }
+
+    fun clear() {
+        items.clear()
+        stickerCache.evictAll()
+        notifyDataSetChanged()
+    }
+
+    class InHolder(val b: ItemMessageInBinding) : RecyclerView.ViewHolder(b.root)
+    class OutHolder(val b: ItemMessageOutBinding) : RecyclerView.ViewHolder(b.root)
+    class SystemHolder(val b: ItemMessageSystemBinding) : RecyclerView.ViewHolder(b.root)
+
+    override fun getItemViewType(position: Int): Int {
+        val m = items[position]
+        return when {
+            m.system -> TYPE_SYSTEM
+            m.uid == myUid() -> TYPE_OUT
+            else -> TYPE_IN
+        }
+    }
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
+        val inflater = LayoutInflater.from(parent.context)
+        return when (viewType) {
+            TYPE_OUT -> OutHolder(ItemMessageOutBinding.inflate(inflater, parent, false))
+            TYPE_SYSTEM -> SystemHolder(ItemMessageSystemBinding.inflate(inflater, parent, false))
+            else -> InHolder(ItemMessageInBinding.inflate(inflater, parent, false))
+        }
+    }
+
+    override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
+        val m = items[position]
+        val time = if (m.ts > 0) timeFormat.format(Date(m.ts)) else ""
+        when (holder) {
+            is InHolder -> {
+                Avatars.bind(holder.b.imgAvatar, m.uid, m.name)
+                holder.b.txtName.text = m.name
+                bindContent(holder.b.txtText, holder.b.imgSticker, m)
+                bindReactions(holder.b.txtReactions, m)
+                holder.b.txtTime.text = time
+                bindLongClick(holder.itemView, m)
+            }
+            is OutHolder -> {
+                bindContent(holder.b.txtText, holder.b.imgSticker, m)
+                bindReactions(holder.b.txtReactions, m)
+                holder.b.txtTime.text = time
+                bindLongClick(holder.itemView, m)
+            }
+            is SystemHolder -> {
+                holder.b.txtSystem.text = m.text
+            }
+        }
+    }
+
+    private fun bindLongClick(v: View, m: ChatMessage) {
+        if (m.id.isEmpty()) { v.setOnLongClickListener(null); v.isLongClickable = false; return }
+        val id = m.id
+        v.setOnLongClickListener { showPicker(v.context, id); true }
+    }
+
+    /**
+     * Попап выбора реакции — MaterialAlertDialogBuilder, как у попапа приглашения.
+     * Эмодзи в GridLayout (7 колонок), внизу кнопка «Отмена».
+     */
+    private fun showPicker(ctx: Context, id: String) {
+        val density = ctx.resources.displayMetrics.density
+        val pad = (16 * density).toInt()
+        val cell = (46 * density).toInt()
+
+        // ripple из темы (атрибут нельзя передавать в setBackgroundResource напрямую)
+        val tvRipple = TypedValue()
+        ctx.theme.resolveAttribute(
+            android.R.attr.selectableItemBackgroundBorderless, tvRipple, true
+        )
+
+        val grid = GridLayout(ctx).apply {
+            columnCount = GRID_COLUMNS
+            setPadding(pad, pad / 2, pad, pad / 2)
+        }
+
+        var dialog: Dialog? = null
+
+        for (e in REACTIONS) {
+            val tv = TextView(ctx).apply {
+                text = e
+                textSize = 30f
+                gravity = Gravity.CENTER
+                layoutParams = GridLayout.LayoutParams(
+                    GridLayout.spec(GridLayout.UNDEFINED, 1f),
+                    GridLayout.spec(GridLayout.UNDEFINED, 1f)
+                ).apply {
+                    width = 0
+                    height = cell
+                }
+                if (tvRipple.resourceId != 0) setBackgroundResource(tvRipple.resourceId)
+                isClickable = true
+                isFocusable = true
+            }
+            tv.setOnClickListener {
+                dialog?.dismiss()
+                val mine = items.firstOrNull { it.id == id }?.reactions?.get(myUid())
+                onReact(id, e, mine)
+            }
+            grid.addView(tv)
+        }
+
+        dialog = MaterialAlertDialogBuilder(ctx)
+            .setTitle(R.string.reactions_title)
+            .setView(grid)
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun bindReactions(tv: TextView, m: ChatMessage) {
+        if (m.reactions.isEmpty()) { tv.visibility = View.GONE; return }
+        val counts = LinkedHashMap<String, Int>()
+        for (e in m.reactions.values) counts[e] = (counts[e] ?: 0) + 1
+        val sb = StringBuilder()
+        for ((e, c) in counts) {
+            if (sb.isNotEmpty()) sb.append("  ")
+            sb.append(e).append(' ').append(c)
+        }
+        tv.text = sb.toString()
+        tv.visibility = View.VISIBLE
+    }
+
+    private fun bindContent(txt: TextView, img: ImageView, m: ChatMessage) {
+        val sticker = m.stickerBase64
+        if (sticker != null) {
+            val bmp = decodeSticker(m.id, sticker)
+            if (bmp != null) {
+                img.setImageBitmap(bmp); img.visibility = View.VISIBLE; txt.visibility = View.GONE
+            } else {
+                img.setImageDrawable(null); img.visibility = View.GONE
+                txt.text = txt.context.getString(R.string.sticker_label); txt.visibility = View.VISIBLE
+            }
+        } else {
+            img.setImageDrawable(null); img.visibility = View.GONE
+            txt.text = m.text; txt.visibility = View.VISIBLE
+        }
+    }
+
+    private fun decodeSticker(id: String, base64: String): Bitmap? {
+        if (id.isNotEmpty()) {
+            val cached = stickerCache.get(id)
+            if (cached != null) return cached
+        }
+        return try {
+            val bytes = Base64.decode(base64, Base64.DEFAULT)
+            val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+            if (bmp != null && id.isNotEmpty()) stickerCache.put(id, bmp)
+            bmp
+        } catch (e: Exception) { null }
+    }
+
+    override fun getItemCount(): Int = items.size
+}

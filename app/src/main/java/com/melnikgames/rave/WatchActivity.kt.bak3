@@ -1,0 +1,710 @@
+package com.melnikgames.rave
+
+import android.content.Intent
+import android.content.pm.ActivityInfo
+import android.graphics.Color
+import android.net.Uri
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.view.WindowManager
+import android.view.animation.LinearInterpolator
+import android.view.inputmethod.EditorInfo
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.SeekBar
+import android.widget.TextView
+import androidx.core.content.ContextCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.recyclerview.widget.LinearLayoutManager
+import com.google.firebase.database.ChildEventListener
+import com.google.firebase.database.DataSnapshot
+import com.google.firebase.database.DatabaseError
+import com.google.firebase.database.DatabaseReference
+import com.google.firebase.database.ServerValue
+import com.google.firebase.database.ValueEventListener
+import com.melnikgames.rave.databinding.ActivityWatchBinding
+
+class WatchActivity : BaseActivity() {
+
+    companion object {
+        const val TICKER_SPEED_DP_PER_SEC = 60f
+        const val TICKER_GAP_DP = 48f
+        const val STICKER_MAX_BASE64 = ChatEditText.MAX_BASE64_CHARS
+        const val PRESENCE_LEAVE_DELAY_MS = 3000L
+    }
+
+    override val closeEnter: Int get() = R.anim.fade_in
+    override val closeExit: Int get() = R.anim.slide_down
+
+    private lateinit var b: ActivityWatchBinding
+    private lateinit var store: Store
+    private lateinit var video: VideoInfo
+    private lateinit var roomId: String
+    private lateinit var adapter: ChatAdapter
+
+    private var uid: String = ""
+    private var started = false
+    private var attached = false
+
+    private var player: ExoPlayer? = null
+    private var userSeeking = false
+    private var serverOffset = 0L
+    private var lastAppliedAt = 0L
+    private var needInitialSync = true
+
+    private val pending = HashMap<String, Long>()
+    private var pendingTotal = 0L
+    private var onlineOthers: List<String> = emptyList()
+    private var lastTickAt = 0L
+    private var lastFlushAt = 0L
+
+    private val knownOthers = HashSet<String>()
+    private val pendingLeaves = HashMap<String, Runnable>()
+    private var presenceInitialized = false
+
+    private var isFullscreen = false
+    private var panelParent: ViewGroup? = null
+    private var panelIndex = 0
+    private var panelLp: ViewGroup.LayoutParams? = null
+    private var normalHeight = 0
+    private var normalWeight = 0f
+
+    private var initialChatLoaded = false
+    private var chatSession = 0
+    private val tickerQueue = java.util.ArrayDeque<String>()
+    private var tickerRunning = false
+    private var tickerFreeAt = 0L
+    private var activeTickers = 0
+
+    private val handler = Handler(Looper.getMainLooper())
+    private val removers = ArrayList<() -> Unit>()
+
+    private val tick = object : Runnable {
+        override fun run() {
+            updateUi()
+            accumulateStats()
+            handler.postDelayed(this, 500)
+        }
+    }
+
+    private val tickerNextRunnable = Runnable { runNextTicker() }
+
+    private val hideControlsRunnable = object : Runnable {
+        override fun run() {
+            if (userSeeking) {
+                handler.postDelayed(this, 1500)
+            } else {
+                hideControlsInFullscreen()
+            }
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        b = ActivityWatchBinding.inflate(layoutInflater)
+        setContentView(b.root)
+        store = Store(this)
+
+        val v = intent.getVideo()
+        val room = intent.getStringExtra("room")
+        if (v == null || room == null) {
+            finish()
+            return
+        }
+        video = v
+        roomId = room
+
+        b.txtRoomCode.text = roomId
+        b.txtOnlineCount.text = "1"
+
+        b.txtRoomCode.setOnClickListener {
+            val cm = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+            cm.setPrimaryClip(android.content.ClipData.newPlainText("Room Code", roomId))
+            toast("Код скопирован")
+        }
+
+        adapter = ChatAdapter(
+            myUid = { uid },
+            onReact = { msgId, emoji -> addReaction(msgId, emoji) }
+        )
+        b.recyclerChat.layoutManager = LinearLayoutManager(this).apply { stackFromEnd = true }
+        b.recyclerChat.adapter = adapter
+
+        b.btnLeave.setOnClickListener { leaveRoom() }
+
+        b.btnPlayPause.setOnClickListener {
+            val p = player ?: return@setOnClickListener
+            p.playWhenReady = !p.playWhenReady
+            publishState()
+            updateUi()
+            bumpControls()
+        }
+        b.btnRewind.setOnClickListener {
+            val p = player ?: return@setOnClickListener
+            p.seekTo(maxOf(0L, p.currentPosition - 10000L))
+            publishState()
+            bumpControls()
+        }
+        b.btnForward.setOnClickListener {
+            val p = player ?: return@setOnClickListener
+            val d = p.duration
+            val t = p.currentPosition + 10000L
+            p.seekTo(if (d > 0) minOf(t, d) else t)
+            publishState()
+            bumpControls()
+        }
+        b.seekBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
+                if (fromUser) b.txtCurrent.text = Util.formatTime(progress.toLong())
+            }
+            override fun onStartTrackingTouch(seekBar: SeekBar) { userSeeking = true }
+            override fun onStopTrackingTouch(seekBar: SeekBar) {
+                userSeeking = false
+                player?.seekTo(seekBar.progress.toLong())
+                publishState()
+                bumpControls()
+            }
+        })
+
+        b.btnSend.setOnClickListener { sendMessage() }
+        b.btnSend.setOnLongClickListener { StickerLog.show(this@WatchActivity); true }
+        b.editMessage.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_SEND) { sendMessage(); true } else false
+        }
+        b.editMessage.onStickerReceived = { base64 -> sendSticker(base64) }
+        b.editMessage.onStickerError = { resId -> toast(getString(resId)) }
+
+        b.btnFullscreen.setOnClickListener { setFullscreen(!isFullscreen) }
+        b.playerContainer.setOnClickListener {
+            if (!isFullscreen) return@setOnClickListener
+            if (b.panelControls.visibility == View.VISIBLE) {
+                handler.removeCallbacks(hideControlsRunnable)
+                hideControlsInFullscreen()
+            } else {
+                showControlsInFullscreen()
+            }
+        }
+        if (savedInstanceState?.getBoolean("fs") == true) {
+            setFullscreen(true)
+        }
+
+        Fb.withUid({ id ->
+            uid = id
+            if (started) attach()
+        }, { msg -> toast(msg) })
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean("fs", isFullscreen)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (!::video.isInitialized) return
+        started = true
+        if (isFullscreen) {
+            WindowInsetsControllerCompat(window, window.decorView)
+                .hide(WindowInsetsCompat.Type.systemBars())
+        }
+        if (uid.isNotEmpty()) attach()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        started = false
+        detach()
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onBackPressed() {
+        if (isFullscreen) setFullscreen(false) else leaveRoom()
+    }
+
+    private fun setFullscreen(on: Boolean) {
+        if (on == isFullscreen) return
+        isFullscreen = on
+        val controller = WindowInsetsControllerCompat(window, window.decorView)
+        if (on) {
+            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            b.topBar.visibility = View.GONE
+            b.chatArea.visibility = View.GONE
+
+            val lp = b.playerContainer.layoutParams as LinearLayout.LayoutParams
+            normalHeight = lp.height
+            normalWeight = lp.weight
+            lp.height = 0
+            lp.weight = 1f
+            b.playerContainer.layoutParams = lp
+
+            val panel = b.panelControls
+            val parent = panel.parent as ViewGroup
+            panelParent = parent
+            panelIndex = parent.indexOfChild(panel)
+            panelLp = panel.layoutParams
+            parent.removeView(panel)
+            b.playerContainer.addView(
+                panel,
+                FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    Gravity.BOTTOM
+                )
+            )
+            panel.setBackgroundColor(0xCC0E0A1F.toInt())
+
+            b.btnFullscreen.setImageResource(R.drawable.ic_fullscreen_exit)
+            controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller.hide(WindowInsetsCompat.Type.systemBars())
+            showControlsInFullscreen()
+        } else {
+            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            handler.removeCallbacks(hideControlsRunnable)
+
+            val panel = b.panelControls
+            (panel.parent as? ViewGroup)?.removeView(panel)
+            val parent = panelParent
+            if (parent != null) parent.addView(panel, panelIndex, panelLp)
+            panelParent = null
+            panel.visibility = View.VISIBLE
+            panel.setBackgroundColor(ContextCompat.getColor(this, R.color.surface))
+
+            val lp = b.playerContainer.layoutParams as LinearLayout.LayoutParams
+            lp.height = normalHeight
+            lp.weight = normalWeight
+            b.playerContainer.layoutParams = lp
+
+            b.topBar.visibility = View.VISIBLE
+            b.chatArea.visibility = View.VISIBLE
+            b.btnFullscreen.visibility = View.VISIBLE
+            b.btnFullscreen.setImageResource(R.drawable.ic_fullscreen)
+            b.tickerLayer.translationY = 0f
+            controller.show(WindowInsetsCompat.Type.systemBars())
+        }
+    }
+
+    private fun showControlsInFullscreen() {
+        if (!isFullscreen) return
+        b.panelControls.visibility = View.VISIBLE
+        b.btnFullscreen.visibility = View.VISIBLE
+        b.panelControls.post {
+            if (isFullscreen && b.panelControls.visibility == View.VISIBLE) {
+                b.tickerLayer.translationY = -b.panelControls.height.toFloat()
+            }
+        }
+        handler.removeCallbacks(hideControlsRunnable)
+        handler.postDelayed(hideControlsRunnable, 3500)
+    }
+
+    private fun hideControlsInFullscreen() {
+        if (!isFullscreen) return
+        b.panelControls.visibility = View.GONE
+        b.btnFullscreen.visibility = View.GONE
+        b.tickerLayer.translationY = 0f
+    }
+
+    private fun bumpControls() {
+        if (isFullscreen) showControlsInFullscreen()
+    }
+
+    private fun enqueueTicker(text: String) {
+        if (tickerQueue.size >= 20) tickerQueue.pollFirst()
+        tickerQueue.addLast(text)
+        if (!tickerRunning) {
+            tickerRunning = true
+            val wait = maxOf(0L, tickerFreeAt - SystemClock.uptimeMillis())
+            handler.postDelayed(tickerNextRunnable, wait)
+        }
+    }
+
+    private fun runNextTicker() {
+        val layer = b.tickerLayer
+        val text = tickerQueue.pollFirst()
+        if (text == null) {
+            tickerRunning = false
+            if (activeTickers <= 0) layer.visibility = View.GONE
+            return
+        }
+        layer.visibility = View.VISIBLE
+        if (layer.width == 0) {
+            tickerQueue.addFirst(text)
+            handler.postDelayed(tickerNextRunnable, 100)
+            return
+        }
+
+        val density = resources.displayMetrics.density
+        val tv = TextView(this)
+        tv.text = text
+        tv.setTextColor(Color.WHITE)
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+        tv.isSingleLine = true
+        tv.gravity = Gravity.CENTER_VERTICAL
+        tv.setShadowLayer(4f, 0f, 1f, Color.BLACK)
+        tv.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
+        val tw = tv.measuredWidth
+
+        layer.addView(tv, FrameLayout.LayoutParams(tw, ViewGroup.LayoutParams.MATCH_PARENT))
+        tv.translationX = layer.width.toFloat()
+
+        val speed = TICKER_SPEED_DP_PER_SEC * density / 1000f
+        val duration = ((layer.width + tw) / speed).toLong().coerceAtLeast(1L)
+        activeTickers++
+        tv.animate()
+            .translationX(-tw.toFloat())
+            .setDuration(duration)
+            .setInterpolator(LinearInterpolator())
+            .withEndAction {
+                layer.removeView(tv)
+                activeTickers--
+                if (activeTickers <= 0 && tickerQueue.isEmpty() && !tickerRunning) {
+                    layer.visibility = View.GONE
+                }
+            }
+            .start()
+
+        val gap = TICKER_GAP_DP * density
+        val delay = ((tw + gap) / speed).toLong().coerceAtLeast(1L)
+        tickerFreeAt = SystemClock.uptimeMillis() + delay
+        handler.postDelayed(tickerNextRunnable, delay)
+    }
+
+    private fun clearTicker() {
+        handler.removeCallbacks(tickerNextRunnable)
+        tickerQueue.clear()
+        tickerRunning = false
+        activeTickers = 0
+        tickerFreeAt = 0L
+        val layer = b.tickerLayer
+        for (i in 0 until layer.childCount) layer.getChildAt(i).animate().cancel()
+        layer.removeAllViews()
+        layer.visibility = View.GONE
+    }
+
+    private fun attach() {
+        if (attached) return
+        attached = true
+        needInitialSync = true
+        lastAppliedAt = 0L
+        lastTickAt = 0L
+        lastFlushAt = SystemClock.elapsedRealtime()
+        presenceInitialized = false
+        knownOthers.clear()
+
+        Profiles.publishMine(this)
+
+        createPlayer()
+
+        val room = Fb.room(roomId)
+
+        listen(Fb.db.getReference(".info/serverTimeOffset"), valueListener { s ->
+            serverOffset = (s.value as? Number)?.toLong() ?: 0L
+        })
+
+        val myPresence = room.child("presence").child(uid)
+        listen(Fb.db.getReference(".info/connected"), valueListener { s ->
+            if (s.value == true) {
+                myPresence.onDisconnect().removeValue()
+                myPresence.setValue(true)
+            }
+        })
+        listen(room.child("presence"), valueListener { s ->
+            b.txtOnlineCount.text = s.childrenCount.toString()
+            val others = ArrayList<String>()
+            for (c in s.children) {
+                val k = c.key
+                if (k != null && k != uid) others.add(k)
+            }
+            onlineOthers = others
+            handlePresence(others)
+        })
+
+        listen(room.child("state"), valueListener { s ->
+            if (s.exists()) {
+                val st = RoomState(
+                    s.lng("positionMs"),
+                    (s.child("isPlaying").value as? Boolean) ?: false,
+                    s.lng("updatedAt"),
+                    s.str("updatedBy")
+                )
+                if (st.updatedAt < lastAppliedAt) return@valueListener
+                if (st.updatedBy == uid && !needInitialSync) return@valueListener
+                needInitialSync = false
+                applyRemote(st)
+            }
+        })
+
+        adapter.clear()
+        clearTicker()
+        initialChatLoaded = false
+        chatSession++
+        val session = chatSession
+        val chatQuery = room.child("messages").limitToLast(200)
+        val chatListener: ChildEventListener = object : ChildEventListener {
+            override fun onChildAdded(snapshot: DataSnapshot, previousChildName: String?) {
+                val sticker = (snapshot.child("sticker").value as? String)
+                    ?.takeIf { it.isNotEmpty() }
+                val m = ChatMessage(
+                    snapshot.key ?: "",
+                    snapshot.str("uid"),
+                    snapshot.str("name"),
+                    snapshot.str("text"),
+                    snapshot.lng("ts"),
+                    sticker,
+                    parseReactions(snapshot)
+                )
+                adapter.add(m)
+                b.recyclerChat.scrollToPosition(adapter.itemCount - 1)
+                if (initialChatLoaded && m.uid != uid &&
+                    m.text.isNotEmpty() && m.stickerBase64 == null
+                ) {
+                    enqueueTicker("\uD83D\uDCAD " + m.name + ": " + m.text)
+                }
+            }
+            override fun onChildChanged(snapshot: DataSnapshot, previousChildName: String?) {
+                val key = snapshot.key ?: return
+                adapter.updateReactions(key, parseReactions(snapshot))
+            }
+            override fun onChildRemoved(snapshot: DataSnapshot) {}
+            override fun onChildMoved(snapshot: DataSnapshot, previousChildName: String?) {}
+            override fun onCancelled(error: DatabaseError) {}
+        }
+        chatQuery.addChildEventListener(chatListener)
+        removers.add { chatQuery.removeEventListener(chatListener) }
+        chatQuery.addListenerForSingleValueEvent(valueListener {
+            if (session == chatSession) initialChatLoaded = true
+        })
+
+        handler.post(tick)
+    }
+
+    private fun detach() {
+        if (!attached) return
+        attached = false
+        handler.removeCallbacks(tick)
+        for (r in removers) r()
+        removers.clear()
+        for (r in pendingLeaves.values) handler.removeCallbacks(r)
+        pendingLeaves.clear()
+        knownOthers.clear()
+        presenceInitialized = false
+        flushStats()
+        clearTicker()
+        onlineOthers = emptyList()
+        if (uid.isNotEmpty()) {
+            Fb.room(roomId).child("presence").child(uid).removeValue()
+        }
+        destroyPlayer()
+    }
+
+    private fun listen(ref: DatabaseReference, l: ValueEventListener) {
+        ref.addValueEventListener(l)
+        removers.add { ref.removeEventListener(l) }
+    }
+
+    private fun handlePresence(others: List<String>) {
+        val current = HashSet<String>(others)
+        if (!presenceInitialized) {
+            presenceInitialized = true
+            knownOthers.clear()
+            knownOthers.addAll(current)
+            return
+        }
+        for (id in current) {
+            if (knownOthers.add(id)) {
+                val pendingLeave = pendingLeaves.remove(id)
+                if (pendingLeave != null) {
+                    handler.removeCallbacks(pendingLeave)
+                } else {
+                    announce(id, R.string.user_joined)
+                }
+            }
+        }
+        val gone = ArrayList<String>()
+        for (id in knownOthers) if (!current.contains(id)) gone.add(id)
+        for (id in gone) {
+            knownOthers.remove(id)
+            if (pendingLeaves.containsKey(id)) continue
+            val r = Runnable {
+                pendingLeaves.remove(id)
+                if (attached) announce(id, R.string.user_left)
+            }
+            pendingLeaves[id] = r
+            handler.postDelayed(r, PRESENCE_LEAVE_DELAY_MS)
+        }
+    }
+
+    private fun announce(id: String, formatRes: Int) {
+        Profiles.get(id) { prof ->
+            val name = if (prof.name.isNotEmpty()) prof.name else "Гость"
+            adapter.addSystem(getString(formatRes, name))
+            b.recyclerChat.scrollToPosition(adapter.itemCount - 1)
+        }
+    }
+
+    private fun accumulateStats() {
+        val now = SystemClock.elapsedRealtime()
+        val dt = if (lastTickAt == 0L) 0L else minOf(now - lastTickAt, 2000L)
+        lastTickAt = now
+        val p = player ?: return
+        if (dt > 0 && p.isPlaying && onlineOthers.isNotEmpty()) {
+            pendingTotal += dt
+            for (id in onlineOthers) pending[id] = (pending[id] ?: 0L) + dt
+        }
+        if (now - lastFlushAt > 10000L) flushStats()
+    }
+
+    private fun flushStats() {
+        lastFlushAt = SystemClock.elapsedRealtime()
+        val s = store
+        if (pendingTotal > 0) {
+            s.addTotal(pendingTotal)
+            pendingTotal = 0L
+        }
+        if (pending.isEmpty()) return
+        val copy = HashMap<String, Long>(pending)
+        pending.clear()
+        for ((id, ms) in copy) {
+            if (ms <= 0) continue
+            Profiles.get(id) { prof ->
+                s.addTogether(id, if (prof.name.isNotEmpty()) prof.name else "Гость", ms)
+            }
+        }
+    }
+
+    private fun createPlayer() {
+        val p = ExoPlayer.Builder(this).build()
+        p.addListener(object : Player.Listener {
+            override fun onPlayerError(error: PlaybackException) {
+                toast("Не удалось воспроизвести видео (" + error.errorCodeName + ")")
+            }
+        })
+        b.playerView.player = p
+        p.setMediaItem(MediaItem.fromUri(Uri.parse(video.uri)))
+        p.playWhenReady = false
+        p.prepare()
+        player = p
+    }
+
+    private fun destroyPlayer() {
+        b.playerView.player = null
+        player?.release()
+        player = null
+    }
+
+    private fun applyRemote(s: RoomState) {
+        val p = player ?: return
+        lastAppliedAt = maxOf(lastAppliedAt, s.updatedAt)
+        var target = s.positionMs
+        if (s.isPlaying) {
+            val now = System.currentTimeMillis() + serverOffset
+            target += maxOf(0L, now - s.updatedAt)
+        }
+        val dur = p.duration
+        if (dur > 0 && target > dur) target = dur
+        if (target < 0) target = 0
+        if (Math.abs(p.currentPosition - target) > 1000L) {
+            p.seekTo(target)
+        }
+        p.playWhenReady = s.isPlaying
+        updateUi()
+    }
+
+    private fun publishState() {
+        val p = player ?: return
+        if (uid.isEmpty()) return
+        val state = hashMapOf<String, Any>(
+            "positionMs" to p.currentPosition,
+            "isPlaying" to p.playWhenReady,
+            "updatedAt" to ServerValue.TIMESTAMP,
+            "updatedBy" to uid
+        )
+        Fb.room(roomId).child("state").setValue(state)
+    }
+
+    private fun updateUi() {
+        val p = player ?: return
+        val dur = p.duration
+        if (dur > 0) {
+            b.seekBar.max = dur.toInt()
+            b.txtTotal.text = Util.formatTime(dur)
+        }
+        if (!userSeeking) {
+            b.seekBar.progress = p.currentPosition.toInt()
+            b.txtCurrent.text = Util.formatTime(p.currentPosition)
+        }
+        b.btnPlayPause.setImageResource(
+            if (p.playWhenReady) R.drawable.ic_pause else R.drawable.ic_play
+        )
+    }
+
+    private fun parseReactions(s: DataSnapshot): Map<String, Long> {
+        val r = HashMap<String, Long>()
+        for (c in s.child("reactions").children) {
+            val k = c.key
+            val v = (c.value as? Number)?.toLong() ?: 0L
+            if (k != null && v > 0) r[k] = v
+        }
+        return r
+    }
+
+    // Инкремент счётчика: rooms/{roomId}/messages/{msgId}/reactions/{emoji}
+    private fun addReaction(msgId: String, emoji: String) {
+        if (uid.isEmpty() || msgId.isEmpty()) return
+        val ref = Fb.room(roomId).child("messages").child(msgId).child("reactions").child(emoji)
+        ref.setValue(ServerValue.increment(1))
+    }
+
+    private fun sendMessage() {
+        val text = b.editMessage.text.toString().trim()
+        if (text.isEmpty() || uid.isEmpty()) return
+        val msg = hashMapOf<String, Any>(
+            "uid" to uid,
+            "name" to store.userName,
+            "text" to text,
+            "ts" to ServerValue.TIMESTAMP
+        )
+        Fb.room(roomId).child("messages").push().setValue(msg)
+        b.editMessage.setText("")
+    }
+
+    private fun sendSticker(base64: String) {
+        if (uid.isEmpty() || base64.isEmpty()) return
+        if (base64.length > STICKER_MAX_BASE64) {
+            toast(getString(R.string.sticker_too_large))
+            return
+        }
+        val msg = hashMapOf<String, Any>(
+            "uid" to uid,
+            "name" to store.userName,
+            "text" to "",
+            "sticker" to base64,
+            "ts" to ServerValue.TIMESTAMP
+        )
+        Fb.room(roomId).child("messages").push().setValue(msg)
+            .addOnFailureListener { e ->
+                StickerLog.fail(this@WatchActivity, "Firebase: стикер не записан в базу", e)
+            }
+    }
+
+    private fun leaveRoom() {
+        if (uid.isNotEmpty()) {
+            Fb.room(roomId).child("presence").child(uid).removeValue()
+        }
+        val home = Intent(this, MainActivity::class.java)
+        home.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        startActivity(home)
+        finish()
+    }
+}

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="user_joined">%1$s вошёл(а) в комнату</string>
+    <string name="user_left">%1$s вышел(а) из комнаты</string>
+    <string name="sticker_send_failed">Стикер не отправлен</string>
+</resources>

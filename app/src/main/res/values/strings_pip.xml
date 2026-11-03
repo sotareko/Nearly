@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pip_play">Воспроизвести</string>
+    <string name="pip_pause">Пауза</string>
+    <string name="pip_rewind">Назад на 10 секунд</string>
+    <string name="pip_forward">Вперёд на 10 секунд</string>
+</resources>

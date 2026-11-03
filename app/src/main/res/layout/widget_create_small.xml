@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_create_bg"
+    android:contentDescription="@string/widget_create_desc"
+    android:padding="10dp">
+    <ImageView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_margin="4dp"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_rave_glyph" />
+    <ImageView
+        android:id="@+id/widget_btn"
+        android:layout_width="24dp"
+        android:layout_height="24dp"
+        android:layout_gravity="bottom|end"
+        android:background="@drawable/widget_create_circle"
+        android:padding="5dp"
+        android:src="@drawable/ic_add" />
+</FrameLayout>

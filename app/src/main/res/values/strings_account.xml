@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="account_title">Аккаунт Google</string>
+    <string name="account_status_guest">Гостевой профиль</string>
+    <string name="account_hint_guest">Привяжи Google, чтобы имя, фото, баннер и статистика не пропали при смене телефона или переустановке.</string>
+    <string name="account_hint_linked">Войди тем же Google на другом устройстве — и всё вернётся.</string>
+    <string name="account_badge">Привязан</string>
+    <string name="account_sign_in">Войти через Google</string>
+    <string name="account_connecting">Подключаем…</string>
+    <string name="account_sign_out">Выйти из аккаунта</string>
+    <string name="account_linked_toast">Google-аккаунт привязан ✓</string>
+    <string name="account_signed_in_toast">Вход выполнен — профиль восстановлен</string>
+    <string name="account_signed_out_toast">Выход выполнен</string>
+    <string name="account_exists_title">Аккаунт уже существует</string>
+    <string name="account_exists_msg">Этот Google-аккаунт уже привязан к другому профилю Nearly. Войти в него? Текущий гостевой профиль на этом устройстве будет заменён.</string>
+    <string name="account_exists_go">Войти</string>
+    <string name="account_signout_title">Выйти из аккаунта?</string>
+    <string name="account_signout_msg">😇 Данные сохранены в облаке. Ты перейдёшь на страницу авторизации, а при следующем входе через Google все вернётся!</string>
+    <string name="account_not_configured">Вход через Google не настроен: включите его в Firebase и обновите google-services.json</string>
+    <string name="account_link_failed">Не удалось привязать аккаунт. Проверь интернет и попробуй ещё раз</string>
+    <string name="account_sign_in_failed">Не удалось войти в аккаунт</string>
+    <string name="account_google_error_fmt">Ошибка Google (код %1$d). Проверь SHA-1 и google-services.json</string>
+    <string name="account_signed_out_other_device">Выполнен вход с другого устройства. Войди снова на этом.</string>
+</resources>

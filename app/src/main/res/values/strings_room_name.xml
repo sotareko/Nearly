@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="room_name_title">Название комнаты</string>
+    <string name="room_name_hint">Так комната будет называться у всех. При входе название видео не проверяется — сверяются размер и длительность файла.</string>
+    <string name="room_name_field">Название</string>
+</resources>

@@ -1,0 +1,77 @@
+{
+  "project_info": {
+    "project_number": "137939205922",
+    "firebase_url": "https://raving88-default-rtdb.firebaseio.com",
+    "project_id": "raving88",
+    "storage_bucket": "raving88.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:137939205922:android:b0141c209a40c8159c2f7b",
+        "android_client_info": {
+          "package_name": "com.melnikgames.rave"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "137939205922-718scep3gfno8a1rka253hh86ndmkcpd.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.melnikgames.rave",
+            "certificate_hash": "69bcb91965f59fa2999583492de7c2278f3c09a1"
+          }
+        },
+        {
+          "client_id": "137939205922-7ce4guepuvh68ohasgeie5klv9gp980g.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB8vX_Dik2pYBRTUQTBDdk3vqGo1LZBgKA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "137939205922-7ce4guepuvh68ohasgeie5klv9gp980g.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:137939205922:android:ffc5d3dae0d87d789c2f7b",
+        "android_client_info": {
+          "package_name": "com.melnikgames.risovashka"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "137939205922-7ce4guepuvh68ohasgeie5klv9gp980g.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB8vX_Dik2pYBRTUQTBDdk3vqGo1LZBgKA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "137939205922-7ce4guepuvh68ohasgeie5klv9gp980g.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -1,0 +1,331 @@
+package com.melnikgames.rave
+import android.content.Intent
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.view.View
+import android.view.animation.DecelerateInterpolator
+import androidx.recyclerview.widget.LinearLayoutManager
+import com.google.firebase.auth.FirebaseAuth
+import com.melnikgames.rave.databinding.ActivityProfileBinding
+import java.io.File
+class ProfileActivity : BaseActivity() {
+    override val newYearScreen: Boolean get() = true // NY-THEME
+    private lateinit var b: ActivityProfileBinding
+    private lateinit var store: Store
+    private lateinit var tilt: TiltCard
+    private lateinit var fx: ProfileFx
+    private val adapter = PartnerAdapter()
+    private var lastPartnersCount = -1
+    private lateinit var account: GoogleAccountUi
+    companion object {
+        private const val REQ_AVATAR = 3001
+        private const val REQ_BANNER = 3002
+        private const val REQ_AVATAR_CROPPED = 3003
+        private const val REQ_BANNER_CROPPED = 3004
+        const val EXTRA_UID = "uid"
+        const val EXTRA_SCROLL_TO_STATS = "scroll_to_stats"
+    }
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        b = ActivityProfileBinding.inflate(layoutInflater)
+        setContentView(b.root)
+        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
+        window.statusBarColor = android.graphics.Color.TRANSPARENT
+        androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
+            .isAppearanceLightStatusBars = false
+        if (android.os.Build.VERSION.SDK_INT >= 28) {
+            window.attributes.layoutInDisplayCutoutMode =
+                android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+        }
+        val edgeTop = b.profileContent.paddingTop
+        val edgeBottom = b.profileContent.paddingBottom
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(b.root) { _, insets ->
+            val bars = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+            val ime = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.ime())
+            b.profileContent.setPadding(
+                b.profileContent.paddingLeft,
+                edgeTop + bars.top,
+                b.profileContent.paddingRight,
+                edgeBottom + maxOf(bars.bottom, ime.bottom)
+            )
+            insets
+        }
+        store = Store(this)
+        adapter.onDelete = { confirmRemoveFriend(it) }
+        tilt = TiltCard(this, b.statsCard)
+        b.recyclerPartners.layoutManager = LinearLayoutManager(this)
+        b.recyclerPartners.adapter = adapter
+        if (savedInstanceState == null) {
+            val content = b.profileContent
+            val dy = 24f * resources.displayMetrics.density
+            for (i in 0 until content.childCount) {
+                val v = content.getChildAt(i)
+                v.alpha = 0f
+                v.translationY = dy
+                v.animate()
+                    .alpha(1f)
+                    .translationY(0f)
+                    .setStartDelay(50L * i)
+                    .setDuration(380)
+                    .setInterpolator(DecelerateInterpolator())
+                    .start()
+            }
+        }
+        val viewUid = intent.getStringExtra(EXTRA_UID)
+        val isMine = viewUid == null
+        fx = ProfileFx(b, isMine)
+        account = GoogleAccountUi(this, b, isMine)
+        if (isMine) {
+            if (savedInstanceState == null) {
+                b.inputName.setText(store.userName)
+            }
+            showMyName()
+        }
+        if (!isMine) setupReadOnly(viewUid!!)
+        b.btnBack.setOnClickListener { finish() }
+        b.btnSaveName.setOnClickListener { saveName() }
+        CharCounter.attach(b.layoutName, b.inputName, 20)
+        b.btnChangeAvatar.setOnClickListener { pickAvatar() }
+        b.btnChangeBanner.setOnClickListener { pickBanner() }
+        if (isMine) {
+            b.imgBanner.setOnClickListener { pickBanner() }
+            b.imgAvatar.setOnClickListener { pickAvatar() }
+        }
+        scrollToStatsIfRequested()
+        b.btnRemoveAvatar.setOnClickListener {
+            Avatars.deleteMine(this)
+            Profiles.publishMine(this)
+            refreshAvatar()
+            toast("Фото удалено")
+        }
+        b.btnRemoveBanner.setOnClickListener {
+            Banners.deleteMine(this)
+            Profiles.publishMine(this)
+            refreshBanner()
+            toast("Баннер удалён")
+        }
+    }
+    private val spinStartRunnable = Runnable { tilt.startAutoSpin() }
+    private val spinStopRunnable = Runnable { tilt.stopAutoSpin() }
+    private fun scrollToStatsIfRequested() {
+        if (!intent.getBooleanExtra(EXTRA_SCROLL_TO_STATS, false)) return
+        b.root.postDelayed({
+            if (isFinishing || isDestroyed) return@postDelayed
+            val target = b.statsCard
+            if (target.visibility != View.VISIBLE) return@postDelayed
+            val y = (target.top - 40 * resources.displayMetrics.density).toInt().coerceAtLeast(0)
+            b.scrollProfile.smoothScrollTo(0, y)
+        }, 0)
+    }
+    private fun scheduleAutoSpinIfRequested() {
+        if (!intent.getBooleanExtra(EXTRA_SCROLL_TO_STATS, false)) return
+        intent.removeExtra(EXTRA_SCROLL_TO_STATS)
+        b.statsCard.post(spinStartRunnable)
+    }
+    private fun cancelAutoSpinCallbacks() {
+        b.statsCard.removeCallbacks(spinStartRunnable)
+        b.statsCard.removeCallbacks(spinStopRunnable)
+    }
+    fun showMyName() {
+        b.txtProfileName.visibility = View.VISIBLE
+        AdminCrown.set(b.txtProfileName, store.userName, FirebaseAuth.getInstance().currentUser?.uid)
+    }
+    private fun setupReadOnly(uid: String) {
+        b.cardName.visibility = View.GONE
+        b.txtEditHint.visibility = View.GONE
+        b.btnSaveName.visibility = View.GONE
+        b.layoutName.visibility = View.GONE
+        b.btnChangeAvatar.visibility = View.GONE
+        b.btnRemoveAvatar.visibility = View.GONE
+        b.btnChangeBanner.visibility = View.GONE
+        b.btnRemoveBanner.visibility = View.GONE
+        b.txtPartnersCount.visibility = View.GONE
+        b.txtNoPartners.visibility = View.GONE
+        b.recyclerPartners.visibility = View.GONE
+        b.txtPartnersTitle.visibility = View.GONE
+        val shared = store.partners().firstOrNull { it.uid == uid }
+        b.txtProfileName.visibility = View.VISIBLE
+        AdminCrown.set(b.txtProfileName, shared?.name ?: "", uid)
+        if (shared != null) {
+            b.statsCard.visibility = View.VISIBLE
+            b.txtTogetherCaption.visibility = View.VISIBLE
+            b.txtTotal.visibility = View.VISIBLE
+            b.txtTotal.text = Util.formatDuration(shared.ms)
+        } else {
+            b.statsCard.visibility = View.GONE
+        }
+        val friendAdapter = FriendStatsAdapter(FirebaseAuth.getInstance().currentUser?.uid)
+        Profiles.invalidate(uid)
+        Profiles.get(uid) { prof ->
+            if (isDestroyed) return@get
+            b.inputName.setText(prof.name)
+            if (prof.name.isNotEmpty()) AdminCrown.set(b.txtProfileName, prof.name, uid)
+            if (prof.avatar != null) {
+                b.imgAvatar.setImageDrawable(Avatars.circle(this, prof.avatar))
+            } else {
+                b.imgAvatar.setImageDrawable(Avatars.initials(this, prof.name, uid))
+            }
+            if (prof.banner != null) {
+                b.imgBanner.setImageBitmap(prof.banner)
+            } else {
+                b.imgBanner.setImageDrawable(null)
+            }
+            b.txtPartnersTitle.visibility = View.VISIBLE
+            if (prof.stats.isNotEmpty()) {
+                friendAdapter.submit(prof.stats)
+                b.recyclerPartners.adapter = friendAdapter
+                b.recyclerPartners.visibility = View.VISIBLE
+                b.recyclerPartners.scheduleLayoutAnimation()
+                b.txtNoPartners.visibility = View.GONE
+                b.txtPartnersTitle.text = if (prof.totalMs > 0L) {
+                    "С кем смотрит · " + Util.formatDuration(prof.totalMs)
+                } else {
+                    "С кем смотрит"
+                }
+            } else {
+                b.txtPartnersTitle.text = "С кем смотрит"
+                b.txtNoPartners.text =
+                    "Пока нет данных о просмотрах друга. Они появятся, когда он откроет Nearly."
+                b.txtNoPartners.visibility = View.VISIBLE
+            }
+        }
+    }
+    override fun onResume() {
+        super.onResume()
+        tilt.start()
+        scheduleAutoSpinIfRequested()
+        fx.start()
+        account.refresh()
+        if (intent.getStringExtra(EXTRA_UID) == null) {
+            refreshAvatar()
+            refreshBanner()
+            refreshStats()
+            Profiles.publishStats(this)
+        }
+    }
+    override fun onPause() {
+        cancelAutoSpinCallbacks()
+        tilt.stop()
+        fx.stop()
+        super.onPause()
+    }
+    override fun onDestroy() {
+        fx.release()
+        super.onDestroy()
+    }
+    fun refreshAvatar() {
+        Avatars.bindMine(b.imgAvatar, store)
+        b.btnRemoveAvatar.visibility =
+            if (File(filesDir, "avatar.jpg").exists()) View.VISIBLE else View.GONE
+    }
+    fun refreshBanner() {
+        Banners.bindMine(b.imgBanner)
+        b.btnRemoveBanner.visibility =
+            if (File(filesDir, "banner.jpg").exists()) View.VISIBLE else View.GONE
+    }
+    fun refreshStats() {
+        val list = store.partners().sortedByDescending { it.ms }
+        b.txtTotal.text = Util.formatDuration(store.totalTogetherMs())
+        b.txtPartnersCount.text = "Друзей: " + list.size
+        adapter.submit(list)
+        if (list.size != lastPartnersCount) {
+            lastPartnersCount = list.size
+            if (list.isNotEmpty()) b.recyclerPartners.scheduleLayoutAnimation()
+        }
+        b.txtNoPartners.visibility = if (list.isEmpty()) View.VISIBLE else View.GONE
+    }
+    private fun saveName() {
+        val name = (b.inputName.text?.toString() ?: "").trim().take(20)
+        if (name.isEmpty()) {
+            b.layoutName.error = "Введи имя"
+            return
+        }
+        b.layoutName.error = null
+        store.userName = name
+        showMyName()
+        Profiles.publishMine(this)
+        refreshAvatar()
+        toast("Имя сохранено")
+    }
+    private fun pickImage(requestCode: Int) {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "image/*"
+        }
+        startActivityForResult(intent, requestCode)
+    }
+    private fun pickAvatar() = pickImage(REQ_AVATAR)
+    private fun confirmRemoveFriend(p: Partner) {
+        if (isFinishing || isDestroyed) return
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+            .setTitle("Удалить друга?")
+            .setMessage("«" + p.name + "» исчезнет из списка, а общее время уменьшится на " +
+                Util.formatDuration(p.ms) + ".")
+            .setPositiveButton("Удалить") { _, _ ->
+                store.removeFriend(p.uid)
+                Profiles.publishStats(this)
+                refreshStats()
+                toast("Друг удалён")
+            }
+            .setNegativeButton("Отмена", null)
+            .show()
+    }
+    private fun pickBanner() = pickImage(REQ_BANNER)
+    private fun startCrop(uri: android.net.Uri, aw: Int, ah: Int, req: Int) {
+        val i = Intent(this, CropActivity::class.java)
+        i.data = uri
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        i.putExtra("aw", aw)
+        i.putExtra("ah", ah)
+        startActivityForResult(i, req)
+    }
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (account.handleResult(requestCode, resultCode, data)) return
+        if (resultCode != RESULT_OK) return
+        val uri = data?.getStringExtra("cropPath")?.let { android.net.Uri.fromFile(java.io.File(it)) } ?: data?.data ?: return
+        when (requestCode) {
+            REQ_AVATAR -> startCrop(uri, 1, 1, REQ_AVATAR_CROPPED)
+            REQ_BANNER -> startCrop(uri, 3, 1, REQ_BANNER_CROPPED)
+            REQ_AVATAR_CROPPED -> {
+                toast("Обрабатываем фото…")
+                val app = applicationContext
+                Thread {
+                    val bytes = Avatars.process(app, uri)
+                    Handler(Looper.getMainLooper()).post {
+                        if (bytes == null) {
+                            if (!isDestroyed) toast("Не удалось загрузить это фото")
+                        } else {
+                            Avatars.saveMine(app, bytes)
+                            Profiles.publishMine(app)
+                            if (!isDestroyed) {
+                                refreshAvatar()
+                                toast("Фото обновлено")
+                            }
+                        }
+                    }
+                }.start()
+            }
+            REQ_BANNER_CROPPED -> {
+                toast("Обрабатываем баннер…")
+                val app = applicationContext
+                Thread {
+                    val bytes = Banners.process(app, uri)
+                    Handler(Looper.getMainLooper()).post {
+                        if (bytes == null) {
+                            if (!isDestroyed) toast("Не удалось загрузить баннер")
+                        } else {
+                            Banners.saveMine(app, bytes)
+                            Profiles.publishMine(app)
+                            if (!isDestroyed) {
+                                refreshBanner()
+                                toast("Баннер обновлён")
+                            }
+                        }
+                    }
+                }.start()
+            }
+        }
+    }
+}

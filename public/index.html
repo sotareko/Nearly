@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rave — смотрите видео вместе на расстоянии</title>
+<meta name="description" content="Rave синхронизирует паузу и перемотку видео между телефонами. Чат, реакции и стикеры — в комнате.">
+<meta name="theme-color" content="#0e0a1d">
+<link rel="stylesheet" href="/style.css">
+<style>
+.hero{padding:44px 0 70px;display:grid;gap:44px;align-items:center}
+@media(min-width:860px){.hero{grid-template-columns:1.1fr .9fr}}
+h1{font-size:clamp(30px,5.6vw,52px)}
+.lead{color:var(--mut);font-size:18px;max-width:34em;margin:20px 0 30px}
+.cta{display:flex;gap:12px;flex-wrap:wrap}
+.sync{display:flex;gap:16px;justify-content:center}
+.dev{flex:1;max-width:210px;padding:12px;border-radius:28px;background:var(--card);border:1px solid var(--line);box-shadow:0 30px 60px #0008}
+.scr{display:block;height:130px;border-radius:18px;background:linear-gradient(160deg,#5b21b6,#be185d 70%,#f59e0b);position:relative}
+.scr::after{content:"";position:absolute;left:50%;top:50%;margin:-14px;border-left:24px solid #fff;border-top:14px solid transparent;border-bottom:14px solid transparent;transform:scale(.7);opacity:.9}
+.trk{position:relative;height:6px;border-radius:9px;background:var(--line);margin:18px 4px 8px}
+.ph{position:absolute;top:-5px;left:0;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 0 14px var(--p);animation:run 8s linear infinite}
+.ph.b{animation:run 8s linear infinite,lag 8s ease-in-out infinite}
+@keyframes run{to{left:calc(100% - 16px)}}
+@keyframes lag{0%{translate:-30px 0}35%,100%{translate:0 0}}
+.cap{text-align:center;color:var(--mut);font-size:14px;margin-top:18px}
+section{padding:56px 0;border-top:1px solid var(--line)}
+h2{font-size:clamp(24px,4vw,34px);margin-bottom:12px}
+.sub{color:var(--mut);max-width:40em;margin-bottom:30px}
+.facts{display:grid;gap:22px}
+@media(min-width:760px){.facts{grid-template-columns:repeat(3,1fr)}}
+.facts p{color:var(--mut)}
+h3{font-size:17px;margin-bottom:6px}
+ol{list-style:none;counter-reset:s;display:grid;gap:22px}
+ol li{counter-increment:s;padding-left:64px;position:relative}
+ol li::before{content:counter(s);position:absolute;left:0;top:0;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font:700 17px Unbounded,sans-serif;background:linear-gradient(135deg,var(--v),var(--p))}
+ol p,dd{color:var(--mut)}
+dl{display:grid;gap:0}
+@media(min-width:760px){dl{grid-template-columns:1fr 1fr;column-gap:48px}}
+dl div{padding:18px 0;border-bottom:1px solid var(--line)}
+dt{font-weight:800;margin-bottom:4px}
+.box{border:1px solid var(--line);background:#ffffff08;border-radius:24px;padding:26px}
+details{border-bottom:1px solid var(--line);padding:16px 0}
+summary{cursor:pointer;font-weight:800;list-style:none;display:flex;justify-content:space-between;gap:16px}
+summary::after{content:"+";color:var(--p);font-size:22px;line-height:1;transition:transform .2s}
+details[open] summary::after{transform:rotate(45deg)}
+details p{color:var(--mut);margin-top:10px;max-width:46em}
+code{background:#ffffff14;padding:2px 7px;border-radius:7px;font-size:.92em}
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav><a class="logo" href="/">RAVE</a><a class="btn" href="#how">Как начать</a></nav>
+
+<header class="hero">
+  <div>
+    <h1>Смотрите одно видео вместе, даже если вы далеко</h1>
+    <p class="lead">Каждый открывает свой файл на своём телефоне, а Rave следит, чтобы пауза, перемотка и секунды совпадали. В комнате есть чат, реакции и стикеры.</p>
+    <div class="cta"><a class="btn main" data-dl href="/#install">Скачать для Android</a><a class="btn" href="#how">Как это работает</a></div>
+  </div>
+  <div>
+    <div class="sync" aria-hidden="true">
+      <div class="dev"><i class="scr"></i><div class="trk"><b class="ph a"></b></div></div>
+      <div class="dev"><i class="scr"></i><div class="trk"><b class="ph b"></b></div></div>
+    </div>
+    <p class="cap">Один телефон отстал — Rave подтянул его к остальным</p>
+  </div>
+</header>
+
+<section>
+  <h2>Видео по сети не передаётся</h2>
+  <p class="sub">Между телефонами летят только позиция и состояние плеера. Картинку каждый берёт из своего файла.</p>
+  <div class="facts">
+    <div><h3>Ничего не грузится</h3><p>Хватает обычного мобильного интернета: передаются считаные байты в секунду.</p></div>
+    <div><h3>Качество — как в файле</h3><p>Видео играет с памяти телефона, поэтому без буферизации и сжатия.</p></div>
+    <div><h3>Файл должен совпадать</h3><p>Rave сверяет имя, размер и длительность. Если файлы разные, он предупредит.</p></div>
+  </div>
+</section>
+
+<section id="how">
+  <h2>Как начать смотреть вместе</h2>
+  <p class="sub">Понадобится одинаковый видеофайл у каждого участника.</p>
+  <ol>
+    <li><h3>Создайте комнату</h3><p>На главном экране нажмите «Создать комнату» и выберите видео из памяти телефона.</p></li>
+    <li><h3>Отправьте код или ссылку</h3><p>У комнаты есть код из 6 символов и ссылка вида <code>raving88.web.app/room/ABC123</code>. Кнопка «Поделиться» отправит их в любой мессенджер. Друзей из профиля можно пригласить прямо в приложении.</p></li>
+    <li><h3>Друг выбирает тот же файл</h3><p>Он открывает ссылку или вводит код в «Присоединиться». Если у него уже есть это видео, комната откроется сразу.</p></li>
+    <li><h3>Нажмите play</h3><p>Пауза, воспроизведение и перемотка работают у всех одновременно. Общайтесь в чате под плеером.</p></li>
+  </ol>
+</section>
+
+<section>
+  <h2>Что внутри комнаты</h2>
+  <p class="sub">Всё, чтобы вечер вдвоём на расстоянии не отличался от вечера на одном диване.</p>
+  <dl>
+    <div><dt>Синхронизация без рывков</dt><dd>Разница меньше полсекунды — ничего не трогаем. До трёх секунд — Rave чуть меняет скорость, голос не искажается. Больше — аккуратная перемотка.</dd></div>
+    <div><dt>Чат</dt><dd>Ответы свайпом влево, «печатает…» и «прочитано». Новые сообщения собеседника бегут строкой под видео.</dd></div>
+    <div><dt>Реакции, стикеры и фото</dt><dd>Стикеры с клавиатуры, фото из галереи, сколько угодно реакций на одно сообщение.</dd></div>
+    <div><dt>Свой стиль чата</dt><dd>Общие обои комнаты, свой цвет пузырей, фон подстраивается под цвета кадра.</dd></div>
+    <div><dt>Профиль и статистика</dt><dd>Аватар, баннер и счётчик «Вместе просмотрено». В профиле друга видно, с кем смотрит он.</dd></div>
+    <div><dt>Приглашения и виджеты</dt><dd>Приглашение приходит другу прямо в приложение и живёт 30 минут. Виджет «Новая комната» — на главном экране телефона.</dd></div>
+  </dl>
+</section>
+
+<section id="install">
+  <h2>Установка</h2>
+  <p class="sub">Rave работает на Android 6.0 и новее. Регистрация не нужна: вход происходит автоматически.</p>
+  <div class="box"><ol>
+    <li><h3>Скачайте файл Rave.apk</h3><p>Нажмите «Скачать для Android» вверху страницы.</p></li>
+    <li><h3>Разрешите установку</h3><p>Если Android спросит, включите «Установка из этого источника» для браузера. Позже разрешение можно отключить.</p></li>
+    <li><h3>Откройте файл и нажмите «Установить»</h3><p>Если появилось предупреждение Play Защиты, выберите «Всё равно установить».</p></li>
+    <li><h3>Вернитесь к ссылке друга</h3><p>Ссылка вида <code>raving88.web.app/room/…</code> откроется прямо в Rave.</p></li>
+  </ol></div>
+</section>
+
+<section>
+  <h2>Частые вопросы</h2>
+  <details><summary>Ссылка открывается в браузере, а не в приложении</summary><p>Нажмите на странице комнаты «Открыть в Rave». Если не помогло: Настройки → Приложения → Rave → «Открывать по умолчанию» → включите ссылки raving88.web.app. Можно просто ввести код комнаты в «Присоединиться».</p></details>
+  <details><summary>Пишет «Комната не найдена»</summary><p>Проверьте код: в нём 6 символов, буквы латинские. Если всё верно, создатель мог закрыть комнату. Попросите его создать новую и прислать свежую ссылку.</p></details>
+  <details><summary>«Видео не совпадает»</summary><p>У вас другая версия файла: отличается имя, размер или длительность. Лучше попросить друга переслать файл целиком. Подключиться всё равно можно, но синхронизация будет неточной.</p></details>
+  <details><summary>Видео играет с рассинхроном</summary><p>Подождите 3–5 секунд: Rave сам подстроит позицию. Если разница большая, нажмите паузу и play у любого участника. Проверьте, что интернет у обоих стабильный.</p></details>
+  <details><summary>Как пригласить друга, если он уже в приложении</summary><p>В комнате нажмите «Пригласить» и выберите человека из списка друзей. Приглашение придёт ему на экран, а если у него есть это видео, он попадёт в комнату одним нажатием.</p></details>
+  <details><summary>Что нужно, чтобы смотреть втроём и больше</summary><p>То же самое: все выбирают один файл и входят по коду. Количество участников не ограничено.</p></details>
+</section>
+<footer>Rave · сделано в MelnikGames</footer>
+</div>
+<script src="/config.js"></script>
+</body>
+</html>

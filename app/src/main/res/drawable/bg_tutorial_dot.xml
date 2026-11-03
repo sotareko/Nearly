@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_selected="true">
+        <inset android:insetLeft="8dp" android:insetTop="8dp" android:insetRight="8dp" android:insetBottom="8dp">
+            <shape android:shape="oval">
+                <solid android:color="@color/accent" />
+            </shape>
+        </inset>
+    </item>
+    <item>
+        <inset android:insetLeft="8dp" android:insetTop="8dp" android:insetRight="8dp" android:insetBottom="8dp">
+            <shape android:shape="oval">
+                <solid android:color="@color/glass_stroke" />
+            </shape>
+        </inset>
+    </item>
+</selector>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="send_photo">Отправить фото</string>
+    <string name="photo_pick_title">Выбери фото</string>
+    <string name="photo_label">Фото</string>
+    <string name="photo_processing">Подготавливаем фото…</string>
+    <string name="photo_failed">Не удалось отправить фото</string>
+</resources>

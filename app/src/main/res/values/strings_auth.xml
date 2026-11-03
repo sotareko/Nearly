@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="auth_subtitle">Смотри видео вместе с друзьями.\nДля входа нужен аккаунт Google.</string>
+    <string name="auth_sign_in">Войти через Google</string>
+    <string name="auth_connecting">Входим…</string>
+    <string name="auth_failed">Не удалось войти. Попробуй ещё раз</string>
+    <string name="auth_google_error_fmt">Ошибка Google: %1$d</string>
+</resources>

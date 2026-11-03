@@ -1,0 +1,25 @@
+{
+  "duoReq": {
+    "$to": {
+      ".read": "auth != null && auth.uid === $to",
+      "$from": {
+        ".read": "auth != null && (auth.uid === $to || auth.uid === $from)",
+        ".write": "auth != null && (auth.uid === $to || auth.uid === $from)"
+      }
+    }
+  },
+  "duoIdx": {
+    "$uid": {
+      ".read": "auth != null && auth.uid === $uid",
+      "$friend": {
+        ".write": "auth != null && (auth.uid === $uid || auth.uid === $friend)"
+      }
+    }
+  },
+  "duoPairs": {
+    "$pair": {
+      ".read": "auth != null && $pair.contains(auth.uid)",
+      ".write": "auth != null && $pair.contains(auth.uid)"
+    }
+  }
+}

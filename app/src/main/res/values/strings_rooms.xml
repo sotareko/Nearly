@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="code_short">Код</string>
+    <string name="link_short">Ссылка</string>
+    <string name="tap_to_copy">Нажми на код, чтобы скопировать</string>
+    <string name="room_ready">Комната готова</string>
+    <string name="room_ready_sub">Отправь код другу — и начинай смотреть вместе</string>
+    <string name="room_found">Комната найдена</string>
+    <string name="join_big">Вход в комнату</string>
+    <string name="rooms_list_title">Твои комнаты</string>
+    <string name="rooms_list_empty">Пока нет созданных комнат</string>
+    <string name="room_delete">Удалить</string>
+    <string name="room_delete_title">Удалить комнату?</string>
+    <string name="room_delete_msg">Комната %1$s будет удалена вместе с чатом и реакциями. Это действие необратимо.</string>
+    <string name="room_deleted">Комната удалена</string>
+    <string name="room_online_fmt">%1$d онлайн</string>
+    <string name="room_join_action">Войти ›</string>
+    <string name="room_broken">Без видео — комната повреждена</string>
+    <string name="room_no_name">Без названия</string>
+    <string name="room_by_fmt">от %1$s</string>
+    <string name="recent_rooms_title">Недавние комнаты</string>
+    <string name="recent_rooms_empty">Пока нет — заходи в чужие комнаты по коду или ссылке</string>
+    <string name="tab_mine">Твои</string>
+    <string name="tab_recent">Недавние</string>
+</resources>

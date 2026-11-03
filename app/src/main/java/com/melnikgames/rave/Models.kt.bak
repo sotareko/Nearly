@@ -1,0 +1,68 @@
+package com.melnikgames.rave
+
+import android.content.Intent
+
+data class VideoInfo(
+    val uri: String,
+    val name: String,
+    val size: Long,
+    val durationMs: Long
+) {
+    /** Хэш видео = имя + размер + длительность (в секундах). */
+    val hash: String
+        get() = Util.sha256("$name|$size|${durationMs / 1000}")
+}
+
+data class ChatMessage(
+    val id: String,
+    val uid: String,
+    val name: String,
+    val text: String,
+    val ts: Long,
+    /** Стикер в Base64 (null для обычных текстовых сообщений, в том числе старых). */
+    val stickerBase64: String? = null,
+    /** Реакции: uid -> эмодзи. */
+    val reactions: Map<String, String> = emptyMap(),
+    /** Локальное системное сообщение («X вошёл в комнату»). */
+    val system: Boolean = false
+)
+
+data class RoomState(
+    val positionMs: Long,
+    val isPlaying: Boolean,
+    val updatedAt: Long,
+    val updatedBy: String
+)
+
+data class RoomMeta(
+    val videoHash: String,
+    val videoName: String,
+    val durationMs: Long,
+    val createdBy: String
+)
+
+/** Человек, с которым вы смотрели видео вместе. */
+data class Partner(
+    val uid: String,
+    val name: String,
+    val ms: Long,
+    val last: Long
+)
+
+fun Intent.putVideo(v: VideoInfo): Intent {
+    putExtra("v_uri", v.uri)
+    putExtra("v_name", v.name)
+    putExtra("v_size", v.size)
+    putExtra("v_dur", v.durationMs)
+    return this
+}
+
+fun Intent.getVideo(): VideoInfo? {
+    val uri = getStringExtra("v_uri") ?: return null
+    return VideoInfo(
+        uri,
+        getStringExtra("v_name") ?: "video",
+        getLongExtra("v_size", 0L),
+        getLongExtra("v_dur", 0L)
+    )
+}

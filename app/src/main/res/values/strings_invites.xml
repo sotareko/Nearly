@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="you_joined">Ты в комнате</string>
+    <string name="invite">Пригласить</string>
+    <string name="invite_title">Пригласить в комнату</string>
+    <string name="invite_empty">Пока некого пригласить — совместных просмотров ещё не было.</string>
+    <string name="invite_sent_fmt">Приглашение отправлено: %1$s</string>
+    <string name="invite_failed">Не удалось отправить приглашение</string>
+    <string name="invite_received_title">Приглашение в комнату</string>
+    <string name="invite_received_fmt">%1$s приглашает посмотреть «%2$s»</string>
+    <string name="invite_go">Перейти</string>
+    <string name="invite_decline">Отклонить</string>
+</resources>

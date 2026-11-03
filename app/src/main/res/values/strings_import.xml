@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="import_zone_title">Выбери видео</string>
+    <string name="import_zone_sub">MP4, MKV и другие форматы с твоего устройства</string>
+    <string name="video_selected">Видео выбрано</string>
+    <string name="change_video">Выбрать другое</string>
+</resources>

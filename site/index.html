@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rave</title>
+<style>
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0E0A1F;color:#F5F3FF;font-family:sans-serif;text-align:center}
+.c{padding:24px}.code{font-size:40px;letter-spacing:8px;font-weight:bold;color:#C4B5FD;margin:16px 0}
+a.b{display:inline-block;background:#8B5CF6;color:#fff;padding:14px 28px;border-radius:28px;text-decoration:none;font-size:16px}
+p{color:#A8A1C7}
+</style></head><body><div class="c">
+<h2>Приглашение в Rave</h2>
+<div class="code" id="code"></div>
+<a class="b" id="open" href="#">Открыть в Rave</a>
+<p>Если приложение не открылось, установи Rave и введи код вручную.</p>
+</div>
+<script>
+var p=location.pathname.split('/').filter(Boolean);
+var code=(p[p.length-1]||'').toUpperCase();
+document.getElementById('code').textContent=code;
+document.getElementById('open').href='myapp://room/'+code;
+</script></body></html>

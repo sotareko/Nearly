@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="room_max_title">Сколько человек в комнате</string>
+    <string name="room_max_hint">Максимум одновременно, включая тебя</string>
+    <string name="room_password_switch">Защитить паролем</string>
+    <string name="room_password_switch_sub">Без пароля войдёт любой, у кого есть код</string>
+    <string name="room_password_hint">Пароль</string>
+    <string name="room_password_note">От 4 до 32 символов. Ты входишь в свою комнату без пароля. Пароль в ссылку не попадает — передай его отдельно.</string>
+    <string name="room_password_short">Минимум 4 символа</string>
+    <string name="room_create_action">Создать комнату</string>
+    <string name="room_settings_max_fmt">Максимум участников: %1$d</string>
+    <string name="room_settings_locked">с паролем</string>
+    <string name="room_share_password_note">Комната под паролем — спроси его у меня.</string>
+    <string name="room_password_dialog_title">Комната под паролем</string>
+    <string name="room_password_dialog_msg">Введи пароль, чтобы войти в комнату %1$s</string>
+    <string name="room_password_enter">Войти</string>
+    <string name="room_password_wrong">Неверный пароль</string>
+    <string name="room_password_attempts">Слишком много попыток</string>
+    <string name="room_full_fmt">Комната заполнена: %1$d из %1$d</string>
+</resources>

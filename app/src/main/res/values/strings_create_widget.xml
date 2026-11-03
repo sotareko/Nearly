@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_create_title">Новая комната</string>
+    <string name="widget_create_sub">Выбери видео и позовите друга</string>
+    <string name="widget_create_btn">Создать</string>
+    <string name="widget_create_desc">Создать новую комнату Nearly</string>
+    <string name="widget_rave_sub">Смотрим вместе</string>
+    <string name="widget_rave_desc">Открыть Nearly</string>
+    <string name="widget_rave_picker_desc">Логотип Nearly на рабочем столе. Тап — открыть приложение. Тянется до любого размера.</string>
+    <string name="widget_create_picker_desc">Быстрое создание комнаты: тап — выбор видео, дальше зовёте друга. Тянется до любого размера.</string>
+</resources>

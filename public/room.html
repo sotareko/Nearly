@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Комната Rave</title>
+<meta name="theme-color" content="#0e0a1d">
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="/style.css">
+<style>
+main{min-height:calc(100vh - 150px);display:grid;place-items:center;padding:10px 0 40px}
+.card{width:100%;max-width:480px;text-align:center;padding:34px 26px;border-radius:32px;background:#171030cc;border:1px solid var(--line);backdrop-filter:blur(14px);box-shadow:0 40px 80px #0009}
+.card h1{font-size:24px;margin:18px 0 8px}
+.card p{color:var(--mut)}
+.tiles{display:flex;gap:8px;justify-content:center;margin:22px 0}
+.tiles span{width:46px;height:58px;display:grid;place-items:center;border-radius:14px;font:700 24px Unbounded,sans-serif;background:#ffffff10;border:1px solid var(--line);animation:pop .5s cubic-bezier(.3,1.6,.5,1) both;animation-delay:calc(var(--i)*70ms)}
+@keyframes pop{from{transform:translateY(24px) scale(.6);opacity:0}}
+.meta{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-bottom:22px}
+.chip{padding:6px 14px;border-radius:999px;background:#ffffff10;font-size:14px;font-weight:600}
+.live{display:inline-block;width:8px;height:8px;border-radius:50%;background:#4ade80;margin-right:6px;animation:pulse 1.6s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 7px #4ade8022}}
+.acts{display:grid;gap:10px}
+.steps{text-align:left;margin:22px 0 0;padding-left:20px;color:var(--mut);font-size:14px}
+.ico{width:76px;height:76px;margin:0 auto;border-radius:50%;display:grid;place-items:center;font-size:34px;background:linear-gradient(135deg,var(--v),var(--p))}
+.ico.bad{background:#ffffff12;border:1px dashed var(--mut);animation:shake .6s}
+@keyframes shake{25%{translate:-8px 0}75%{translate:8px 0}}
+.spin{width:54px;height:54px;margin:0 auto;border-radius:50%;border:4px solid var(--line);border-top-color:var(--p);animation:rot .9s linear infinite}
+@keyframes rot{to{rotate:1turn}}
+ul.why{list-style:none;text-align:left;margin:18px 0;display:grid;gap:8px;color:var(--mut);font-size:14px}
+ul.why li::before{content:"•";color:var(--p);margin-right:8px}
+form{display:flex;gap:8px;margin-top:6px}
+input{flex:1;min-width:0;padding:13px 16px;border-radius:999px;border:1px solid var(--line);background:#ffffff0d;color:var(--ink);font:700 18px Unbounded,sans-serif;letter-spacing:.2em;text-transform:uppercase;text-align:center}
+.hint{font-size:13px;margin-top:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav><a class="logo" href="/">RAVE</a><a class="btn" href="/#how">Инструкция</a></nav>
+<main><div class="card">
+
+<div id="load"><div class="spin"></div><h1>Ищем комнату…</h1><p>Проверяем, что она ещё открыта</p></div>
+
+<div id="ok" hidden>
+  <div class="ico">🎬</div>
+  <h1>Вас зовут смотреть видео</h1>
+  <div class="tiles" id="tiles"></div>
+  <div class="meta"><span class="chip" id="vname"></span><span class="chip" id="vdur"></span><span class="chip"><i class="live"></i><span id="von"></span></span></div>
+  <div class="acts">
+    <button class="btn main" id="open">Открыть в Rave</button>
+    <a class="btn" data-dl href="/#install">У меня нет приложения</a>
+    <button class="btn" id="copy">Скопировать код</button>
+  </div>
+  <ol class="steps"><li>Откройте комнату в Rave.</li><li>Выберите на телефоне то же видео: <b id="vname2"></b>.</li><li>Нажмите play, когда все на месте.</li></ol>
+  <p class="hint" id="desk" hidden>Rave работает на Android. Откройте эту ссылку на телефоне или введите код в приложении.</p>
+</div>
+
+<div id="nf" hidden>
+  <div class="ico bad">🔍</div>
+  <h1>Комната не найдена</h1>
+  <div class="tiles" id="tiles2"></div>
+  <p>Такой комнаты сейчас нет. Возможные причины:</p>
+  <ul class="why"><li>в коде опечатка: проверьте каждый символ</li><li>создатель закрыл комнату или ссылка устарела</li><li>вы открыли код от другого приложения</li></ul>
+</div>
+
+<div id="bad" hidden>
+  <div class="ico bad">⚠️</div>
+  <h1>Это не похоже на код комнаты</h1>
+  <p>Код состоит из 6 символов: латинских букв и цифр. Например, <b>K7M4QX</b>.</p>
+</div>
+
+<div id="err" hidden>
+  <div class="ico bad">📡</div>
+  <h1>Не получилось проверить комнату</h1>
+  <p>Нет связи с сервером. Можно повторить или открыть комнату сразу в приложении: Rave сам проверит код.</p>
+  <div class="acts" style="margin-top:20px"><button class="btn main" id="open2">Открыть в Rave</button><button class="btn" onclick="location.reload()">Повторить</button></div>
+</div>
+
+<form id="again" hidden>
+  <input id="c" maxlength="6" placeholder="КОД" autocomplete="off" autocapitalize="characters" aria-label="Код комнаты">
+  <button class="btn main">Проверить</button>
+</form>
+<p class="hint" id="newroom" hidden>Или создайте свою комнату в приложении: «Создать комнату» на главном экране.</p>
+</div></main>
+<footer>Rave · <a href="/">о приложении</a></footer>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="/config.js"></script>
+<script>
+const $=id=>document.getElementById(id), C=window.RAVE.firebase;
+const droid=/Android/i.test(navigator.userAgent);
+const m=location.pathname.match(/\/room\/([^/?#]*)/);
+const code=decodeURIComponent((m&&m[1])||"").trim().toUpperCase();
+function show(s){["load","ok","nf","bad","err"].forEach(k=>$(k).hidden=k!==s);
+  $("again").hidden=!(s==="nf"||s==="bad");$("newroom").hidden=$("again").hidden}
+function tiles(el){el.innerHTML=[...code].map((c,i)=>`<span style="--i:${i}">${c}</span>`).join("")}
+function openApp(){
+  location.href=droid
+    ?"intent://room/"+code+"#Intent;scheme=myapp;package=com.melnikgames.rave;S.browser_fallback_url="+encodeURIComponent(location.origin+"/#install")+";end"
+    :"myapp://room/"+code;
+}
+function dur(ms){const s=Math.round(ms/1000),h=Math.floor(s/3600),mi=Math.floor(s%3600/60),se=s%60,p=n=>String(n).padStart(2,"0");
+  return h?`${h}:${p(mi)}:${p(se)}`:`${mi}:${p(se)}`}
+$("open").onclick=$("open2").onclick=openApp;
+$("copy").onclick=async e=>{try{await navigator.clipboard.writeText(code);e.target.textContent="Код скопирован ✓"}catch(_){e.target.textContent="Код: "+code}};
+$("again").onsubmit=e=>{e.preventDefault();const v=$("c").value.trim().toUpperCase();if(v)location.href="/room/"+encodeURIComponent(v)};
+
+async function check(){
+  if(!/^[A-Z0-9]{6}$/.test(code)){return show("bad")}
+  tiles($("tiles"));tiles($("tiles2"));
+  if(!droid)$("desk").hidden=false,$("open").hidden=true;
+  if(!C.apiKey||C.apiKey.indexOf("ВСТАВЬ")===0)return show("err");
+  try{
+    firebase.initializeApp(C);
+    const work=(async()=>{
+      await firebase.auth().signInAnonymously();
+      const r=firebase.database().ref("rooms/"+code);
+      const [meta,pres]=await Promise.all([r.child("meta").once("value"),r.child("presence").once("value")]);
+      return{meta,pres};
+    })();
+    const {meta,pres}=await Promise.race([work,new Promise((_,j)=>setTimeout(()=>j(new Error("timeout")),9000))]);
+    if(!meta.exists())return show("nf");
+    const d=meta.val()||{},n=pres.numChildren();
+    $("vname").textContent=$("vname2").textContent=d.videoName||"Видео";
+    $("vdur").textContent=d.durationMs?dur(d.durationMs):"—";
+    $("vdur").hidden=!d.durationMs;
+    $("von").textContent=n?`Онлайн: ${n}`:"Пока никого нет";
+    show("ok");
+  }catch(e){show("err");document.querySelector("#err p").textContent+=" ["+(e.code||e.message)+"]"}
+}
+check();
+</script>
+</body>
+</html>

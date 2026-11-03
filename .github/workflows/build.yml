@@ -1,0 +1,93 @@
+name: Build debug APK
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '11'
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle', '**/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+
+      - name: Android SDK
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "platforms;android-34" "build-tools;29.0.2" > /dev/null || true
+
+      - name: Secrets to files
+        env:
+          GSJ: ${{ secrets.GOOGLE_SERVICES_JSON }}
+          ADMIN: ${{ secrets.ADMIN_UID }}
+          KS: ${{ secrets.DEBUG_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$GSJ" ]; then printf '%s' "$GSJ" > app/google-services.json; fi
+          {
+            echo "sdk.dir=$ANDROID_HOME"
+            echo "admin.uid=$ADMIN"
+          } > local.properties
+          if [ -n "$KS" ]; then
+            mkdir -p ~/.android
+            printf '%s' "$KS" | base64 -d > ~/.android/debug.keystore
+          fi
+
+      - name: Build
+        run: |
+          set -o pipefail
+          if [ ! -f ./gradlew ]; then echo "gradlew не найден: закоммить gradlew и папку gradle/"; exit 1; fi
+          chmod +x ./gradlew
+          ./gradlew assembleDebug --no-daemon --stacktrace 2>&1 | tee build.log
+
+      - name: Publish APK to branch apk
+        if: success()
+        env:
+          GH: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          APK=$(ls app/build/outputs/apk/debug/*.apk | head -1)
+          mkdir /tmp/pub
+          cp "$APK" /tmp/pub/rave.apk
+          cd /tmp/pub
+          git init -q -b apk
+          git config user.name github-actions
+          git config user.email actions@github.com
+          git add -f rave.apk
+          git commit -q -m "OK $GITHUB_SHA"
+          git push -q -f "https://x-access-token:${GH}@github.com/${GITHUB_REPOSITORY}.git" apk
+
+      - name: Publish error log to branch apk
+        if: failure()
+        env:
+          GH: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir /tmp/pub
+          cd /tmp/pub
+          if [ -f "$GITHUB_WORKSPACE/build.log" ]; then
+            tail -n 150 "$GITHUB_WORKSPACE/build.log" > error.txt
+          else
+            echo "Сборка упала до запуска Gradle. Открой лог во вкладке Actions." > error.txt
+          fi
+          git init -q -b apk
+          git config user.name github-actions
+          git config user.email actions@github.com
+          git add -f error.txt
+          git commit -q -m "FAIL $GITHUB_SHA"
+          git push -q -f "https://x-access-token:${GH}@github.com/${GITHUB_REPOSITORY}.git" apk

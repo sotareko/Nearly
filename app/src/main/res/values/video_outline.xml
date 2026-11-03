@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="video_outline_w">1dp</dimen>
+    <dimen name="video_radius">18dp</dimen>
+    <color name="video_outline">#22FFFFFF</color>
+</resources>

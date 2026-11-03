@@ -1,0 +1,41 @@
+{
+  "rules": {
+    "rooms": {
+      "$roomId": {
+        ".read": "auth != null",
+        "meta": {
+          ".write": "auth != null && !data.exists()",
+          ".validate": "newData.hasChildren(['videoHash', 'createdBy'])"
+        },
+        "state": {
+          ".write": "auth != null && root.child('rooms').child($roomId).child('meta').exists()",
+          ".validate": "newData.hasChildren(['positionMs', 'isPlaying', 'updatedAt', 'updatedBy'])"
+        },
+        "messages": {
+          "$msgId": {
+            ".write": "auth != null && !data.exists() && root.child('rooms').child($roomId).child('meta').exists()",
+            ".validate": "newData.hasChildren(['uid', 'text', 'ts']) && newData.child('uid').val() === auth.uid && newData.child('text').isString() && newData.child('text').val().length <= 1000"
+          }
+        },
+        "presence": {
+          "$uid": {
+            ".write": "auth != null && $uid === auth.uid"
+          }
+        }
+      }
+    },
+    "profiles": {
+      "$uid": {
+        ".read": "auth != null",
+        ".write": "auth != null && $uid === auth.uid",
+        ".validate": "newData.hasChild('name')",
+        "name": {
+          ".validate": "newData.isString() && newData.val().length <= 40"
+        },
+        "avatar": {
+          ".validate": "newData.isString() && newData.val().length < 60000"
+        }
+      }
+    }
+  }
+}

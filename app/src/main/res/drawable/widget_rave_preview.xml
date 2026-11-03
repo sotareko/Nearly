@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:width="320dp" android:height="110dp" android:gravity="top|start">
+        <shape android:shape="rectangle">
+            <solid android:color="#00000000" />
+        </shape>
+    </item>
+    <item android:drawable="@drawable/widget_rave_bg" />
+    <item
+        android:width="320dp"
+        android:height="40dp"
+        android:gravity="bottom|start"
+        android:drawable="@drawable/ic_widget_equalizer" />
+    <item
+        android:width="62dp"
+        android:height="62dp"
+        android:gravity="start|center_vertical"
+        android:left="24dp"
+        android:drawable="@drawable/ic_rave_glyph" />
+    <item
+        android:width="96dp"
+        android:height="16dp"
+        android:gravity="top|start"
+        android:left="104dp"
+        android:top="36dp">
+        <shape android:shape="rectangle">
+            <solid android:color="#E6F5F3FF" />
+            <corners android:radius="8dp" />
+        </shape>
+    </item>
+    <item
+        android:width="120dp"
+        android:height="8dp"
+        android:gravity="top|start"
+        android:left="104dp"
+        android:top="62dp">
+        <shape android:shape="rectangle">
+            <solid android:color="#80A8A1C7" />
+            <corners android:radius="4dp" />
+        </shape>
+    </item>
+</layer-list>

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="288dp"
+    android:height="288dp"
+    android:viewportWidth="288"
+    android:viewportHeight="288">
+    <path
+        android:name="ring_purple"
+        android:fillColor="#00000000"
+        android:strokeColor="#8B5CF6"
+        android:strokeAlpha="0"
+        android:strokeWidth="8"
+        android:strokeLineCap="round"
+        android:trimPathEnd="0"
+        android:pathData="M97.33,190.67A66,66 0 0 1 190.67,97.33" />
+    <path
+        android:name="ring_pink"
+        android:fillColor="#00000000"
+        android:strokeColor="#EC4899"
+        android:strokeAlpha="0"
+        android:strokeWidth="8"
+        android:strokeLineCap="round"
+        android:trimPathEnd="0"
+        android:pathData="M190.67,97.33A66,66 0 0 1 97.33,190.67" />
+    <group
+        android:name="play_group"
+        android:pivotX="144"
+        android:pivotY="144"
+        android:scaleX="0"
+        android:scaleY="0">
+        <path
+            android:fillColor="#F5F3FF"
+            android:pathData="M130.56,115.89Q124.44,112.22 124.44,119.56L124.44,168.44Q124.44,175.78 130.56,172.11L172.11,147.67Q178.22,144 172.11,140.33z" />
+    </group>
+</vector>

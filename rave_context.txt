@@ -1,0 +1,1984 @@
+== files
+   140 app/src/main/java/com/melnikgames/rave/ActiveSession.kt
+  1419 app/src/main/java/com/melnikgames/rave/AdminActivity.kt
+   275 app/src/main/java/com/melnikgames/rave/AdminCrown.kt
+   114 app/src/main/java/com/melnikgames/rave/AdminFx.kt
+   185 app/src/main/java/com/melnikgames/rave/AdminIcons.kt
+   373 app/src/main/java/com/melnikgames/rave/AdminParticles.kt
+   131 app/src/main/java/com/melnikgames/rave/AuroraView.kt
+   324 app/src/main/java/com/melnikgames/rave/AuthActivity.kt
+   136 app/src/main/java/com/melnikgames/rave/AuthBackgroundView.kt
+   107 app/src/main/java/com/melnikgames/rave/AvatarAuraView.kt
+   117 app/src/main/java/com/melnikgames/rave/Avatars.kt
+    88 app/src/main/java/com/melnikgames/rave/Banners.kt
+    34 app/src/main/java/com/melnikgames/rave/BaseActivity.kt
+   114 app/src/main/java/com/melnikgames/rave/Blocked.kt
+   326 app/src/main/java/com/melnikgames/rave/BlockedActivity.kt
+   781 app/src/main/java/com/melnikgames/rave/ChatAdapter.kt
+    93 app/src/main/java/com/melnikgames/rave/ChatBackdropDrawable.kt
+   258 app/src/main/java/com/melnikgames/rave/ChatEditText.kt
+   771 app/src/main/java/com/melnikgames/rave/ChatExporter.kt
+    88 app/src/main/java/com/melnikgames/rave/ConfettiView.kt
+   309 app/src/main/java/com/melnikgames/rave/CreateRoomActivity.kt
+   321 app/src/main/java/com/melnikgames/rave/CropActivity.kt
+   425 app/src/main/java/com/melnikgames/rave/CropOverlay.kt
+   396 app/src/main/java/com/melnikgames/rave/CrownDrawable.kt
+    31 app/src/main/java/com/melnikgames/rave/Deleted.kt
+   126 app/src/main/java/com/melnikgames/rave/Emoji3DView.kt
+   123 app/src/main/java/com/melnikgames/rave/Fb.kt
+   160 app/src/main/java/com/melnikgames/rave/FireView.kt
+   383 app/src/main/java/com/melnikgames/rave/FireworksView.kt
+   284 app/src/main/java/com/melnikgames/rave/FlameView.kt
+    42 app/src/main/java/com/melnikgames/rave/FriendStatsAdapter.kt
+    34 app/src/main/java/com/melnikgames/rave/Friends.kt
+    78 app/src/main/java/com/melnikgames/rave/FullscreenUtil.kt
+    96 app/src/main/java/com/melnikgames/rave/GoogleAccountUi.kt
+   528 app/src/main/java/com/melnikgames/rave/HandcuffsDrawable.kt
+   163 app/src/main/java/com/melnikgames/rave/IdleAnimations.kt
+    97 app/src/main/java/com/melnikgames/rave/ImportActivity.kt
+   449 app/src/main/java/com/melnikgames/rave/ImportAnimator.kt
+   194 app/src/main/java/com/melnikgames/rave/Invites.kt
+  1044 app/src/main/java/com/melnikgames/rave/JoinActivity.kt
+   579 app/src/main/java/com/melnikgames/rave/KeyView3D.kt
+   305 app/src/main/java/com/melnikgames/rave/LegalSheet.kt
+   567 app/src/main/java/com/melnikgames/rave/MainActivity.kt
+    67 app/src/main/java/com/melnikgames/rave/Models.kt
+    53 app/src/main/java/com/melnikgames/rave/MorphDeco.kt
+    18 app/src/main/java/com/melnikgames/rave/NearlyApp.kt
+    67 app/src/main/java/com/melnikgames/rave/NearlyCreateWidgetProvider.kt
+   157 app/src/main/java/com/melnikgames/rave/NearlyDialog.kt
+   299 app/src/main/java/com/melnikgames/rave/NearlyTitleView.kt
+    67 app/src/main/java/com/melnikgames/rave/NearlyWidgetProvider.kt
+   134 app/src/main/java/com/melnikgames/rave/NetGuard.kt
+    78 app/src/main/java/com/melnikgames/rave/OnlineTotal.kt
+   314 app/src/main/java/com/melnikgames/rave/ParticlesView.kt
+    45 app/src/main/java/com/melnikgames/rave/PartnerAdapter.kt
+    51 app/src/main/java/com/melnikgames/rave/PartnersAdapter.kt
+    60 app/src/main/java/com/melnikgames/rave/PhotoViewer.kt
+   118 app/src/main/java/com/melnikgames/rave/Photos.kt
+   163 app/src/main/java/com/melnikgames/rave/PipHelper.kt
+    76 app/src/main/java/com/melnikgames/rave/PlayPauseDrawable.kt
+    30 app/src/main/java/com/melnikgames/rave/PlusDrawable.kt
+    37 app/src/main/java/com/melnikgames/rave/PressFrame.kt
+   138 app/src/main/java/com/melnikgames/rave/PressHub.kt
+    45 app/src/main/java/com/melnikgames/rave/PressIn.kt
+   328 app/src/main/java/com/melnikgames/rave/ProfileActivity.kt
+   125 app/src/main/java/com/melnikgames/rave/ProfileFx.kt
+   304 app/src/main/java/com/melnikgames/rave/Profiles.kt
+   110 app/src/main/java/com/melnikgames/rave/ReactionEffectView.kt
+    75 app/src/main/java/com/melnikgames/rave/ReactionsLayout.kt
+    34 app/src/main/java/com/melnikgames/rave/RecentAdapter.kt
+    93 app/src/main/java/com/melnikgames/rave/ReplySwipeCallback.kt
+   351 app/src/main/java/com/melnikgames/rave/Reports.kt
+   256 app/src/main/java/com/melnikgames/rave/RestoreOverlay.kt
+   139 app/src/main/java/com/melnikgames/rave/RollText.kt
+   180 app/src/main/java/com/melnikgames/rave/RoomCards.kt
+   168 app/src/main/java/com/melnikgames/rave/RoomGate.kt
+    76 app/src/main/java/com/melnikgames/rave/RoomRestore.kt
+    15 app/src/main/java/com/melnikgames/rave/RoomVideo.kt
+    34 app/src/main/java/com/melnikgames/rave/RoundCornersOverlay.kt
+    33 app/src/main/java/com/melnikgames/rave/SafeBitmap.kt
+   141 app/src/main/java/com/melnikgames/rave/SeekRippleView.kt
+   132 app/src/main/java/com/melnikgames/rave/SendButtonDrawable.kt
+    47 app/src/main/java/com/melnikgames/rave/ShimmerView.kt
+   308 app/src/main/java/com/melnikgames/rave/SplashAnimator.kt
+   197 app/src/main/java/com/melnikgames/rave/SpringScrollView.kt
+   102 app/src/main/java/com/melnikgames/rave/StickerLog.kt
+   239 app/src/main/java/com/melnikgames/rave/Store.kt
+    21 app/src/main/java/com/melnikgames/rave/StreakCardStyle.kt
+   409 app/src/main/java/com/melnikgames/rave/StreakStore.kt
+   749 app/src/main/java/com/melnikgames/rave/StreakUi.kt
+   306 app/src/main/java/com/melnikgames/rave/StyleIconView.kt
+   143 app/src/main/java/com/melnikgames/rave/Taglines.kt
+    63 app/src/main/java/com/melnikgames/rave/Thumbs.kt
+   262 app/src/main/java/com/melnikgames/rave/TiltCard.kt
+   207 app/src/main/java/com/melnikgames/rave/TutorialActivity.kt
+    81 app/src/main/java/com/melnikgames/rave/TutorialPagerAdapter.kt
+    63 app/src/main/java/com/melnikgames/rave/TypingDotsDrawable.kt
+   103 app/src/main/java/com/melnikgames/rave/UpdateDialog.kt
+    95 app/src/main/java/com/melnikgames/rave/Uploader.kt
+   118 app/src/main/java/com/melnikgames/rave/Util.kt
+   283 app/src/main/java/com/melnikgames/rave/WatchActivity.kt
+   351 app/src/main/java/com/melnikgames/rave/WatchChat.kt
+   408 app/src/main/java/com/melnikgames/rave/WatchChatStyle.kt
+    61 app/src/main/java/com/melnikgames/rave/WatchDoubleTap.kt
+   133 app/src/main/java/com/melnikgames/rave/WatchMedia.kt
+   195 app/src/main/java/com/melnikgames/rave/WatchPip.kt
+   226 app/src/main/java/com/melnikgames/rave/WatchPlayer.kt
+    82 app/src/main/java/com/melnikgames/rave/WatchPresence.kt
+    86 app/src/main/java/com/melnikgames/rave/WatchRestore.kt
+   136 app/src/main/java/com/melnikgames/rave/WatchSend.kt
+    41 app/src/main/java/com/melnikgames/rave/WatchStats.kt
+   255 app/src/main/java/com/melnikgames/rave/WatchSync.kt
+    87 app/src/main/java/com/melnikgames/rave/WatchTicker.kt
+   111 app/src/main/java/com/melnikgames/rave/WatchTypingRead.kt
+    34 app/src/main/java/com/melnikgames/rave/WatchUi.kt
+    22 app/src/main/java/com/melnikgames/rave/WidgetSizing.kt
+   124 app/src/main/java/com/melnikgames/rave/ZoomImageView.kt
+ 23367 total
+== gradle
+apply plugin: 'com.android.application'
+apply plugin: 'kotlin-android'
+apply plugin: 'com.google.gms.google-services'
+android {
+    compileSdkVersion 34
+    defaultConfig {
+        def rawProps = new Properties()
+        def rawFile = rootProject.file("local.properties")
+        if (rawFile.exists()) rawFile.withInputStream { rawProps.load(it) }
+        buildConfigField "String", "ADMIN_UID", "\"" + rawProps.getProperty("admin.uid", "") + "\""
+        applicationId "com.melnikgames.rave"
+        minSdkVersion 23
+        targetSdkVersion 34
+        versionCode 1
+        versionName "1.0"
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+    kotlinOptions {
+        jvmTarget = '1.8'
+        freeCompilerArgs += ['-Xskip-metadata-version-check']
+    }
+    viewBinding {
+        enabled = true
+    }
+    lintOptions {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}
+dependencies {
+    implementation 'io.coil-kt:coil:2.4.0'
+    implementation 'androidx.appcompat:appcompat:1.6.1'
+    implementation 'com.google.android.material:material:1.6.1'
+    implementation 'androidx.constraintlayout:constraintlayout:2.1.4'
+    implementation 'androidx.recyclerview:recyclerview:1.3.0'
+    implementation 'androidx.core:core:1.9.0'
+    implementation 'androidx.exifinterface:exifinterface:1.3.6'
+    implementation 'androidx.media3:media3-exoplayer:1.0.2'
+    implementation 'androidx.media3:media3-ui:1.0.2'
+    implementation platform('com.google.firebase:firebase-bom:31.5.0')
+    implementation 'com.google.firebase:firebase-auth'
+    implementation 'com.google.firebase:firebase-database'
+    implementation 'com.google.android.gms:play-services-auth:20.5.0'
+    implementation 'com.google.firebase:firebase-appcheck-playintegrity'
+    implementation 'com.google.firebase:firebase-appcheck-debug'
+}
+== manifest
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.melnikgames.rave">
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <queries>
+        <intent>
+            <action android:name="android.view.InputMethod" />
+        </intent>
+        <provider android:authorities="ru.yandex.androidkeyboard.keyboard.fileprovider" />
+    </queries>
+    <application
+        android:allowBackup="false"
+        android:usesCleartextTraffic="false"
+        android:name=".NearlyApp"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Nearly">
+        <activity
+            android:name=".AuthActivity"
+            android:theme="@style/Theme.Nearly.Starting"
+            android:launchMode="singleTop"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <activity
+            android:name=".MainActivity"
+            android:theme="@style/Theme.Nearly.Starting"
+            android:exported="true" />
+        <activity
+            android:name=".ImportActivity"
+            android:exported="false" />
+        <activity
+            android:name=".CreateRoomActivity"
+            android:exported="false" />
+        <activity
+            android:name=".ProfileActivity"
+            android:exported="false" />
+        <activity
+            android:name=".JoinActivity"
+            android:exported="true"
+            android:launchMode="singleTop">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:host="room"
+                    android:scheme="myapp" />
+            </intent-filter>
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:host="nearly-app.web.app"
+                    android:pathPrefix="/room/"
+                    android:scheme="https" />
+            </intent-filter>
+        </activity>
+        <activity
+            android:name=".WatchActivity"
+            android:supportsPictureInPicture="true"
+            android:resizeableActivity="true"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|keyboard|uiMode"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".AdminActivity"
+            android:exported="false" />
+        <activity
+            android:name=".BlockedActivity"
+            android:exported="false" />
+        <receiver
+            android:name="com.melnikgames.rave.NearlyWidgetProvider"
+            android:exported="true"
+            android:label="Nearly">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/rave_widget_info" />
+        </receiver>
+        <receiver
+            android:name="com.melnikgames.rave.NearlyCreateWidgetProvider"
+            android:exported="true"
+            android:label="Nearly · Новая комната">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/rave_create_widget_info" />
+        </receiver>
+        <activity
+            android:name=".TutorialActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Nearly" />
+        <activity android:name=".CropActivity" android:exported="false" android:theme="@android:style/Theme.Black.NoTitleBar" />
+    </application>
+</manifest>
+== refs
+app/src/main/java/com/melnikgames/rave/ChatAdapter.kt:627:    private val PROXY_PREFIX = "https://rave-upload.melnikovsko.workers.dev/f/"
+app/src/main/java/com/melnikgames/rave/Profiles.kt:10:import java.net.HttpURLConnection
+app/src/main/java/com/melnikgames/rave/Profiles.kt:37:                val c = URL(url).openConnection() as HttpURLConnection
+app/src/main/java/com/melnikgames/rave/Profiles.kt:163:                val c = URL(url).openConnection() as HttpURLConnection
+app/src/main/java/com/melnikgames/rave/AdminActivity.kt:36:import java.net.HttpURLConnection
+app/src/main/java/com/melnikgames/rave/AdminActivity.kt:359:        user.getIdToken(false)
+app/src/main/java/com/melnikgames/rave/AdminActivity.kt:378:        val c = url.openConnection() as HttpURLConnection
+app/src/main/java/com/melnikgames/rave/Uploader.kt:7:import java.net.HttpURLConnection
+app/src/main/java/com/melnikgames/rave/Uploader.kt:10:    private const val WORKER_URL = "https://rave-upload.melnikovsko.workers.dev/upload"
+app/src/main/java/com/melnikgames/rave/Uploader.kt:23:        user.getIdToken(forceRefresh).addOnCompleteListener { task ->
+app/src/main/java/com/melnikgames/rave/Uploader.kt:75:        val c = URL(WORKER_URL).openConnection() as HttpURLConnection
+app/src/main/java/com/melnikgames/rave/ChatExporter.kt:29:import java.net.HttpURLConnection
+app/src/main/java/com/melnikgames/rave/ChatExporter.kt:103:            Tasks.await(user.getIdToken(false), 30, TimeUnit.SECONDS).token
+app/src/main/java/com/melnikgames/rave/ChatExporter.kt:112:        val c = restUrl(path, token, extra).openConnection() as HttpURLConnection
+app/src/main/java/com/melnikgames/rave/ChatExporter.kt:162:        val c = restUrl("rooms/$code/messages", token).openConnection() as HttpURLConnection
+app/src/main/java/com/melnikgames/rave/ChatExporter.kt:233:                    val metaText = try { restText("rooms/$code/meta", token) } catch (e: Exception) { null }
+app/src/main/java/com/melnikgames/rave/ChatExporter.kt:242:                    if (uid.isEmpty()) uid = strAt("rooms/$code/createdBy", token)
+app/src/main/java/com/melnikgames/rave/ChatExporter.kt:243:                    if (vname.isEmpty()) vname = strAt("rooms/$code/videoName", token)
+app/src/main/java/com/melnikgames/rave/ChatExporter.kt:408:                Tasks.await(user.getIdToken(false), 30, TimeUnit.SECONDS).token
+app/src/main/java/com/melnikgames/rave/ChatExporter.kt:414:            val c = url.openConnection() as HttpURLConnection
+app/src/main/java/com/melnikgames/rave/ChatExporter.kt:639:                var c: HttpURLConnection? = null
+app/src/main/java/com/melnikgames/rave/ChatExporter.kt:641:                    val conn = URL(url).openConnection() as HttpURLConnection
+=== app/src/main/java/com/melnikgames/rave/ChatAdapter.kt
+package com.melnikgames.rave
+import coil.load
+import android.annotation.SuppressLint
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Outline
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.os.Build
+import android.util.Base64
+import android.util.LruCache
+import android.util.TypedValue
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
+import androidx.core.content.ContextCompat
+import android.view.Gravity
+import android.view.HapticFeedbackConstants
+import android.view.LayoutInflater
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import android.view.ViewOutlineProvider
+import android.view.animation.OvershootInterpolator
+import android.widget.GridLayout
+import android.widget.ImageView
+import android.widget.TextView
+import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.melnikgames.rave.databinding.ItemMessageInBinding
+import com.melnikgames.rave.databinding.ItemMessageOutBinding
+import com.melnikgames.rave.databinding.ItemMessageSystemBinding
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+class ChatAdapter(
+    private val myUid: () -> String,
+    private val onReact: (String, String) -> Unit
+) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+    var onQuoteClick: ((String) -> Unit)? = null
+    var onReport: ((ChatMessage) -> Unit)? = null
+    companion object {
+    private val REACTIONS = arrayOf(
+        "❤️", "💞", "💘", "❤️‍🔥", "💋", "🩵", "💜",
+        "😘", "😍", "🥰", "🤗", "🫶", "🫂", "🙏",
+        "👍", "👎", "✅", "⛔", "🍻", "🔥", "🌟",
+        "😏", "😝", "👅", "🍌", "🍓", "🧂", "🫰",
+        "😳", "😵‍💫", "🥺", "🥹", "😨", "😔", "😞",
+        "😣", "😭", "😒", "😠", "😤", "😡", "💢",
+        "🌹", "🌲", "☃️", "🍔", "🏅", "💍", "✂️",
+        "🫳"
+    )
+        private const val GRID_COLUMNS = 7
+        private const val TYPE_IN = 0
+        private const val TYPE_OUT = 1
+        private const val TYPE_SYSTEM = 2
+        private const val TYPE_TYPING = 3
+        private const val PAYLOAD_REACTIONS = "reactions"
+        private const val PRESS_SCALE = 0.96f
+        private const val STICKER_MAX_DP = 160
+        private const val PHOTO_MAX_W_DP = 240
+        private const val PHOTO_MAX_H_DP = 320
+        private const val PHOTO_RADIUS_DP = 16
+        private const val CHIP_HEIGHT_DP = 28
+        private const val PLUS_MIN_WIDTH_DP = 36
+    }
+    private val items = ArrayList<ChatMessage>()
+    private val timeFormat = SimpleDateFormat("HH:mm", Locale.getDefault())
+    private val renderedReactions = HashMap<String, Map<String, Long>>()
+    private var recycler: RecyclerView? = null
+    private var readUpTo = ""
+    private var lastReadOutId = ""
+    private var lastReadDirty = true
+    private val imageCache = object : LruCache<String, Bitmap>(
+        (Runtime.getRuntime().maxMemory() / 8).toInt().coerceIn(8 * 1024 * 1024, 48 * 1024 * 1024)
+    ) {
+        override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount
+    }
+    private val photoOutline = object : ViewOutlineProvider() {
+        override fun getOutline(view: View, outline: Outline) {
+            val r = PHOTO_RADIUS_DP * view.resources.displayMetrics.density
+            outline.setRoundRect(0, 0, view.width, view.height, r)
+        }
+    }
+    override fun onAttachedToRecyclerView(recyclerView: RecyclerView) {
+        recycler = recyclerView
+    }
+    override fun onDetachedFromRecyclerView(recyclerView: RecyclerView) {
+        if (recycler === recyclerView) recycler = null
+    }
+    fun getItem(position: Int): ChatMessage? = items.getOrNull(position)
+    fun indexOf(id: String): Int = if (id.isEmpty()) -1 else items.indexOfFirst { it.id == id }
+    fun contains(id: String): Boolean = indexOf(id) >= 0
+    private var bubbleColors: Map<String, Int> = emptyMap()
+    fun setBubbleColors(colors: Map<String, Int>) {
+        if (colors == bubbleColors) return
+        bubbleColors = colors
+        if (items.isNotEmpty()) notifyItemRangeChanged(0, items.size, "bubble")
+    }
+    private fun bindBubbleColor(
+        ctx: Context,
+        bubble: View,
+        txt: TextView,
+        m: ChatMessage,
+        out: Boolean
+    ) {
+        val c = if (m.uid.isNotEmpty()) bubbleColors[m.uid] else null
+        val reply = bubble.findViewById<View>(R.id.layoutReply)
+        val rName = bubble.findViewById<TextView>(R.id.txtReplyName)
+        val rText = bubble.findViewById<TextView>(R.id.txtReplyText)
+        val bar: View? = (reply as? ViewGroup)?.getChildAt(0)
+        if (c == null) {
+            bubble.backgroundTintList = null
+            txt.setTextColor(
+                ContextCompat.getColor(ctx, if (out) R.color.white else R.color.text_primary)
+            )
+            reply.background = ContextCompat.getDrawable(
+                ctx, if (out) R.drawable.bg_reply_out else R.drawable.bg_reply_in
+            )
+            if (out) {
+                rName.setTextColor(ContextCompat.getColor(ctx, R.color.white))
+                rText.setTextColor(0xCCFFFFFF.toInt())
+                bar?.setBackgroundColor(ContextCompat.getColor(ctx, R.color.white))
+            } else {
+                rName.setTextColor(ContextCompat.getColor(ctx, R.color.purple_light))
+                rText.setTextColor(ContextCompat.getColor(ctx, R.color.text_secondary))
+                bar?.setBackgroundColor(ContextCompat.getColor(ctx, R.color.purple_light))
+            }
+        } else {
+            bubble.backgroundTintList = android.content.res.ColorStateList.valueOf(c)
+            val r = Color.red(c)
+            val g = Color.green(c)
+            val bl = Color.blue(c)
+            val lum = (0.299f * r + 0.587f * g + 0.114f * bl) / 255f
+            val light = lum > 0.62f
+            val main = if (light) 0xFF111111.toInt() else Color.WHITE
+            val accentCol = if (light) 0xFF6D28D9.toInt() else Color.WHITE
+            txt.setTextColor(main)
+            rName.setTextColor(accentCol)
+            rText.setTextColor(if (light) 0xB3111111.toInt() else 0xCCFFFFFF.toInt())
+            bar?.setBackgroundColor(accentCol)
+            val rb = GradientDrawable()
+            rb.cornerRadius = 8f * ctx.resources.displayMetrics.density
+            rb.setColor(if (light) 0x26000000 else 0x38FFFFFF)
+            reply.background = rb
+        }
+    }
+    fun lastMessageId(): String? = items.lastOrNull { it.id.isNotEmpty() }?.id
+    fun setReadUpTo(id: String) {
+        if (id.isEmpty() || id <= readUpTo) return
+        readUpTo = id
+        lastReadDirty = true
+        if (items.isNotEmpty()) notifyItemRangeChanged(0, items.size, "status")
+    }
+    private fun recomputeLastReadOut() {
+        var res = ""
+        val me = myUid()
+        for (i in items.indices.reversed()) {
+            val x = items[i]
+            if (!x.system && x.id.isNotEmpty() && x.uid == me && x.id <= readUpTo) {
+                res = x.id
+                break
+            }
+        }
+        lastReadOutId = res
+        lastReadDirty = false
+    }
+    private fun outTime(ctx: Context, m: ChatMessage, time: String): CharSequence {
+        if (m.system || m.id.isEmpty()) return time
+        if (lastReadDirty) recomputeLastReadOut()
+        val read = readUpTo.isNotEmpty() && m.id <= readUpTo
+        val sb = SpannableStringBuilder(time)
+        if (sb.isNotEmpty()) sb.append("  ")
+        val start = sb.length
+        sb.append(if (read) "✓✓" else "✓")
+        if (read) {
+            if (m.id == lastReadOutId) sb.append(" Прочитано")
+            sb.setSpan(
+                ForegroundColorSpan(ContextCompat.getColor(ctx, R.color.purple_light)),
+                start, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+            )
+        }
+        return sb
+    }
+    fun canReply(position: Int): Boolean {
+        val m = items.getOrNull(position) ?: return false
+        return !m.system && m.id.isNotEmpty()
+    }
+    fun add(m: ChatMessage) {
+        items.add(m)
+        lastReadDirty = true
+        notifyItemInserted(items.size - 1)
+    }
+    fun prepend(older: List<ChatMessage>): Int {
+        val fresh = older.filter { it.id.isEmpty() || !contains(it.id) }
+        if (fresh.isEmpty()) return 0
+        items.addAll(0, fresh)
+        lastReadDirty = true
+        notifyItemRangeInserted(0, fresh.size)
+        return fresh.size
+    }
+    fun addSystem(text: String) {
+        add(ChatMessage("", "", "", text, System.currentTimeMillis(), null, emptyMap(), true))
+    }
+    var onReactionGrow: ((String, String, Long) -> Unit)? = null
+    fun updateReactions(id: String, reactions: Map<String, Long>) {
+        if (id.isEmpty()) return
+        val idx = items.indexOfFirst { it.id == id }
+        if (idx < 0) return
+        val old = items[idx]
+        if (old.reactions == reactions) return
+        items[idx] = old.copy(reactions = reactions)
+        notifyItemChanged(idx, PAYLOAD_REACTIONS)
+        if (reactions.values.sum() > old.reactions.values.sum()) haptic()
+        for ((e, c) in reactions) {
+            val p = old.reactions[e] ?: 0L
+            if (c > p) { RfxLog.d("1 adapter grow " + e + " +" + (c - p) + " cb=" + (onReactionGrow != null)); onReactionGrow?.invoke(id, e, c - p) }
+        }
+    }
+    fun flash(id: String) {
+        val idx = indexOf(id)
+        if (idx < 0) return
+        val v = recycler?.findViewHolderForAdapterPosition(idx)?.itemView ?: return
+        v.animate().cancel()
+        v.animate().alpha(0.3f).setDuration(220).withEndAction {
+            v.animate().alpha(1f).setDuration(500).start()
+        }.start()
+    }
+    fun clear() {
+        items.clear()
+        renderedReactions.clear()
+        readUpTo = ""
+        lastReadOutId = ""
+        lastReadDirty = true
+        imageCache.evictAll()
+        notifyDataSetChanged()
+    }
+    private fun haptic() {
+        val v = recycler ?: return
+        val type = if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.CONFIRM
+        else HapticFeedbackConstants.KEYBOARD_TAP
+        v.performHapticFeedback(type)
+    }
+    class InHolder(val b: ItemMessageInBinding) : RecyclerView.ViewHolder(b.root)
+    class OutHolder(val b: ItemMessageOutBinding) : RecyclerView.ViewHolder(b.root)
+    class SystemHolder(val b: ItemMessageSystemBinding) : RecyclerView.ViewHolder(b.root)
+    override fun getItemViewType(position: Int): Int {
+        if (position >= items.size) return TYPE_TYPING
+        val m = items[position]
+        return when {
+            m.system -> TYPE_SYSTEM
+            m.uid == myUid() -> TYPE_OUT
+            else -> TYPE_IN
+        }
+    }
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
+        val inflater = LayoutInflater.from(parent.context)
+        return when (viewType) {
+            TYPE_OUT -> OutHolder(ItemMessageOutBinding.inflate(inflater, parent, false))
+            TYPE_TYPING -> TypingHolder(ItemMessageInBinding.inflate(inflater, parent, false))
+            TYPE_SYSTEM -> SystemHolder(ItemMessageSystemBinding.inflate(inflater, parent, false))
+            else -> InHolder(ItemMessageInBinding.inflate(inflater, parent, false))
+        }
+    }
+    override fun onBindViewHolder(
+        holder: RecyclerView.ViewHolder,
+        position: Int,
+        payloads: MutableList<Any>
+    ) {
+        if (payloads.contains(PAYLOAD_REACTIONS)) {
+            val m = items[position]
+            when (holder) {
+                is InHolder -> bindReactions(holder.b.txtReactions, m, false)
+                is OutHolder -> bindReactions(holder.b.txtReactions, m, true)
+                else -> {}
+            }
+            return
+        }
+        super.onBindViewHolder(holder, position, payloads)
+    }
+    override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
+        if (holder is TypingHolder) {
+            bindTyping(holder, position - items.size)
+            return
+        }
+        val m = items[position]
+        val time = if (m.ts > 0) timeFormat.format(Date(m.ts)) else ""
+        holder.itemView.scaleX = 1f
+        holder.itemView.scaleY = 1f
+        holder.itemView.alpha = 1f
+        when (holder) {
+            is InHolder -> {
+                Avatars.bind(holder.b.imgAvatar, m.uid, m.name)
+                AdminCrown.set(holder.b.txtName, m.name, m.uid)
+                bindContent(holder.b.txtText, holder.b.imgSticker, m)
+                bindReply(
+                    holder.b.layoutBubble, holder.b.layoutReply,
+                    holder.b.txtReplyName, holder.b.txtReplyText, holder.b.txtText, m
+                )
+                bindReactions(holder.b.txtReactions, m, false)
+                holder.b.txtTime.text = time
+                bindClicks(holder.itemView, m, false)
+                bindReport(holder.b, m)
+                bindBubbleColor(holder.itemView.context, holder.b.layoutBubble, holder.b.txtText, m, false)
+            }
+            is OutHolder -> {
+                bindContent(holder.b.txtText, holder.b.imgSticker, m)
+                bindReply(
+                    holder.b.layoutBubble, holder.b.layoutReply,
+                    holder.b.txtReplyName, holder.b.txtReplyText, holder.b.txtText, m
+                )
+                bindReactions(holder.b.txtReactions, m, true)
+                holder.b.txtTime.text = time
+                bindClicks(holder.itemView, m, true)
+                bindBubbleColor(holder.itemView.context, holder.b.layoutBubble, holder.b.txtText, m, true)
+                holder.b.txtTime.text = outTime(holder.itemView.context, m, time)
+            }
+            is SystemHolder -> {
+                holder.b.txtSystem.text = m.text
+            }
+        }
+    }
+    @SuppressLint("ClickableViewAccessibility")
+    private fun bindClicks(v: View, m: ChatMessage, out: Boolean) {
+        v.setOnLongClickListener(null)
+        v.isLongClickable = false
+        v.setOnClickListener(null)
+        if (m.id.isEmpty()) {
+            v.setOnTouchListener(null)
+            v.isClickable = false
+            return
+        }
+        v.isClickable = true
+        v.setOnTouchListener { view, ev ->
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    view.pivotX = if (out) view.width.toFloat() else 0f
+                    view.pivotY = view.height / 2f
+                    view.animate().cancel()
+                    view.animate().scaleX(PRESS_SCALE).scaleY(PRESS_SCALE).setDuration(90).start()
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    view.animate().cancel()
+                    view.animate().scaleX(1f).scaleY(1f).setDuration(140)
+                        .setInterpolator(OvershootInterpolator(2f)).start()
+                }
+            }
+            false
+        }
+    }
+    private fun bindReport(v: ItemMessageInBinding, m: ChatMessage) {
+        v.layoutMeta.visibility = View.VISIBLE
+        val ok = m.id.isNotEmpty() && !m.system && m.uid.isNotEmpty()
+        v.btnReport.visibility = if (ok) View.VISIBLE else View.GONE
+        v.btnReport.imageTintList = v.txtTime.textColors
+        v.btnReport.setOnClickListener { onReport?.invoke(m) }
+    }
+    private fun showPicker(ctx: Context, id: String) {
+        val density = ctx.resources.displayMetrics.density
+        val pad = (16 * density).toInt()
+        val cell = (44 * density).toInt()
+        val grid = GridLayout(ctx).apply {
+            columnCount = GRID_COLUMNS
+            setPadding(pad, pad / 2, pad, pad / 2)
+        }
+        val tvAttr = TypedValue()
+        ctx.theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, tvAttr, true)
+        val bgRes = tvAttr.resourceId
+        var dialog: androidx.appcompat.app.AlertDialog? = null
+        for (e in REACTIONS) {
+            val tv = TextView(ctx).apply {
+                text = e
+                textSize = 28f
+                gravity = Gravity.CENTER
+                layoutParams = GridLayout.LayoutParams(
+                    GridLayout.spec(GridLayout.UNDEFINED, 1f),
+                    GridLayout.spec(GridLayout.UNDEFINED, 1f)
+                ).apply {
+                    width = 0
+                    height = cell
+                }
+                if (bgRes != 0) setBackgroundResource(bgRes)
+                isClickable = true
+                isFocusable = true
+            }
+            tv.setOnClickListener {
+                dialog?.dismiss()
+                onReact(id, e)
+            }
+            grid.addView(tv)
+        }
+        dialog = MaterialAlertDialogBuilder(ctx)
+            .setTitle(R.string.reactions_title)
+            .setView(grid)
+            .setNegativeButton(R.string.cancel, null)
+            .create()
+        dialog?.show()
+    }
+    private val emojiColors = HashMap<String, Int>()
+    private fun emojiColor(e: String): Int {
+        val known = emojiColors[e]
+        if (known != null) return known
+        var res = 0
+        try {
+            val size = 64
+            val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+            val cv = Canvas(bmp)
+            val p = Paint(Paint.ANTI_ALIAS_FLAG)
+            p.textSize = 48f
+            p.textAlign = Paint.Align.CENTER
+            val fm = p.fontMetrics
+            cv.drawText(e, size / 2f, size / 2f - (fm.ascent + fm.descent) / 2f, p)
+            val px = IntArray(size * size)
+            bmp.getPixels(px, 0, size, 0, 0, size, size)
+            bmp.recycle()
+            val hsv = FloatArray(3)
+            var r = 0f
+            var g = 0f
+            var b = 0f
+            var w = 0f
+            for (c in px) {
+                if (Color.alpha(c) < 128) continue
+                Color.colorToHSV(c, hsv)
+                val wt = 0.1f + hsv[1] * hsv[2]
+                r += Color.red(c) * wt
+                g += Color.green(c) * wt
+                b += Color.blue(c) * wt
+                w += wt
+            }
+            if (w > 0f) {
+                Color.colorToHSV(Color.rgb((r / w).toInt(), (g / w).toInt(), (b / w).toInt()), hsv)
+                if (hsv[1] < 0.15f) {
+                    res = 0xFFBBBBBB.toInt()
+                } else {
+                    hsv[1] = maxOf(hsv[1], 0.55f)
+                    hsv[2] = maxOf(hsv[2], 0.8f)
+                    res = Color.HSVToColor(hsv)
+                }
+            }
+        } catch (ex: Exception) {
+        }
+        if (res == 0) res = 0xFFB8B8C8.toInt()
+        emojiColors[e] = res
+        return res
+    }
+    private fun makeChip(ctx: Context, label: String, h: Int, color: Int, plus: Boolean): TextView {
+        val d = ctx.resources.displayMetrics.density
+        val tv = TextView(ctx)
+        tv.text = if (plus) "" else label
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, if (plus) 18f else 13f)
+        if (plus) tv.setTypeface(tv.typeface, Typeface.BOLD)
+        tv.gravity = Gravity.CENTER
+        tv.includeFontPadding = false
+        tv.setTextColor(ContextCompat.getColor(ctx, R.color.text_primary))
+        val bg = GradientDrawable()
+        if (plus) {
+            bg.shape = GradientDrawable.OVAL
+            tv.setPadding(0, 0, 0, 0)
+            tv.minWidth = h
+            tv.minimumWidth = h
+        } else {
+            bg.cornerRadius = h / 2f
+            tv.setPadding((10 * d).toInt(), 0, (10 * d).toInt(), 0)
+        }
+        val fillA = if (plus) 0x33 else 0x4D
+        val strokeA = if (plus) 0x80 else 0xB3
+        bg.setColor(Color.argb(fillA, Color.red(color), Color.green(color), Color.blue(color)))
+        bg.setStroke(
+            (1.2f * d).toInt().coerceAtLeast(1),
+            Color.argb(strokeA, Color.red(color), Color.green(color), Color.blue(color))
+        )
+        tv.background = bg
+        if (plus) tv.foreground = PlusDrawable(ContextCompat.getColor(ctx, R.color.text_primary), 2f * d, 6f * d)
+        tv.isClickable = true
+        return tv
+    }
+    private fun bindReactions(box: ReactionsLayout, m: ChatMessage, out: Boolean) {
+        box.alignEnd = out
+        box.removeAllViews()
+        if (m.id.isEmpty()) {
+            box.visibility = View.GONE
+            return
+        }
+        box.visibility = View.VISIBLE
+        var par: android.view.ViewParent? = box.parent
+        while (par is ViewGroup) {
+            par.clipChildren = false
+            par = par.parent
+        }
+        val ctx = box.context
+        val d = ctx.resources.displayMetrics.density
+        val h = (CHIP_HEIGHT_DP * d).toInt()
+        val cur = HashMap<String, Long>()
+        for ((e, c) in m.reactions) if (c > 0) cur[e] = c
+        val prev = renderedReactions[m.id]
+        renderedReactions[m.id] = cur
+        val sorted = cur.entries.sortedWith(
+            compareByDescending<Map.Entry<String, Long>> { it.value }.thenBy { it.key }
+        )
+        for (en in sorted) {
+            val e = en.key
+            val c = en.value
+            val chip = makeChip(ctx, "$e $c", h, emojiColor(e), false)
+            chip.setOnClickListener { onReact(m.id, e) }
+            box.addView(chip, ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, h))
+            if (prev != null && prev[e] != c) pop(chip)
+        }
+        val plus = makeChip(ctx, "+", h, 0xFFFFFFFF.toInt(), true)
+        plus.contentDescription = ctx.getString(R.string.reactions_title)
+        plus.setOnClickListener {
+            plus.animate().cancel()
+            plus.animate()
+                .scaleX(0.75f).scaleY(0.75f).rotationBy(90f)
+                .setDuration(110)
+                .setInterpolator(android.view.animation.AccelerateDecelerateInterpolator())
+                .withEndAction {
+                    plus.animate()
+                        .scaleX(1f).scaleY(1f)
+                        .setDuration(260)
+                        .setInterpolator(OvershootInterpolator(3f))
+                        .start()
+                }
+                .start()
+            plus.postDelayed({ showPicker(ctx, m.id) }, 140)
+        }
+        box.addView(plus, ViewGroup.LayoutParams(h, h))
+    }
+    private fun pop(v: View) {
+        v.post {
+            v.pivotX = v.width / 2f
+            v.pivotY = v.height / 2f
+            v.scaleX = 0.5f
+            v.scaleY = 0.5f
+            v.animate()
+                .scaleX(1f).scaleY(1f)
+                .setDuration(380)
+                .setInterpolator(OvershootInterpolator(2.5f))
+                .start()
+        }
+    }
+    private fun bindReply(
+        bubble: View,
+        reply: View,
+        nameTv: TextView,
+        textTv: TextView,
+        txt: TextView,
+        m: ChatMessage
+    ) {
+        val replyId = m.replyToId
+        val hasReply = !replyId.isNullOrEmpty()
+        if (hasReply) {
+            nameTv.text = m.replyToName ?: ""
+            textTv.text = m.replyToText ?: ""
+            reply.visibility = View.VISIBLE
+            val lp = reply.layoutParams as ViewGroup.MarginLayoutParams
+            val d = reply.resources.displayMetrics.density
+            lp.bottomMargin = if (txt.visibility == View.VISIBLE) 0 else (8 * d).toInt()
+            reply.layoutParams = lp
+            reply.setOnClickListener { onQuoteClick?.invoke(replyId!!) }
+        } else {
+            reply.visibility = View.GONE
+            reply.setOnClickListener(null)
+            reply.isClickable = false
+        }
+        bubble.visibility = if (hasReply || txt.visibility == View.VISIBLE) View.VISIBLE else View.GONE
+    }
+    private fun applySize(img: ImageView, isPhoto: Boolean) {
+        val d = img.resources.displayMetrics.density
+        if (isPhoto) {
+            img.maxWidth = (PHOTO_MAX_W_DP * d).toInt()
+            img.maxHeight = (PHOTO_MAX_H_DP * d).toInt()
+            img.outlineProvider = photoOutline
+            img.clipToOutline = true
+        } else {
+            img.maxWidth = (STICKER_MAX_DP * d).toInt()
+            img.maxHeight = (STICKER_MAX_DP * d).toInt()
+            img.clipToOutline = false
+        }
+    }
+    private fun bindContent(txt: TextView, img: ImageView, m: ChatMessage) {
+        img.tag = null
+        img.setOnClickListener(null)
+        img.isClickable = false
+        txt.setOnClickListener(null)
+        txt.isClickable = false
+        val url = m.photoUrl ?: m.stickerUrl
+        val legacy = m.photoBase64 ?: m.stickerBase64
+        if (url != null) {
+            val isPhoto = m.photoUrl != null
+            if (isPhoto) img.setOnClickListener {
+                val u = if (directBlocked) (proxyUrl(url) ?: url) else url
+                PhotoViewer.show(img.context, u, if (u == url) proxyUrl(url) else url, null, img.drawable)
+            }
+            applySize(img, isPhoto)
+            img.visibility = View.VISIBLE
+            txt.visibility = View.GONE
+            loadChatImage(txt, img, m, url)
+        } else if (legacy != null) {
+            val isPhoto = m.photoBase64 != null
+            val bmp = decodeImage(m.id, legacy)
+            if (bmp != null && isPhoto) img.setOnClickListener { PhotoViewer.show(img.context, null, null, bmp, null) }
+            if (bmp != null) {
+                applySize(img, isPhoto)
+                img.setImageBitmap(bmp)
+                img.visibility = View.VISIBLE
+                txt.visibility = View.GONE
+            } else {
+                img.setImageDrawable(null)
+                img.visibility = View.GONE
+                img.clipToOutline = false
+                txt.text = txt.context.getString(if (isPhoto) R.string.photo_label else R.string.sticker_label)
+                txt.visibility = View.VISIBLE
+            }
+        } else {
+            img.setImageDrawable(null)
+            img.visibility = View.GONE
+            img.clipToOutline = false
+            txt.text = m.text
+            txt.visibility = View.VISIBLE
+        }
+    }
+    private val S3_PREFIX = "https://s3.twcstorage.ru/rave-media-2026/"
+    private val PROXY_PREFIX = "https://rave-upload.melnikovsko.workers.dev/f/"
+    private var directBlocked = false
+    private fun proxyUrl(url: String): String? {
+        if (!url.startsWith(S3_PREFIX)) return null
+        return PROXY_PREFIX + url.substring(S3_PREFIX.length)
+    }
+    private fun loadChatImage(txt: TextView, img: ImageView, m: ChatMessage, url: String) {
+        img.tag = url
+        val target = if (directBlocked) (proxyUrl(url) ?: url) else url
+        img.load(target) {
+            listener(
+                onSuccess = { _, _ ->
+                    if (img.tag == url) {
+                        txt.setOnClickListener(null)
+                        txt.isClickable = false
+                        if (txt.visibility == View.VISIBLE) {
+                            txt.visibility = View.GONE
+                            if (m.replyToId.isNullOrEmpty()) (txt.parent as? View)?.visibility = View.GONE
+                        }
+                    }
+                },
+                onError = { _, result ->
+                    if (img.tag == url) {
+                        val t = result.throwable
+                        val why = t.javaClass.simpleName + (t.message?.let { ": " + it.take(100) } ?: "")
+                        val alt = if (target == url) proxyUrl(url) else null
+                        val netFail = t is javax.net.ssl.SSLException ||
+                                t is java.net.SocketException ||
+                                t is java.net.UnknownHostException ||
+                                t is java.net.SocketTimeoutException
+                        if (alt != null && netFail) {
+                            directBlocked = true
+                            StickerLog.add("img", "прямая ссылка недоступна (" + why + "), пробуем прокси: " + alt)
+                            loadChatImage(txt, img, m, url)
+                        } else {
+                            if (target != url) directBlocked = false
+                            val kind = if (m.photoUrl != null) "Фото" else "Стикер"
+                            StickerLog.add("img", kind + " не загрузилось: " + why + " | " + target)
+                            img.setImageDrawable(null)
+                            img.visibility = View.GONE
+                            txt.text = "⚠ " + kind + " не загрузилось\n" + why +
+                                    (if (target != url) " (через прокси)" else "") + "\n" +
+                                    url.substringAfterLast('/').take(16) + "…\nНажми, чтобы повторить"
+                            txt.visibility = View.VISIBLE
+                            (txt.parent as? View)?.visibility = View.VISIBLE
+                            txt.setOnClickListener {
+                                txt.setOnClickListener(null)
+                                txt.isClickable = false
+                                txt.text = "Повторная загрузка…"
+                                img.visibility = View.VISIBLE
+                                loadChatImage(txt, img, m, url)
+                            }
+                        }
+                    }
+                }
+            )
+        }
+    }
+    private fun decodeImage(id: String, base64: String): Bitmap? {
+        if (id.isNotEmpty()) {
+            val cached = imageCache.get(id)
+            if (cached != null) return cached
+        }
+        return try {
+            val bytes = Base64.decode(base64, Base64.DEFAULT)
+            val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+            if (bmp != null && id.isNotEmpty()) imageCache.put(id, bmp)
+            bmp
+        } catch (e: Exception) { null }
+    }
+    class Typer(val uid: String, val name: String)
+    class TypingHolder(val b: ItemMessageInBinding) : RecyclerView.ViewHolder(b.root) {
+        val dots = TypingDotsDrawable(b.root.resources.displayMetrics.density)
+    }
+    private val typers = ArrayList<Typer>()
+    fun setTypers(list: List<Typer>) {
+        val ids = list.map { it.uid }
+        val base = items.size
+        for (i in typers.indices.reversed()) {
+            if (typers[i].uid !in ids) {
+                typers.removeAt(i)
+                notifyItemRemoved(base + i)
+            }
+        }
+        for (t in list) {
+            val idx = typers.indexOfFirst { it.uid == t.uid }
+            if (idx < 0) {
+                typers.add(t)
+                notifyItemInserted(base + typers.size - 1)
+            } else if (typers[idx].name != t.name) {
+                typers[idx] = t
+                notifyItemChanged(base + idx)
+            }
+        }
+    }
+    private fun bindTyping(h: TypingHolder, i: Int) {
+        val t = typers.getOrNull(i) ?: return
+        val ctx = h.itemView.context
+        val v = h.b
+        Avatars.bind(v.imgAvatar, t.uid, t.name)
+        AdminCrown.set(v.txtName, t.name, t.uid)
+        v.imgSticker.setImageDrawable(null)
+        v.imgSticker.visibility = View.GONE
+        v.txtReactions.removeAllViews()
+        v.txtReactions.visibility = View.GONE
+        v.layoutMeta.visibility = View.GONE
+        v.layoutReply.visibility = View.GONE
+        v.layoutBubble.visibility = View.VISIBLE
+        v.txtText.text = ""
+        v.txtText.visibility = View.VISIBLE
+        bindBubbleColor(
+            ctx, v.layoutBubble, v.txtText,
+            ChatMessage("", t.uid, t.name, "", 0L, null, emptyMap(), false), false
+        )
+        val c = if (t.uid.isNotEmpty()) bubbleColors[t.uid] else null
+        val dotColor = if (c == null) {
+            ContextCompat.getColor(ctx, R.color.text_secondary)
+        } else {
+            val lum = (0.299f * Color.red(c) + 0.587f * Color.green(c) + 0.114f * Color.blue(c)) / 255f
+            if (lum > 0.62f) 0xFF111111.toInt() else Color.WHITE
+        }
+        h.dots.setDotColor(dotColor)
+        v.txtText.setCompoundDrawablesRelativeWithIntrinsicBounds(h.dots, null, null, null)
+        v.txtText.compoundDrawablePadding = 0
+        val item = h.itemView
+        item.setOnTouchListener(null)
+        item.isClickable = false
+        item.animate().cancel()
+        if (item.tag != t.uid) {
+            item.tag = t.uid
+            item.alpha = 0f
+            item.scaleX = 0.8f
+            item.scaleY = 0.8f
+            item.post {
+                item.pivotX = 0f
+                item.pivotY = item.height / 2f
+                item.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(320)
+                    .setInterpolator(OvershootInterpolator(2.2f)).start()
+            }
+        } else {
+            item.alpha = 1f
+            item.scaleX = 1f
+            item.scaleY = 1f
+        }
+    }
+    override fun onViewAttachedToWindow(holder: RecyclerView.ViewHolder) {
+        super.onViewAttachedToWindow(holder)
+        if (holder is TypingHolder) holder.dots.start()
+    }
+    override fun onViewDetachedFromWindow(holder: RecyclerView.ViewHolder) {
+        super.onViewDetachedFromWindow(holder)
+        if (holder is TypingHolder) holder.dots.stop()
+    }
+    override fun getItemCount(): Int = items.size + typers.size
+}
+=== app/src/main/java/com/melnikgames/rave/Uploader.kt
+package com.melnikgames.rave
+import android.os.Handler
+import android.os.Looper
+import android.util.Base64
+import com.google.firebase.auth.FirebaseAuth
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+object Uploader {
+    private const val WORKER_URL = "https://rave-upload.melnikovsko.workers.dev/upload"
+    private const val MAX_BYTES = 400 * 1024
+    private class UnauthorizedException : RuntimeException("unauthorized")
+    private val main = Handler(Looper.getMainLooper())
+    fun uploadBase64(base64: String, callback: (String?, String?) -> Unit) {
+        run(base64, false, callback)
+    }
+    private fun run(base64: String, forceRefresh: Boolean, callback: (String?, String?) -> Unit) {
+        val user = FirebaseAuth.getInstance().currentUser
+        if (user == null) {
+            callback(null, "AUTH_REQUIRED")
+            return
+        }
+        user.getIdToken(forceRefresh).addOnCompleteListener { task ->
+            val token = if (task.isSuccessful) task.result?.token else null
+            if (token == null) {
+                callback(null, "TOKEN_ERROR: " + (task.exception?.message ?: "unknown"))
+                return@addOnCompleteListener
+            }
+            Thread {
+                var url: String? = null
+                var err: String? = null
+                var unauthorized = false
+                try {
+                    val bytes = Base64.decode(base64, Base64.DEFAULT)
+                    if (bytes.size > MAX_BYTES) throw IllegalArgumentException("File too large")
+                    url = upload(bytes, token)
+                } catch (e: UnauthorizedException) {
+                    unauthorized = true
+                    err = "AUTH_REJECTED"
+                } catch (e: Exception) {
+                    err = e.javaClass.simpleName + ": " + (e.message ?: "")
+                } catch (e: OutOfMemoryError) {
+                    err = "OutOfMemoryError"
+                }
+                main.post {
+                    if (unauthorized && !forceRefresh) {
+                        run(base64, true, callback)
+                    } else {
+                        callback(url, err)
+                    }
+                }
+            }.start()
+        }
+    }
+    private fun mimeOf(b: ByteArray): String = when {
+        b.size > 3 && b[0] == 0x89.toByte() && b[1] == 0x50.toByte() -> "image/png"
+        b.size > 3 && b[0] == 'G'.code.toByte() && b[1] == 'I'.code.toByte() -> "image/gif"
+        b.size > 11 && b[0] == 'R'.code.toByte() && b[8] == 'W'.code.toByte() -> "image/webp"
+        else -> "image/jpeg"
+    }
+    private fun upload(bytes: ByteArray, token: String): String {
+        var last: Exception? = null
+        for (attempt in 1..2) {
+            try {
+                return doUpload(bytes, token)
+            } catch (e: UnauthorizedException) {
+                throw e
+            } catch (e: Exception) {
+                last = e
+            }
+        }
+        throw last ?: RuntimeException("upload failed")
+    }
+    private fun doUpload(bytes: ByteArray, token: String): String {
+        val c = URL(WORKER_URL).openConnection() as HttpURLConnection
+        try {
+            c.requestMethod = "PUT"
+            c.connectTimeout = 15000
+            c.readTimeout = 30000
+            c.doOutput = true
+            c.setFixedLengthStreamingMode(bytes.size)
+            c.setRequestProperty("Content-Type", mimeOf(bytes))
+            c.setRequestProperty("Authorization", "Bearer $token")
+            c.outputStream.use { it.write(bytes) }
+            val code = c.responseCode
+            val stream = if (code in 200..299) c.inputStream else c.errorStream
+            val body = stream?.bufferedReader()?.use { it.readText() } ?: ""
+            if (code == 401) throw UnauthorizedException()
+            if (code !in 200..299) throw RuntimeException("HTTP $code $body")
+            return JSONObject(body).getString("url")
+        } finally {
+            c.disconnect()
+        }
+    }
+}
+=== Models
+package com.melnikgames.rave
+import android.content.Context
+import android.content.Intent
+data class VideoInfo(
+    val uri: String,
+    val name: String,
+    val size: Long,
+    val durationMs: Long
+) {
+    val hash: String
+        get() = Util.sha256("$name|$size|${durationMs / 1000}")
+}
+data class ChatMessage(
+    val id: String,
+    val uid: String,
+    val name: String,
+    val text: String,
+    val ts: Long,
+    val stickerBase64: String? = null,
+    val reactions: Map<String, Long> = emptyMap(),
+    val system: Boolean = false,
+    val photoBase64: String? = null,
+    val replyToId: String? = null,
+    val replyToName: String? = null,
+    val replyToText: String? = null,
+    val photoUrl: String? = null,
+    val stickerUrl: String? = null
+)
+fun ChatMessage.previewText(ctx: Context): String = when {
+    photoBase64 != null || photoUrl != null -> ctx.getString(R.string.photo_label)
+    stickerBase64 != null || stickerUrl != null -> ctx.getString(R.string.sticker_label)
+    else -> text.take(100)
+}
+data class RoomState(
+    val positionMs: Long,
+    val isPlaying: Boolean,
+    val updatedAt: Long,
+    val updatedBy: String
+)
+data class RoomMeta(
+    val videoHash: String,
+    val videoName: String,
+    val durationMs: Long,
+    val createdBy: String
+)
+data class Partner(
+    val uid: String,
+    val name: String,
+    val ms: Long,
+    val last: Long
+)
+fun Intent.putVideo(v: VideoInfo): Intent {
+    putExtra("v_uri", v.uri)
+    putExtra("v_name", v.name)
+    putExtra("v_size", v.size)
+    putExtra("v_dur", v.durationMs)
+    return this
+}
+fun Intent.getVideo(): VideoInfo? {
+    val uri = getStringExtra("v_uri") ?: return null
+    return VideoInfo(
+        uri,
+        getStringExtra("v_name") ?: "video",
+        getLongExtra("v_size", 0L),
+        getLongExtra("v_dur", 0L)
+    )
+}
+=== Fb
+package com.melnikgames.rave
+import android.app.Activity
+import android.app.Application
+import android.content.Context
+import android.content.Intent
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import com.google.firebase.FirebaseApp
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.database.DataSnapshot
+import com.google.firebase.database.DatabaseError
+import com.google.firebase.database.DatabaseReference
+import com.google.firebase.database.FirebaseDatabase
+import com.google.firebase.database.ValueEventListener
+import java.lang.ref.WeakReference
+object Fb {
+    const val AUTH_REQUIRED = "AUTH_REQUIRED"
+    private val CODE_RE = Regex("[A-HJ-NP-Z2-9]{6}")
+    val db: FirebaseDatabase
+        get() = FirebaseDatabase.getInstance()
+    fun isValidCode(code: String?): Boolean = code != null && CODE_RE.matches(code)
+    fun room(id: String): DatabaseReference {
+        require(isValidCode(id)) { "bad room code" }
+        return db.getReference("rooms").child(id)
+    }
+    fun invitations(uid: String): DatabaseReference =
+        db.getReference("invitations").child(uid)
+    fun userRooms(uid: String): DatabaseReference =
+        db.getReference("userRooms").child(uid)
+    fun pruneMyRoom(code: String) {
+        if (!isValidCode(code)) return
+        val me = FirebaseAuth.getInstance().currentUser?.uid ?: return
+        userRooms(me).child(code).removeValue()
+    }
+    fun isSignedIn(): Boolean = try {
+        val u = FirebaseAuth.getInstance().currentUser
+        u != null && !u.isAnonymous
+    } catch (e: Exception) {
+        false
+    }
+    @Volatile
+    var authPending = false
+    @Volatile
+    private var top: WeakReference<Activity>? = null
+    private var tracking = false
+    @Synchronized
+    fun track(app: Application) {
+        if (tracking) return
+        tracking = true
+        app.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
+            override fun onActivityCreated(a: Activity, s: Bundle?) {
+                top = WeakReference(a)
+            }
+            override fun onActivityStarted(a: Activity) {
+                top = WeakReference(a)
+            }
+            override fun onActivityResumed(a: Activity) {
+                Blocked.onResume(a)
+                top = WeakReference(a)
+            }
+            override fun onActivityPaused(a: Activity) {}
+            override fun onActivityStopped(a: Activity) {}
+            override fun onActivitySaveInstanceState(a: Activity, s: Bundle) {}
+            override fun onActivityDestroyed(a: Activity) {
+                if (top?.get() === a) top = null
+            }
+        })
+    }
+    fun goAuth(a: Activity) {
+        if (a is AuthActivity) return
+        if (authPending) return
+        authPending = true
+        a.startActivity(Intent(a, AuthActivity::class.java))
+        a.finishAffinity()
+    }
+    private fun redirectToAuth() {
+        Handler(Looper.getMainLooper()).post {
+            if (authPending) return@post
+            val act = top?.get()
+            if (act != null && !act.isFinishing && !act.isDestroyed) {
+                goAuth(act)
+            } else {
+                try {
+                    val ctx: Context = FirebaseApp.getInstance().applicationContext
+                    authPending = true
+                    ctx.startActivity(
+                        Intent(ctx, AuthActivity::class.java)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                    )
+                } catch (e: Exception) {
+                    authPending = false
+                }
+            }
+        }
+    }
+    fun withUid(onOk: (String) -> Unit, onFail: (String) -> Unit) {
+        try {
+            (FirebaseApp.getInstance().applicationContext as? Application)?.let { track(it) }
+        } catch (e: Exception) {
+        }
+        val user = FirebaseAuth.getInstance().currentUser
+        if (user != null && !user.isAnonymous) {
+            onOk(user.uid)
+            return
+        }
+        redirectToAuth()
+        onFail(AUTH_REQUIRED)
+    }
+}
+fun DataSnapshot.str(key: String): String = (child(key).value as? String) ?: ""
+fun DataSnapshot.lng(key: String): Long = (child(key).value as? Number)?.toLong() ?: 0L
+fun valueListener(
+    onError: (DatabaseError) -> Unit = {},
+    onData: (DataSnapshot) -> Unit
+): ValueEventListener = object : ValueEventListener {
+    override fun onDataChange(snapshot: DataSnapshot) {
+        onData(snapshot)
+    }
+    override fun onCancelled(error: DatabaseError) {
+        onError(error)
+    }
+}
+=== ImportActivity
+package com.melnikgames.rave
+import android.content.Intent
+import android.os.Bundle
+import android.view.View
+import android.view.animation.DecelerateInterpolator
+import com.melnikgames.rave.databinding.ActivityImportBinding
+class ImportActivity : BaseActivity() {
+    private lateinit var b: ActivityImportBinding
+    private lateinit var store: Store
+    private lateinit var anim: ImportAnimator
+    private var video: VideoInfo? = null
+    companion object {
+        private const val REQ_PICK = 1001
+    }
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        b = ActivityImportBinding.inflate(layoutInflater)
+        setContentView(b.root)
+        enterEdgeToEdge()
+        store = Store(this)
+        anim = ImportAnimator(b)
+        if (savedInstanceState == null) anim.playIntro()
+        savedInstanceState?.getParcelable<Intent>("video")?.getVideo()?.let { v ->
+            video = v
+            showVideo(v, animate = false)
+        }
+        b.btnBack.setOnClickListener { finish() }
+        b.btnPick.setOnClickListener { pick() }
+        b.cardPick.setOnClickListener { pick() }
+        b.btnNext.setOnClickListener {
+            video?.let { v ->
+                openScreen(Intent(this, CreateRoomActivity::class.java).putVideo(v))
+            }
+        }
+    }
+    override fun onStart() {
+        super.onStart()
+        anim.onStart()
+    }
+    override fun onStop() {
+        super.onStop()
+        anim.onStop()
+    }
+    override fun onDestroy() {
+        anim.release()
+        super.onDestroy()
+    }
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        video?.let { outState.putParcelable("video", Intent().putVideo(it)) }
+    }
+    private fun pick() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "video/*"
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+        }
+        startActivityForResult(intent, REQ_PICK)
+    }
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQ_PICK || resultCode != RESULT_OK) return
+        val uri = data?.data ?: return
+        Util.persist(this, uri)
+        Util.readVideoInfoAsync(this, uri) { info ->
+            store.addRecent(info)
+            if (isFinishing || isDestroyed) return@readVideoInfoAsync
+            video = info
+            showVideo(info, animate = true)
+            if (info.durationMs <= 0) toast("Не удалось определить длительность видео")
+        }
+    }
+    private fun showVideo(v: VideoInfo, animate: Boolean) {
+        val firstShow = b.cardInfo.visibility != View.VISIBLE
+        b.cardInfo.visibility = View.VISIBLE
+        b.txtVideoName.text = v.name
+        b.txtVideoInfo.text = Util.formatTime(v.durationMs) + " · " + Util.formatSize(v.size)
+        b.btnNext.isEnabled = true
+        b.btnPick.text = getString(R.string.change_video)
+        if (animate) {
+            if (firstShow) {
+                b.cardInfo.alpha = 0f
+                b.cardInfo.translationY = 30f * resources.displayMetrics.density
+                b.cardInfo.animate()
+                    .alpha(1f)
+                    .translationY(0f)
+                    .setDuration(400)
+                    .setInterpolator(DecelerateInterpolator())
+                    .start()
+            }
+            b.btnNext.animate().alpha(1f).setDuration(300).start()
+        } else {
+            b.btnNext.alpha = 1f
+        }
+        anim.onVideoSelected(celebrate = animate)
+    }
+}
+=== WatchPlayer
+package com.melnikgames.rave
+import android.content.pm.ActivityInfo
+import android.graphics.Color
+import android.net.Uri
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.SeekBar
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+internal class WatchPlayer(private val a: WatchActivity) {
+    private val b get() = a.b
+    private val handler get() = a.handler
+    var player: ExoPlayer? = null
+    var userSeeking = false
+    var isFullscreen = false
+    var panelShown = false
+    private var panelParent: ViewGroup? = null
+    private var panelIndex = 0
+    private var panelLp: ViewGroup.LayoutParams? = null
+    private var normalHeight = 0
+    private var normalWeight = 0f
+    val hideControlsRunnable = object : Runnable {
+        override fun run() {
+            if (userSeeking) {
+                handler.postDelayed(this, 1500)
+            } else {
+                hideControlsInFullscreen()
+            }
+        }
+    }
+    fun bindControls() {
+        b.btnPlayPause.setImageDrawable(a.wUi.ppDrawable)
+        frameVideo(true)
+        b.playerView.setBackgroundColor(Color.BLACK)
+        b.btnPlayPause.setOnTouchListener { v, ev ->
+            when (ev.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN -> {
+                    v.animate().cancel()
+                    v.animate().scaleX(0.92f).scaleY(0.92f).setDuration(80L).start()
+                }
+                android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
+                    v.animate().cancel()
+                    v.animate().scaleX(1f).scaleY(1f).setDuration(160L)
+                        .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
+                }
+            }
+            false
+        }
+        b.btnPlayPause.setOnClickListener {
+            val p = player ?: return@setOnClickListener
+            if (p.playbackState == Player.STATE_ENDED) {
+                p.seekTo(0L)
+                p.playWhenReady = true
+            } else {
+                p.playWhenReady = !p.playWhenReady
+            }
+            a.wSync.publishState()
+            a.wUi.updateUi()
+            bumpControls()
+        }
+        b.seekBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
+                if (fromUser) b.txtCurrent.text = Util.formatTime(progress.toLong())
+            }
+            override fun onStartTrackingTouch(seekBar: SeekBar) { userSeeking = true }
+            override fun onStopTrackingTouch(seekBar: SeekBar) {
+                userSeeking = false
+                player?.seekTo(seekBar.progress.toLong())
+                a.wSync.publishState()
+                bumpControls()
+            }
+        })
+    }
+    fun createPlayer() {
+        val p = ExoPlayer.Builder(a).build()
+        a.wSync.onPlayerCreated()
+        p.addListener(object : Player.Listener {
+            override fun onPlayerError(error: PlaybackException) {
+                a.wToast("Не удалось воспроизвести видео (" + error.errorCodeName + ")")
+            }
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                val sy = a.wSync
+                if (playbackState == Player.STATE_BUFFERING) {
+                    sy.wasBuffering = true
+                } else if (playbackState == Player.STATE_ENDED) {
+                    a.wUi.updateUi()
+                    bumpControls()
+                } else if (playbackState == Player.STATE_READY && sy.wasBuffering) {
+                    sy.wasBuffering = false
+                    sy.requestForcedCorrection()
+                }
+            }
+        })
+        b.playerView.player = p
+        p.setMediaItem(MediaItem.fromUri(Uri.parse(a.video.uri)))
+        p.playWhenReady = false
+        p.prepare()
+        player = p
+    }
+    fun destroyPlayer() {
+        b.playerView.player = null
+        player?.release()
+        player = null
+    }
+    fun changeFullscreen(on: Boolean) {
+        if (on == isFullscreen) return
+        isFullscreen = on
+        val controller = WindowInsetsControllerCompat(a.window, a.window.decorView)
+        if (on) {
+            a.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            b.topBar.visibility = View.GONE
+            b.chatHost?.visibility = View.GONE; b.chatArea.visibility = View.GONE
+            val lp = b.playerContainer.layoutParams as LinearLayout.LayoutParams
+            normalHeight = lp.height
+            normalWeight = lp.weight
+            lp.height = 0
+            lp.weight = 1f
+            frameVideo(false)
+            b.playerContainer.layoutParams = lp
+            val panel = b.panelControls
+            val parent = panel.parent as ViewGroup
+            panelParent = parent
+            panelIndex = parent.indexOfChild(panel)
+            panelLp = panel.layoutParams
+            parent.removeView(panel)
+            b.playerContainer.addView(
+                panel,
+                FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    Gravity.BOTTOM
+                )
+            )
+            panel.setBackgroundColor(0xCC0E0A1F.toInt())
+            b.btnFullscreen.setImageResource(R.drawable.ic_fullscreen_exit)
+            controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller.hide(WindowInsetsCompat.Type.systemBars())
+            showControlsInFullscreen()
+        } else {
+            a.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            handler.removeCallbacks(hideControlsRunnable)
+            val panel = b.panelControls
+            (panel.parent as? ViewGroup)?.removeView(panel)
+            val parent = panelParent
+            if (parent != null) parent.addView(panel, panelIndex, panelLp)
+            panelParent = null
+            panelShown = false
+            panel.animate().cancel()
+            panel.alpha = 1f
+            panel.translationY = 0f
+            panel.visibility = View.GONE
+            panel.setBackgroundResource(R.drawable.bg_player_panel)
+            val lp = b.playerContainer.layoutParams as LinearLayout.LayoutParams
+            lp.height = normalHeight
+            lp.weight = normalWeight
+            frameVideo(true)
+            b.playerContainer.layoutParams = lp
+            b.topBar.visibility = View.VISIBLE
+            b.chatHost?.visibility = View.VISIBLE; b.chatArea.visibility = View.VISIBLE
+            b.recyclerChat.post { a.wTyping.markReadIfVisible() }
+            b.btnFullscreen.visibility = View.VISIBLE
+            b.btnFullscreen.setImageResource(R.drawable.ic_fullscreen)
+            b.tickerLayer.translationY = 0f
+            controller.show(WindowInsetsCompat.Type.systemBars())
+        }
+    }
+    fun frameVideo(on: Boolean) {
+        val pc = b.playerContainer
+        val m = if (on) (12 * a.resources.displayMetrics.density).toInt() else 0
+        val lp = pc.layoutParams as? ViewGroup.MarginLayoutParams
+        if (lp != null) {
+            lp.setMargins(m, lp.topMargin, m, lp.bottomMargin)
+            pc.layoutParams = lp
+        }
+        pc.clipToOutline = false
+        b.videoCorners?.visibility = if (on) View.VISIBLE else View.GONE
+        b.playerView.resizeMode = if (on) androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM else androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
+        if (on) pc.setBackgroundColor(Color.TRANSPARENT)
+        else pc.setBackgroundColor(Color.BLACK)
+    }
+    fun showControlsInFullscreen() {
+        val panel = b.panelControls
+        handler.removeCallbacks(hideControlsRunnable)
+        handler.postDelayed(hideControlsRunnable, 3500)
+        if (isFullscreen) {
+            b.btnFullscreen.visibility = View.VISIBLE
+            panel.post {
+                if (isFullscreen && panelShown) b.tickerLayer.translationY = -panel.height.toFloat()
+            }
+        }
+        if (panelShown) return
+        panelShown = true
+        val shift = 24 * a.resources.displayMetrics.density * (if (isFullscreen) 1f else -1f)
+        panel.animate().cancel()
+        panel.visibility = View.VISIBLE
+        panel.alpha = 0f
+        panel.translationY = shift
+        panel.animate().alpha(1f).translationY(0f).setDuration(280L)
+            .setInterpolator(android.view.animation.DecelerateInterpolator(1.6f))
+            .start()
+    }
+    fun hideControlsInFullscreen() {
+        handler.removeCallbacks(hideControlsRunnable)
+        if (isFullscreen) b.btnFullscreen.visibility = View.GONE
+        b.tickerLayer.translationY = 0f
+        if (!panelShown) return
+        panelShown = false
+        val panel = b.panelControls
+        val shift = 24 * a.resources.displayMetrics.density * (if (isFullscreen) 1f else -1f)
+        panel.animate().cancel()
+        panel.animate().alpha(0f).translationY(shift).setDuration(200L)
+            .setInterpolator(android.view.animation.AccelerateInterpolator())
+            .withEndAction { if (!panelShown) panel.visibility = View.GONE }
+            .start()
+    }
+    fun bumpControls() {
+        showControlsInFullscreen()
+    }
+}
+=== WatchActivity
+package com.melnikgames.rave
+import android.content.Intent
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.view.WindowManager
+import android.view.inputmethod.EditorInfo
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.media3.exoplayer.ExoPlayer
+import com.google.firebase.database.DataSnapshot
+import com.google.firebase.database.DatabaseReference
+import com.google.firebase.database.ServerValue
+import com.google.firebase.database.ValueEventListener
+import com.melnikgames.rave.databinding.ActivityWatchBinding
+class WatchActivity : BaseActivity() {
+    companion object {
+        const val TICKER_SPEED_DP_PER_SEC = 60f
+        const val TICKER_GAP_DP = 48f
+        const val STICKER_MAX_BASE64 = ChatEditText.MAX_BASE64_CHARS
+        const val PRESENCE_LEAVE_DELAY_MS = 3000L
+        const val PAGE_SIZE = 10
+        const val REQUEST_PHOTO = 4101
+        const val REQUEST_PHOTO_CROPPED = 4103
+        const val PHOTO_PICK_TIMEOUT_MS = 90000L
+        const val DRIFT_INTERVAL_MS = 3000L      // период проверки
+        const val DRIFT_SOFT_MS = 500L           // ниже — ничего не делаем
+        const val DRIFT_HARD_MS = 3000L          // выше — seekTo
+        const val SPEED_CATCH_UP = 1.05f         // отстаю
+        const val SPEED_SLOW_DOWN = 0.95f        // убежал
+        const val SEEK_LIMIT_COUNT = 2           // не больше 2 seekTo
+        const val SEEK_LIMIT_WINDOW_MS = 10000L  // за 10 секунд
+        const val SYNC_STATUS_MS = 1500L         // сколько показывать «Синхронизация…»
+        @Volatile var processHadRoom = false
+    }
+    override val closeEnter: Int get() = R.anim.fade_in
+    override val closeExit: Int get() = R.anim.slide_down
+    internal lateinit var b: ActivityWatchBinding
+    internal lateinit var store: Store
+    internal lateinit var video: VideoInfo
+    internal lateinit var roomId: String
+    internal var uid: String = ""
+    internal var started = false
+    internal var attached = false
+    internal var joinedMessageShown = false
+    internal val handler = Handler(Looper.getMainLooper())
+    internal val removers = ArrayList<() -> Unit>()
+    internal val wUi = WatchUi(this)
+    internal val wPlayer = WatchPlayer(this)
+    internal val wSync = WatchSync(this)
+    internal val wPresence = WatchPresence(this)
+    internal val wStats = WatchStats(this)
+    internal val wChat = WatchChat(this)
+    internal val wTyping = WatchTypingRead(this)
+    internal val wStyle = WatchChatStyle(this)
+    internal val wMedia = WatchMedia(this)
+    internal val wTicker = WatchTicker(this)
+    internal val wTap = WatchDoubleTap(this)
+    internal val wPip = WatchPip(this)
+    internal val wRestore = WatchRestore(this)
+    internal val wSend = WatchSend(this)
+    init {
+        lifecycle.addObserver(wPip.observer)
+    }
+    internal val player: ExoPlayer? get() = wPlayer.player
+    internal val adapter: ChatAdapter get() = wChat.adapter
+    internal fun wToast(msg: String) {
+        toast(msg)
+    }
+    internal fun wValueListener(block: (DataSnapshot) -> Unit) = valueListener { s -> block(s) }
+    internal fun wLng(s: DataSnapshot, key: String) = s.lng(key)
+    internal fun wStr(s: DataSnapshot, key: String) = s.str(key)
+    internal fun listen(ref: DatabaseReference, l: ValueEventListener) {
+        ref.addValueEventListener(l)
+        removers.add { ref.removeEventListener(l) }
+    }
+    private val tick = object : Runnable {
+        override fun run() {
+            wUi.updateUi()
+            wStats.accumulateStats()
+            handler.postDelayed(this, 500)
+        }
+    }
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        b = ActivityWatchBinding.inflate(layoutInflater)
+        setContentView(b.root)
+        store = Store(this)
+        joinedMessageShown = savedInstanceState?.getBoolean("joined") == true
+        val v = intent.getVideo()
+        val room = intent.getStringExtra("room")
+        if (v == null || room == null || !Fb.isValidCode(room)) {
+            finish()
+            return
+        }
+        video = v
+        roomId = room
+        RoomRestore.save(this, intent)
+        wRestore.setupRestoreOverlay(savedInstanceState)
+        b.txtRoomCode.text = roomId
+        b.txtOnlineCount?.text = "1"
+        b.txtRoomCode.setOnClickListener {
+            val cm = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+            cm.setPrimaryClip(android.content.ClipData.newPlainText("Room Code", roomId))
+            toast("Код скопирован")
+        }
+        b.btnInvite.setOnClickListener {
+            Invites.pick(this, store, roomId, video, uid)
+        }
+        wChat.bind()
+        b.btnLeave.setOnClickListener { leaveRoom() }
+        wPlayer.bindControls()
+        b.btnSend.setOnClickListener { wChat.sendMessage() }
+        b.btnSend.setOnLongClickListener { StickerLog.show(this@WatchActivity); true }
+        wMedia.setupPhotoButton()
+        wTyping.setupTypingAndRead()
+        wStyle.setupGradientToggle()
+        wSend.setupTelegramSend()
+        b.editMessage.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_SEND) { wChat.sendMessage(); true } else false
+        }
+        b.editMessage.onStickerReceived = { base64 -> wMedia.sendSticker(base64) }
+        b.editMessage.onStickerError = { resId -> toast(getString(resId)) }
+        b.btnFullscreen.setOnClickListener { wPlayer.changeFullscreen(!wPlayer.isFullscreen) }
+        wStyle.setupChatStyle()
+        wTap.setupDoubleTapSeek()
+        wPlayer.showControlsInFullscreen()
+        wChat.setupReactionFxStrip()
+        if (savedInstanceState?.getBoolean("fs") == true) {
+            wPlayer.changeFullscreen(true)
+        }
+        Fb.withUid({ id ->
+            uid = id
+            if (started) attach()
+        }, { msg -> toast(msg) })
+    }
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean("fs", wPlayer.isFullscreen)
+        outState.putBoolean("joined", joinedMessageShown)
+    }
+    override fun onStart() {
+        super.onStart()
+        if (!::video.isInitialized) return
+        started = true
+        if (wPlayer.isFullscreen) {
+            WindowInsetsControllerCompat(window, window.decorView)
+                .hide(WindowInsetsCompat.Type.systemBars())
+        }
+        if (wRestore.wasStopped && !attached) wRestore.showBackgroundRestore()
+        if (uid.isNotEmpty()) attach()
+    }
+    override fun onStop() {
+        super.onStop()
+        started = false
+        if (!wMedia.pickingPhoto && !isInPictureInPictureMode) {
+            detach()
+            wRestore.wasStopped = true
+        }
+    }
+    @Suppress("DEPRECATION")
+    override fun onBackPressed() {
+        if (wMedia.cropOverlay != null) {
+            wMedia.cropOverlay?.dismiss()
+            wMedia.cropOverlay = null
+        } else if (wPlayer.isFullscreen) {
+            wPlayer.changeFullscreen(false)
+        } else {
+            leaveRoom()
+        }
+    }
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == WatchChatStyle.REQUEST_WALLPAPER) {
+            wStyle.handleWallpaperResult(resultCode, data)
+            return
+        }
+        if (requestCode != REQUEST_PHOTO) return
+        wMedia.handlePhotoResult(resultCode, data)
+    }
+    override fun onDestroy() {
+        super.onDestroy()
+        if (::b.isInitialized) b.reactionFx.clear()
+    }
+    private fun attach() {
+        if (attached) return
+        if (uid.isEmpty()) { attachInner(); return }
+        Fb.room(roomId).child("presence").child(uid).setValue(true)
+            .addOnCompleteListener { if (!isFinishing && !isDestroyed) attachInner() }
+    }
+    private fun attachInner() {
+        if (attached) return
+        attached = true
+        wSync.resetForAttach()
+        wStats.resetForAttach()
+        wPresence.resetForAttach()
+        Profiles.publishMine(this)
+        registerMyRoom()
+        wPlayer.createPlayer()
+        val room = Fb.room(roomId)
+        wSync.listenServerOffset()
+        wPresence.attach(room)
+        wSync.listenState(room)
+        wChat.attach(room)
+        handler.post(tick)
+        wStyle.attachChatStyle(room)
+        wTyping.attachTypingAndRead(room)
+        wStyle.startGradient()
+        wSync.startDriftLoop()
+        wChat.migrateOldReactions()
+    }
+    private fun registerMyRoom() {
+        if (uid.isEmpty()) return
+        val base = hashMapOf<String, Any>(
+            "videoName" to video.name.take(250),
+            "durationMs" to video.durationMs,
+            "ts" to ServerValue.TIMESTAMP
+        )
+        val ref = Fb.userRooms(uid).child(roomId)
+        Fb.room(roomId).child("meta").child("createdBy").get()
+            .addOnSuccessListener { snap ->
+                val by = snap.getValue(String::class.java) ?: ""
+                if (by.isNotEmpty()) base["createdBy"] = by
+            if (by.isNotEmpty() && by != uid) {
+                Store(this@WatchActivity).addRecentRoom(
+                    RecentRoom(
+                        code = roomId,
+                        videoName = video.name,
+                        durationMs = video.durationMs,
+                        ts = System.currentTimeMillis()
+                    )
+                )
+            }
+                ref.updateChildren(base)
+            }
+            .addOnFailureListener { ref.updateChildren(base) }
+    }
+    internal fun detach() {
+        if (!attached) return
+        attached = false
+        handler.removeCallbacks(tick)
+        wTyping.detachTypingAndRead()
+        wStyle.stopGradient()
+        wSync.stopDriftLoop()
+        wSync.resetCorrection()
+        for (r in removers) r()
+        removers.clear()
+        wPresence.detach()
+        wStats.flushStats()
+        wTicker.clearTicker()
+        wPresence.clearOthers()
+        if (uid.isNotEmpty()) {
+            Fb.room(roomId).child("presence").child(uid).removeValue()
+        }
+        wPlayer.destroyPlayer()
+    }
+    private fun leaveRoom() {
+        RoomRestore.clear(this)
+        if (uid.isNotEmpty()) {
+            Fb.room(roomId).child("presence").child(uid).removeValue()
+        }
+        val home = Intent(this, MainActivity::class.java)
+        home.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        startActivity(home)
+        finish()
+    }
+    fun pipEnter() {
+        wPip.pipEnter()
+    }
+    override fun onPictureInPictureModeChanged(
+        isInPictureInPictureMode: Boolean,
+        newConfig: android.content.res.Configuration
+    ) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        wPip.onModeChanged(isInPictureInPictureMode)
+    }
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        pipEnter()
+    }
+}
