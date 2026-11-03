@@ -1,125 +1,178 @@
 #!/usr/bin/env bash
-# Nearly (Rave): только шаг 4 — 5 новых огоньков после 30 дней
+# Nearly: коммит -> push -> сборка APK на GitHub Actions -> прогресс -> rave.apk
 set -u
 
-REPO_SLUG="sotareko/Nearly"
-RAVE="app/src/main/java/com/melnikgames/rave"
-TMP="$(mktemp -d)"
-trap 'rm -rf "$TMP"' EXIT
+REPO="sotareko/Nearly"
+API="https://api.github.com/repos/$REPO"
+WF=".github/workflows/build-apk.yml"
+OUT="rave.apk"
+TIMEOUT=3600
 
-die() { echo "ОШИБКА: $*" >&2; exit 1; }
+die() { echo; echo "ОШИБКА: $*" >&2; exit 1; }
+fmt() { printf '%02d:%02d' $(( $1 / 60 )) $(( $1 % 60 )); }
 
-[ -d .git ] || die "запусти скрипт в корне репозитория (где лежит .git)"
-FV="$RAVE/FlameView.kt"
-[ -f "$FV" ] || die "нет файла $FV"
-
-replace() {
-  local f="$1" a="$2" b="$3" cnt
-  cnt=$(grep -cF -- "$a" "$f")
-  [ "$cnt" = 1 ] || die "якорь найден $cnt раз в $f: $a"
-  awk -v a="$a" -v b="$b" '{ i = index($0, a); if (i) { $0 = substr($0, 1, i-1) b substr($0, i + length(a)) } print }' "$f" > "$f.tmp" && mv "$f.tmp" "$f" || die "не удалось изменить $f"
+bar() { # done total label
+  local d=$1 t=$2 w=30 p f i s=""
+  [ "$t" -gt 0 ] && p=$(( d * 100 / t )) || p=0
+  [ "$p" -gt 100 ] && p=100
+  f=$(( p * w / 100 ))
+  for ((i=0; i<w; i++)); do
+    if [ "$i" -lt "$f" ]; then s+="#"; else s+="-"; fi
+  done
+  printf "\r[%s] %3d%%  %s   " "$s" "$p" "$3"
 }
 
-if grep -q "const val MAX_RANK" "$FV"; then
-  echo "Огоньки уже обновлены в FlameView.kt, пропускаю"
-else
-  CLS=$(grep -n "^class FlameView" "$FV" | head -1 | cut -d: -f1)
-  [ -n "$CLS" ] || die "не найден class FlameView"
-  START=$(awk -v c="$CLS" 'NR>c && $0=="    companion object {" {print NR; exit}' "$FV")
-  [ -n "$START" ] || die "не найден companion object в FlameView"
-  END=$(awk -v s="$START" 'NR>s && $0=="    }" {print NR; exit}' "$FV")
-  [ -n "$END" ] || die "не найден конец companion"
-  echo "companion object в FlameView.kt: строки $START–$END"
-  sed -n "${START},${END}p" "$FV" | grep -q "OUT = intArrayOf" || die "в этом блоке нет палитры огоньков"
-  sed -n "${START},${END}p" "$FV" | grep -q "fun rankOf" || die "в этом блоке нет rankOf"
-
-  cat > "$TMP/companion.kt" <<'EOF'
-    companion object {
-        const val MAX_RANK = 12
-        private val OUT = intArrayOf(
-            0xFF7A6A62.toInt(), 0xFFFF7A2A.toInt(), 0xFFFF5A14.toInt(), 0xFFFF4D00.toInt(),
-            0xFFE63B0E.toInt(), 0xFFD3201A.toInt(), 0xFFB0123C.toInt(), 0xFFF5A300.toInt(),
-            0xFF1F5FD6.toInt(), 0xFF0E9F6E.toInt(), 0xFFD97706.toInt(), 0xFF7C3AED.toInt(), 0xFF4338CA.toInt()
-        )
-        private val MID = intArrayOf(
-            0xFF988679.toInt(), 0xFFFF9E2C.toInt(), 0xFFFFA42B.toInt(), 0xFFFFB02E.toInt(),
-            0xFFFF8A1F.toInt(), 0xFFFF7A1A.toInt(), 0xFFFF4A1C.toInt(), 0xFFFFE066.toInt(),
-            0xFF4FA3FF.toInt(), 0xFF34D399.toInt(), 0xFFFBBF24.toInt(), 0xFFC026D3.toInt(), 0xFF93C5FD.toInt()
-        )
-        private val COR = intArrayOf(
-            0xFFB9A99B.toInt(), 0xFFFFE27A.toInt(), 0xFFFFE27A.toInt(), 0xFFFFEB8A.toInt(),
-            0xFFFFD84D.toInt(), 0xFFFFE97A.toInt(), 0xFFFFD23F.toInt(), 0xFFFFFFFF.toInt(),
-            0xFFBFE3FF.toInt(), 0xFFD1FAE5.toInt(), 0xFFFEF3C7.toInt(), 0xFFF5D0FE.toInt(), 0xFFFFFFFF.toInt()
-        )
-        private val LCORE = intArrayOf(
-            0xB3FFFFFF.toInt(), 0xFFFFA62E.toInt(), 0xFFFFA62E.toInt(), 0xFFFF9A1F.toInt(),
-            0xFFFF7A1A.toInt(), 0xFFFF5A14.toInt(), 0xFFE0245E.toInt(), 0xFFFFB300.toInt(),
-            0xFF3B82F6.toInt(), 0xFF10B981.toInt(), 0xFFF59E0B.toInt(), 0xFFD946EF.toInt(), 0xFFBFDBFE.toInt()
-        )
-        private val GLOW = intArrayOf(
-            0, 0xFFFF6A00.toInt(), 0xFFFF7A1A.toInt(), 0xFFFF8A1A.toInt(),
-            0xFFFF5A14.toInt(), 0xFFFF3B14.toInt(), 0xFFFF1F4D.toInt(), 0xFFFFC83D.toInt(),
-            0xFF2F80FF.toInt(), 0xFF22C55E.toInt(), 0xFFFBBF24.toInt(), 0xFFC026D3.toInt(), 0xFF60A5FA.toInt()
-        )
-        private val TEXT = intArrayOf(
-            0xFF9A8A7E.toInt(), 0xFFFF7A1A.toInt(), 0xFFFF8A2B.toInt(), 0xFFFF9A1F.toInt(),
-            0xFFFF5A14.toInt(), 0xFFFF3B30.toInt(), 0xFFE0245E.toInt(), 0xFFF5B301.toInt(),
-            0xFF4FA3FF.toInt(), 0xFF34D399.toInt(), 0xFFFBBF24.toInt(), 0xFFE879F9.toInt(), 0xFF93C5FD.toInt()
-        )
-        private val SCALE = floatArrayOf(0.80f, 0.62f, 0.74f, 0.84f, 0.90f, 0.94f, 1.00f, 1.00f, 1.00f, 1.02f, 1.04f, 1.06f, 1.08f)
-        private val DUR = longArrayOf(0L, 2100L, 1900L, 1700L, 1500L, 1350L, 1200L, 1600L, 1100L, 1000L, 900L, 850L, 800L)
-        private val SPARKS = intArrayOf(0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 12)
-        fun rankOf(days: Int): Int = when {
-            days >= 90 -> 12
-            days >= 75 -> 11
-            days >= 60 -> 10
-            days >= 50 -> 9
-            days >= 40 -> 8
-            days >= 30 -> 7
-            days >= 22 -> 6
-            days >= 15 -> 5
-            days >= 10 -> 4
-            days >= 6 -> 3
-            days >= 3 -> 2
-            days >= 1 -> 1
-            else -> 0
-        }
-        fun rankColor(rank: Int): Int = TEXT[rank.coerceIn(0, MAX_RANK)]
-    }
-EOF
-
-  sed -i "${START},${END}d" "$FV" && sed -i "$((START-1))r $TMP/companion.kt" "$FV" || die "не удалось заменить companion"
-  replace "$FV" "v.coerceIn(0, 7)" "v.coerceIn(0, MAX_RANK)"
-  echo "FlameView.kt обновлён"
+# HTTP-клиент: curl, wget или busybox
+if command -v curl >/dev/null 2>&1; then HTTP=curl
+elif command -v wget >/dev/null 2>&1; then HTTP=wget
+elif command -v busybox >/dev/null 2>&1; then HTTP=busybox
+else die "нет curl, wget и busybox. Установи один из них через менеджер пакетов AndroidIDE"
 fi
+echo "HTTP-клиент: $HTTP"
 
-RN=$(grep -rlF 'days >= 30 -> "Легенда"' app/src/main/java | head -1)
-[ -n "$RN" ] || die "не найдена функция rankName"
-if grep -q 'days >= 90 -> "Сверхновая"' "$RN"; then
-  echo "Названия рангов уже добавлены, пропускаю"
-else
-  cat > "$TMP/ranknames.kt" <<'EOF'
-        days >= 90 -> "Сверхновая"
-        days >= 75 -> "Феникс"
-        days >= 60 -> "Солнце"
-        days >= 50 -> "Комета"
-        days >= 40 -> "Звезда"
-EOF
-  L=$(grep -nF 'days >= 30 -> "Легенда"' "$RN" | head -1 | cut -d: -f1)
-  sed -i "$((L-1))r $TMP/ranknames.kt" "$RN" || die "не удалось добавить названия"
-  echo "Названия рангов добавлены в $RN"
-fi
+get() { # url -> stdout
+  case $HTTP in
+    curl)    curl -s -H "$AUTH" "$1" ;;
+    wget)    wget -qO- --header="$AUTH" "$1" ;;
+    busybox) busybox wget -qO- --header="$AUTH" "$1" ;;
+  esac
+}
+get_file() { # url out
+  case $HTTP in
+    curl)    curl -sL -H "$AUTH" -H "Accept: application/vnd.github.raw" "$1" -o "$2" ;;
+    wget)    wget -q --header="$AUTH" --header="Accept: application/vnd.github.raw" "$1" -O "$2" ;;
+    busybox) busybox wget -q --header="$AUTH" --header="Accept: application/vnd.github.raw" "$1" -O "$2" ;;
+  esac
+}
 
-echo
-echo "Огоньки: 5 новых видов на 40, 50, 60, 75 и 90 днях (названия Звезда, Комета, Солнце, Феникс, Сверхновая)."
-echo
+[ -d .git ] || die "запусти скрипт в корне репозитория (где .git)"
 
-BRANCH=$(git rev-parse --abbrev-ref HEAD)
 if [ -z "${GH_TOKEN:-}" ]; then
-  read -r -s -p "Вставь GitHub токен для $REPO_SLUG: " GH_TOKEN; echo
+  read -r -s -p "GitHub токен (scope: repo + workflow): " GH_TOKEN; echo
 fi
 [ -n "$GH_TOKEN" ] || die "токен пустой"
+AUTH="Authorization: Bearer $GH_TOKEN"
+
+BR=$(git rev-parse --abbrev-ref HEAD)
+[ "$BR" != "apk" ] || die "нельзя запускать на ветке apk, перейди на main"
+
+T0=$(date +%s)
+
+echo "== 1/4 Workflow"
+mkdir -p .github/workflows
+if [ ! -f "$WF" ]; then
+  cat > "$WF" <<'EOF'
+name: build-apk
+
+on:
+  push:
+    branches-ignore:
+      - apk
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '11'
+
+      - name: Сборка debug APK
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Публикация в ветку apk
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -f "$APK"
+          rm -rf /tmp/apkrepo && mkdir /tmp/apkrepo && cd /tmp/apkrepo
+          git init -q
+          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          if git ls-remote --exit-code --heads origin apk >/dev/null 2>&1; then
+            git fetch -q origin apk && git checkout -q -b apk FETCH_HEAD
+          else
+            git checkout -q --orphan apk
+          fi
+          cp "$GITHUB_WORKSPACE/$APK" rave.apk
+          git add rave.apk
+          git -c user.name="github-actions" -c user.email="actions@github.com" \
+            commit -qm "APK build ${GITHUB_SHA}"
+          git push -q origin apk
+EOF
+  echo "Workflow создан: $WF"
+else
+  echo "Workflow уже есть: $WF"
+fi
+
+echo "== 2/4 Коммит и отправка в $BR"
 git add -A
-git commit -m "Огоньки: 5 новых видов после 30 дней" || echo "нечего коммитить"
-git push "https://x-access-token:${GH_TOKEN}@github.com/${REPO_SLUG}.git" "HEAD:refs/heads/${BRANCH}" \
-  && echo "Отправлено в $REPO_SLUG ($BRANCH)." || die "push не удался"
+git -c user.name="${GIT_AUTHOR_NAME:-dev}" -c user.email="${GIT_AUTHOR_EMAIL:-dev@local}" \
+  commit -qm "Сборка APK: обновления" 2>/dev/null || echo "новых изменений нет, отправляю текущий HEAD"
+SHA=$(git rev-parse HEAD)
+git push -q "https://x-access-token:${GH_TOKEN}@github.com/$REPO.git" "HEAD:refs/heads/$BR" \
+  || die "push не удался (проверь токен и scope workflow)"
+echo "Отправлено, commit ${SHA:0:7}"
+
+echo "== 3/4 Ожидание запуска"
+RUN=""
+for _ in $(seq 1 40); do
+  RUN=$(get "$API/actions/runs?head_sha=$SHA&per_page=1" \
+        | grep -o '"id":[0-9]*' | head -1 | cut -d: -f2)
+  [ -n "$RUN" ] && break
+  sleep 3
+done
+if [ -z "$RUN" ]; then
+  die "запуск не появился за 2 минуты. Проверь: https://github.com/$REPO/settings/actions (Actions должны быть разрешены) и https://github.com/$REPO/actions"
+fi
+echo "Запуск #$RUN: https://github.com/$REPO/actions/runs/$RUN"
+
+echo "== 4/4 Сборка"
+CO=""
+while true; do
+  NOW=$(date +%s); EL=$(( NOW - T0 ))
+  [ "$EL" -lt "$TIMEOUT" ] || die "таймаут ожидания сборки"
+
+  R=$(get "$API/actions/runs/$RUN")
+  ST=$(echo "$R" | grep -o '"status":"[^"]*"' | head -1 | cut -d'"' -f4)
+  CO=$(echo "$R" | grep -o '"conclusion":"[^"]*"' | head -1 | cut -d'"' -f4)
+
+  J=$(get "$API/actions/runs/$RUN/jobs")
+  TOT=$(echo "$J" | grep -o '"number":[0-9]*' | wc -l)
+  DONE=$(echo "$J" | grep -o '"status":"completed"' | wc -l)
+  [ "$TOT" -gt 0 ] || TOT=1
+  [ "$DONE" -le "$TOT" ] || TOT=$DONE
+
+  LABEL="$ST  $(fmt $EL)"
+  if [ "$ST" = completed ]; then
+    bar "$TOT" "$TOT" "$LABEL"; echo
+    break
+  fi
+  bar "$DONE" "$TOT" "$LABEL"
+  sleep 5
+done
+
+DUR=$(( $(date +%s) - T0 ))
+echo
+if [ "$CO" != "success" ]; then
+  echo "РЕЗУЛЬТАТ: НЕУСПЕШНО ❌  статус: ${CO:-неизвестно}  время: $(fmt $DUR)"
+  echo "Лог: https://github.com/$REPO/actions/runs/$RUN"
+  exit 1
+fi
+echo "РЕЗУЛЬТАТ: УСПЕШНО ✅  время сборки: $(fmt $DUR)"
+
+echo "Скачивание APK из ветки apk..."
+get_file "$API/contents/rave.apk?ref=apk" "$OUT" || die "не удалось скачать"
+[ "$(head -c2 "$OUT")" = "PK" ] || die "скачан не APK, проверь ветку apk"
+SIZE=$(wc -c < "$OUT")
+echo "Готово: ./$OUT ($((SIZE / 1024)) КБ)"
+echo "Ссылка: https://github.com/$REPO/raw/apk/rave.apk"

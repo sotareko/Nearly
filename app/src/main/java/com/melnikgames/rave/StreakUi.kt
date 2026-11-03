@@ -40,6 +40,7 @@ object StreakUi {
         val caption: TextView
     )
     private var ref: WeakReference<Holder>? = null
+    private var sessionRank: Int? = null
     private var detailDlg: androidx.appcompat.app.AlertDialog? = null
     private var watchedPrefs: SharedPreferences? = null
     private var watcher: SharedPreferences.OnSharedPreferenceChangeListener? = null
@@ -150,7 +151,7 @@ object StreakUi {
         val loading = !StreakStore.isLoaded()
         h.flameBox.removeAllViews()
         h.flameBox.addView(
-            fire(a, 52, anyAlive, true, FlameView.rankOf(top)).apply {
+            fire(a, 52, anyAlive, true, sessionRank ?: FlameView.rankOf(top).also { sessionRank = it }).apply {
                 layoutParams = FrameLayout.LayoutParams(MATCH, MATCH)
             }
         )
@@ -481,7 +482,7 @@ object StreakUi {
         box.addView(lbl, LinearLayout.LayoutParams(MATCH, WRAP).also { it.topMargin = a.dp(4) })
         box.addView(dt, LinearLayout.LayoutParams(MATCH, WRAP).also { it.topMargin = a.dp(2) })
         val sb = SeekBar(a).apply {
-            max = 29
+            max = 89
             progressTintList = ColorStateList.valueOf(HOT)
             thumbTintList = ColorStateList.valueOf(HOT)
         }
@@ -504,7 +505,7 @@ object StreakUi {
             dt.text = StreakStore.dateText(base) + " · " + rel
         }
         val chips = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL }
-        for (m in intArrayOf(1, 3, 6, 10, 15, 22, 30)) {
+        for (m in intArrayOf(1, 3, 6, 10, 15, 22, 30, 40, 50, 60, 75, 90)) {
             val c = TextView(a).apply {
                 text = m.toString()
                 textSize = 12f
@@ -527,7 +528,7 @@ object StreakUi {
         box.addView(label(a, "Даты — если смотреть вместе каждый день", 11f, soft).apply {
             gravity = Gravity.CENTER
         }, LinearLayout.LayoutParams(MATCH, WRAP).also { it.topMargin = a.dp(6) })
-        val start = (days + 1).coerceIn(1, 30)
+        val start = (days + 1).coerceIn(1, 90)
         sb.progress = start - 1
         show(start)
         sb.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
