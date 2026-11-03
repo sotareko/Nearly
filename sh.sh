@@ -1154,7 +1154,8 @@ if [ -d .git ]; then
   echo "== 4/4  Отправляю в GitHub (сборка запустится автоматически) =="
   git add -A
   git commit -m "Add Halloween theme" >/dev/null 2>&1 && echo "   коммит создан" || echo "   нет изменений для коммита"
-  if git push; then
+  GH_TOKEN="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"
+  if git push "https://sotareko:${GH_TOKEN}@github.com/sotareko/Nearly.git" HEAD; then
     echo "   готово: пуш выполнен, GitHub Actions соберёт проект"
   else
     echo "   !! git push не удался. Проверь доступ/ветку и сделай push вручную."
