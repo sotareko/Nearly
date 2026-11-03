@@ -29,14 +29,22 @@ jobs:
           fi
           echo "version=$jdk" >> "$GITHUB_OUTPUT"
 
-      - name: Set up JDK
+      # sdkmanager из cmdline-tools 16+ требует JDK 17, поэтому SDK ставим под 17,
+      # а саму сборку потом запускаем под JDK, подходящей для Gradle проекта.
+      - name: Set up JDK 17 (для sdkmanager)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up JDK for build
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: ${{ steps.jdk.outputs.version }}
-
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
 
       - name: Set up Gradle (если в проекте нет gradlew)
         if: ${{ hashFiles('gradlew') == '' }}

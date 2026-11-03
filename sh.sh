@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # Nearly — голосовой чат в комнатах (WebRTC + Firebase RTDB) + автосборка на GitHub.
 # Запуск из корня проекта:  bash nearly_voice_chat.sh
+# Токен: GH_TOKEN=ghp_... bash nearly_voice_chat.sh   (или скрипт спросит его сам)
 set -u
 
 # ───────────── НАСТРОЙКИ ─────────────
 GH_USER="sotareko"
 GH_REPO="Nearly"
-GH_TOKEN="9UNXQfT4OVetsaDUonDB2wmCtFy2"   # ← ФЕЙК, замени на свой токен (права: repo + workflow)
+GH_TOKEN="${GH_TOKEN:-}"   # токен НЕ хранится в файле: передай через переменную или введи при запуске
 COMMIT_MSG="Голосовой чат в комнатах (WebRTC) + автосборка"
 # ─────────────────────────────────────
 
@@ -1302,14 +1303,22 @@ jobs:
           fi
           echo "version=$jdk" >> "$GITHUB_OUTPUT"
 
-      - name: Set up JDK
+      # sdkmanager из cmdline-tools 16+ требует JDK 17, поэтому SDK ставим под 17,
+      # а саму сборку потом запускаем под JDK, подходящей для Gradle проекта.
+      - name: Set up JDK 17 (для sdkmanager)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up JDK for build
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: ${{ steps.jdk.outputs.version }}
-
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
 
       - name: Set up Gradle (если в проекте нет gradlew)
         if: ${{ hashFiles('gradlew') == '' }}
@@ -1359,8 +1368,9 @@ jobs:
             -f body="@${{ github.actor }} ${ICON} Nearly: ${TXT}. ${URL}" >/dev/null || echo "не удалось оставить комментарий"
 EOF
 note ".github/workflows/build.yml: сборка на каждый пуш, APK попадает в Artifacts"
+note "JDK 17 ставится первой для sdkmanager, затем JDK под твой Gradle (11 для старого AGP, 17 для Gradle 8+)"
 note "письмо: после сборки бот пишет комментарий к коммиту с @$GH_USER — GitHub шлёт его на твою почту (и при успехе, и при ошибке)"
-note "JDK подбирается под твой Gradle Wrapper; если gradlew нет — ставится Gradle 6.7.1 под AGP 3.6.4"
+note "если gradlew нет — ставится Gradle 6.7.1 под AGP 3.6.4"
 
 if [ ! -f .gitignore ]; then touch .gitignore; fi
 for pat in "build/" ".gradle/" "local.properties" ".idea/" "*.iml" "captures/" ".cxx/"; do
@@ -1373,13 +1383,24 @@ grep -q "google-services.json" .gitignore && warn "google-services.json в .giti
 # ───────────── 6. Git ─────────────
 step "6/6" "Коммит и пуш в github.com/$GH_USER/$GH_REPO"
 command -v git >/dev/null 2>&1 || die "git не установлен (pkg install git)"
-REPO_URL="https://github.com/${GH_USER}/${GH_REPO}.git"
-AUTH_URL="https://${GH_USER}:${GH_TOKEN}@github.com/${GH_USER}/${GH_REPO}.git"
-mask() { sed "s/${GH_TOKEN}/***/g"; }
 
 if [ "${NEARLY_NO_PUSH:-0}" = "1" ]; then
   warn "NEARLY_NO_PUSH=1 — git пропущен"
 else
+  if [ -z "$GH_TOKEN" ]; then
+    printf "    Вставь GitHub-токен (ghp_..., ввод скрыт): "
+    read -rs GH_TOKEN
+    echo
+  fi
+  case "$GH_TOKEN" in
+    ghp_*|github_pat_*) ;;
+    *) warn "токен не похож на GitHub-токен (должен начинаться с ghp_ или github_pat_) — пуш, скорее всего, не пройдёт" ;;
+  esac
+
+  REPO_URL="https://github.com/${GH_USER}/${GH_REPO}.git"
+  AUTH_URL="https://${GH_USER}:${GH_TOKEN}@github.com/${GH_USER}/${GH_REPO}.git"
+  mask() { sed "s/${GH_TOKEN}/***/g"; }
+
   BRANCH=""
   if [ ! -d .git ]; then
     note "папка ещё не git-репозиторий — подключаю к удалённому"
@@ -1396,7 +1417,7 @@ else
     fi
   else
     BRANCH=$(git rev-parse --abbrev-ref HEAD 2>/dev/null)
-    [ -z "$BRANCH" ] || [ "$BRANCH" = "HEAD" ] && BRANCH="main"
+    if [ -z "$BRANCH" ] || [ "$BRANCH" = "HEAD" ]; then BRANCH="main"; fi
     git remote get-url origin >/dev/null 2>&1 || git remote add origin "$REPO_URL"
   fi
   git config user.name  >/dev/null 2>&1 || git config user.name  "$GH_USER"
@@ -1445,7 +1466,7 @@ cat <<'RULES'
   }
 
 RULES
-echo "${B}2) Замени ключ${N}: GH_TOKEN в начале скрипта сейчас фейковый (нужны права repo + workflow)."
+echo "${B}2) Токен${N}: старый токен, который был в чате, отзови (GitHub → Settings → Developer settings → Personal access tokens), создай новый и передавай так: GH_TOKEN=ghp_... bash nearly_voice_chat.sh"
 echo "${B}3) Письма${N}: GitHub → Settings → Notifications → Actions: включи почту; письмо с @-упоминанием придёт и так."
 echo "${B}4) TURN${N}: в Voice.kt (VoiceConfig) стоит публичный бесплатный TURN. Для надёжности через мобильный интернет поставь свой."
 echo "${B}5) Эхо${N}: если смотрите видео с динамика, звук видео попадёт в микрофон — лучше в наушниках."
