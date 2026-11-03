@@ -62,14 +62,30 @@ jobs:
             echo "Используется debug.keystore из репозитория"
           fi
 
+      - name: Use newer aapt2 (AGP 3.6.4 не читает android.jar API 34)
+        run: |
+          AAPT2="$ANDROID_HOME/build-tools/34.0.0/aapt2"
+          if [ ! -x "$AAPT2" ]; then
+            AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          fi
+          echo "Using $AAPT2"
+          "$AAPT2" version
+          printf '\nandroid.aapt2FromMavenOverride=%s\n' "$AAPT2" >> gradle.properties
+
       - name: Build debug APK
         run: |
+          set -o pipefail
           if [ -f ./gradlew ]; then
             chmod +x ./gradlew
-            ./gradlew --no-daemon --stacktrace assembleDebug
+            ./gradlew --no-daemon --stacktrace assembleDebug 2>&1 | tee build.log
           else
-            gradle --no-daemon --stacktrace assembleDebug
+            gradle --no-daemon --stacktrace assembleDebug 2>&1 | tee build.log
           fi
+
+      - name: Show errors
+        if: failure()
+        run: |
+          grep -n -E "What went wrong|AAPT: error|error:|Caused by|Could not|Failed to|Unresolved|e: " -A2 build.log | head -80
 
       - name: Upload APK
         if: success()

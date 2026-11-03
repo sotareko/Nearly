@@ -45,6 +45,14 @@ else
   fi
   grep -q "google-webrtc" app/build.gradle && note "добавлено: org.webrtc:google-webrtc:1.0.32006 (Opus, AEC3, шумодав, jitter buffer)" || warn "не удалось добавить зависимость, добавь вручную в dependencies"
 fi
+if grep -q "compileSdkVersion 30" app/build.gradle; then
+  sed -i 's/compileSdkVersion 30/compileSdkVersion 34/' app/build.gradle
+  note "compileSdkVersion возвращён на 34 (ресурсы проекта используют API 31+)"
+fi
+if grep -q "material:1.4.0" app/build.gradle; then
+  sed -i "s/com.google.android.material:material:1.4.0/com.google.android.material:material:1.6.1/" app/build.gradle
+  note "Material возвращён на 1.6.1 (темы используют colorPrimaryContainer и др.)"
+fi
 if [ -f build.gradle ] && ! grep -q "mavenCentral()" build.gradle; then
   sed -i "/maven.aliyun.com\/repository\/google/a\\        google()\n        mavenCentral()" build.gradle
   note "build.gradle: google() и mavenCentral() добавлены после зеркал Aliyun (запасные источники для GitHub)"
@@ -1336,14 +1344,30 @@ jobs:
             echo "Используется debug.keystore из репозитория"
           fi
 
+      - name: Use newer aapt2 (AGP 3.6.4 не читает android.jar API 34)
+        run: |
+          AAPT2="$ANDROID_HOME/build-tools/34.0.0/aapt2"
+          if [ ! -x "$AAPT2" ]; then
+            AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          fi
+          echo "Using $AAPT2"
+          "$AAPT2" version
+          printf '\nandroid.aapt2FromMavenOverride=%s\n' "$AAPT2" >> gradle.properties
+
       - name: Build debug APK
         run: |
+          set -o pipefail
           if [ -f ./gradlew ]; then
             chmod +x ./gradlew
-            ./gradlew --no-daemon --stacktrace assembleDebug
+            ./gradlew --no-daemon --stacktrace assembleDebug 2>&1 | tee build.log
           else
-            gradle --no-daemon --stacktrace assembleDebug
+            gradle --no-daemon --stacktrace assembleDebug 2>&1 | tee build.log
           fi
+
+      - name: Show errors
+        if: failure()
+        run: |
+          grep -n -E "What went wrong|AAPT: error|error:|Caused by|Could not|Failed to|Unresolved|e: " -A2 build.log | head -80
 
       - name: Upload APK
         if: success()
