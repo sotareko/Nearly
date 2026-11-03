@@ -32,7 +32,7 @@ jobs:
       - name: Android SDK
         run: |
           yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager "platforms;android-34" "build-tools;29.0.2" > /dev/null || true
+          sdkmanager "platforms;android-34" "build-tools;29.0.2" "build-tools;34.0.0" > /dev/null || true
 
       - name: Secrets to files
         env:
@@ -55,7 +55,10 @@ jobs:
           set -o pipefail
           if [ ! -f ./gradlew ]; then echo "gradlew не найден: закоммить gradlew и папку gradle/"; exit 1; fi
           chmod +x ./gradlew
-          ./gradlew assembleDebug --no-daemon --stacktrace 2>&1 | tee build.log
+          AAPT2="$ANDROID_HOME/build-tools/34.0.0/aapt2"
+          EXTRA=""
+          if [ -x "$AAPT2" ]; then EXTRA="-Pandroid.aapt2FromMavenOverride=$AAPT2"; fi
+          ./gradlew assembleDebug --no-daemon --stacktrace $EXTRA 2>&1 | tee build.log
 
       - name: Publish APK to branch apk
         if: success()
@@ -81,7 +84,9 @@ jobs:
           mkdir /tmp/pub
           cd /tmp/pub
           if [ -f "$GITHUB_WORKSPACE/build.log" ]; then
-            tail -n 150 "$GITHUB_WORKSPACE/build.log" > error.txt
+            tail -n 100 "$GITHUB_WORKSPACE/build.log" > error.txt
+            echo "=================== ПРИЧИНА ===================" >> error.txt
+            grep -m1 -A12 "What went wrong" "$GITHUB_WORKSPACE/build.log" >> error.txt || true
           else
             echo "Сборка упала до запуска Gradle. Открой лог во вкладке Actions." > error.txt
           fi
