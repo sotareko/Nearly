@@ -166,6 +166,7 @@ object HalloweenTheme {
         }
         root.addView(HwBackView(act, 0.34f), 0, hwFill())
         root.addView(HwFxView(act), hwFill())
+        androidx.core.view.ViewCompat.requestApplyInsets(root)
     }
 }
 

@@ -20,34 +20,46 @@ class FlameView @JvmOverloads constructor(
     attrs: AttributeSet? = null
 ) : View(context, attrs) {
     companion object {
+        const val MAX_RANK = 12
         private val OUT = intArrayOf(
             0xFF7A6A62.toInt(), 0xFFFF7A2A.toInt(), 0xFFFF5A14.toInt(), 0xFFFF4D00.toInt(),
-            0xFFE63B0E.toInt(), 0xFFD3201A.toInt(), 0xFFB0123C.toInt(), 0xFFF5A300.toInt()
+            0xFFE63B0E.toInt(), 0xFFD3201A.toInt(), 0xFFB0123C.toInt(), 0xFFF5A300.toInt(),
+            0xFF1F5FD6.toInt(), 0xFF0E9F6E.toInt(), 0xFFD97706.toInt(), 0xFF7C3AED.toInt(), 0xFF4338CA.toInt()
         )
         private val MID = intArrayOf(
             0xFF988679.toInt(), 0xFFFF9E2C.toInt(), 0xFFFFA42B.toInt(), 0xFFFFB02E.toInt(),
-            0xFFFF8A1F.toInt(), 0xFFFF7A1A.toInt(), 0xFFFF4A1C.toInt(), 0xFFFFE066.toInt()
+            0xFFFF8A1F.toInt(), 0xFFFF7A1A.toInt(), 0xFFFF4A1C.toInt(), 0xFFFFE066.toInt(),
+            0xFF4FA3FF.toInt(), 0xFF34D399.toInt(), 0xFFFBBF24.toInt(), 0xFFC026D3.toInt(), 0xFF93C5FD.toInt()
         )
         private val COR = intArrayOf(
             0xFFB9A99B.toInt(), 0xFFFFE27A.toInt(), 0xFFFFE27A.toInt(), 0xFFFFEB8A.toInt(),
-            0xFFFFD84D.toInt(), 0xFFFFE97A.toInt(), 0xFFFFD23F.toInt(), 0xFFFFFFFF.toInt()
+            0xFFFFD84D.toInt(), 0xFFFFE97A.toInt(), 0xFFFFD23F.toInt(), 0xFFFFFFFF.toInt(),
+            0xFFBFE3FF.toInt(), 0xFFD1FAE5.toInt(), 0xFFFEF3C7.toInt(), 0xFFF5D0FE.toInt(), 0xFFFFFFFF.toInt()
         )
         private val LCORE = intArrayOf(
             0xB3FFFFFF.toInt(), 0xFFFFA62E.toInt(), 0xFFFFA62E.toInt(), 0xFFFF9A1F.toInt(),
-            0xFFFF7A1A.toInt(), 0xFFFF5A14.toInt(), 0xFFE0245E.toInt(), 0xFFFFB300.toInt()
+            0xFFFF7A1A.toInt(), 0xFFFF5A14.toInt(), 0xFFE0245E.toInt(), 0xFFFFB300.toInt(),
+            0xFF3B82F6.toInt(), 0xFF10B981.toInt(), 0xFFF59E0B.toInt(), 0xFFD946EF.toInt(), 0xFFBFDBFE.toInt()
         )
         private val GLOW = intArrayOf(
             0, 0xFFFF6A00.toInt(), 0xFFFF7A1A.toInt(), 0xFFFF8A1A.toInt(),
-            0xFFFF5A14.toInt(), 0xFFFF3B14.toInt(), 0xFFFF1F4D.toInt(), 0xFFFFC83D.toInt()
+            0xFFFF5A14.toInt(), 0xFFFF3B14.toInt(), 0xFFFF1F4D.toInt(), 0xFFFFC83D.toInt(),
+            0xFF2F80FF.toInt(), 0xFF22C55E.toInt(), 0xFFFBBF24.toInt(), 0xFFC026D3.toInt(), 0xFF60A5FA.toInt()
         )
         private val TEXT = intArrayOf(
             0xFF9A8A7E.toInt(), 0xFFFF7A1A.toInt(), 0xFFFF8A2B.toInt(), 0xFFFF9A1F.toInt(),
-            0xFFFF5A14.toInt(), 0xFFFF3B30.toInt(), 0xFFE0245E.toInt(), 0xFFF5B301.toInt()
+            0xFFFF5A14.toInt(), 0xFFFF3B30.toInt(), 0xFFE0245E.toInt(), 0xFFF5B301.toInt(),
+            0xFF4FA3FF.toInt(), 0xFF34D399.toInt(), 0xFFFBBF24.toInt(), 0xFFE879F9.toInt(), 0xFF93C5FD.toInt()
         )
-        private val SCALE = floatArrayOf(0.80f, 0.62f, 0.74f, 0.84f, 0.90f, 0.94f, 1.00f, 1.00f)
-        private val DUR = longArrayOf(0L, 2100L, 1900L, 1700L, 1500L, 1350L, 1200L, 1600L)
-        private val SPARKS = intArrayOf(0, 1, 2, 3, 4, 5, 7, 8)
+        private val SCALE = floatArrayOf(0.80f, 0.62f, 0.74f, 0.84f, 0.90f, 0.94f, 1.00f, 1.00f, 1.00f, 1.02f, 1.04f, 1.06f, 1.08f)
+        private val DUR = longArrayOf(0L, 2100L, 1900L, 1700L, 1500L, 1350L, 1200L, 1600L, 1100L, 1000L, 900L, 850L, 800L)
+        private val SPARKS = intArrayOf(0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 12)
         fun rankOf(days: Int): Int = when {
+            days >= 90 -> 12
+            days >= 75 -> 11
+            days >= 60 -> 10
+            days >= 50 -> 9
+            days >= 40 -> 8
             days >= 30 -> 7
             days >= 22 -> 6
             days >= 15 -> 5
@@ -57,7 +69,7 @@ class FlameView @JvmOverloads constructor(
             days >= 1 -> 1
             else -> 0
         }
-        fun rankColor(rank: Int): Int = TEXT[rank.coerceIn(0, 7)]
+        fun rankColor(rank: Int): Int = TEXT[rank.coerceIn(0, MAX_RANK)]
     }
     var active: Boolean = false
         set(v) {
@@ -76,7 +88,7 @@ class FlameView @JvmOverloads constructor(
         }
     var rank: Int = 0
         set(v) {
-            val c = v.coerceIn(0, 7)
+            val c = v.coerceIn(0, MAX_RANK)
             if (field != c) {
                 field = c
                 restartAnim()

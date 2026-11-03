@@ -46,7 +46,7 @@ fun Activity.enterEdgeToEdge(root: View) {
         if (v is ViewGroup) {
             for (i in 0 until v.childCount) {
                 val ch = v.getChildAt(i)
-                if (ch is FireworksView) {
+                if (ch is FireworksView || ch is HwBackView || ch is HwFxView || ch is NewYearBackView) {
                     val lp = ch.layoutParams as? ViewGroup.MarginLayoutParams
                     if (lp != null) {
                         lp.setMargins(-bars.left, -bars.top, -bars.right, -bottom)

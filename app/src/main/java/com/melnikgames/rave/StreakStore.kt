@@ -73,6 +73,11 @@ object StreakStore {
         return sb.toString()
     }
     fun rankName(days: Int): String = when {
+        days >= 90 -> "Сверхновая"
+        days >= 75 -> "Феникс"
+        days >= 60 -> "Солнце"
+        days >= 50 -> "Комета"
+        days >= 40 -> "Звезда"
         days >= 30 -> "Легенда"
         days >= 22 -> "Вулкан"
         days >= 15 -> "Пожар"

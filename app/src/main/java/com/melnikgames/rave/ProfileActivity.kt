@@ -231,6 +231,32 @@ class ProfileActivity : BaseActivity() {
             }
         }
     }
+    private var bannerIntroDone = false
+
+    private fun playBannerIntro() {
+        val card = b.cardBanner
+        card.post {
+            val av = IntArray(2)
+            val cd = IntArray(2)
+            b.imgAvatar.getLocationOnScreen(av)
+            card.getLocationOnScreen(cd)
+            val dx = (av[0] + b.imgAvatar.width / 2f) - (cd[0] + card.width / 2f)
+            val dy = (av[1] + b.imgAvatar.height / 2f) - (cd[1] + card.height / 2f)
+            card.animate().cancel()
+            card.alpha = 0f
+            card.scaleX = 0.2f
+            card.scaleY = 0.2f
+            card.translationX = dx
+            card.translationY = dy
+            card.animate()
+                .alpha(1f).scaleX(1f).scaleY(1f)
+                .translationX(0f).translationY(0f)
+                .setDuration(900L)
+                .setInterpolator(android.view.animation.OvershootInterpolator(0.9f))
+                .start()
+        }
+    }
+
     override fun onResume() {
         super.onResume()
         tilt.start()
@@ -241,6 +267,7 @@ class ProfileActivity : BaseActivity() {
             refreshAvatar()
             refreshBanner()
             refreshStats()
+            if (!bannerIntroDone) { bannerIntroDone = true; playBannerIntro() }
             Profiles.publishStats(this)
         }
     }

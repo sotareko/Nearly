@@ -123,6 +123,7 @@ object NewYearTheme {
             v.setLayerType(View.LAYER_TYPE_HARDWARE, hue)
         }
         root.addView(NewYearBackView(act, 0.38f), 0, fill())
+        androidx.core.view.ViewCompat.requestApplyInsets(root)
         root.addView(SnowView(act), fill())
     }
 

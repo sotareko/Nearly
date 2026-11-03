@@ -16,6 +16,7 @@ object IdleAnimations {
     private const val MORPH_MS = 1100L
     fun start(b: ActivityMainBinding): List<ObjectAnimator> {
         val out = ArrayList<ObjectAnimator>()
+        listOf(b.imgAvatar, b.tutorialIcon, b.tutorialCard).forEach { unclip(it) }
         bigCard(b.cardCreate as ViewGroup, out, rotateIcon = true, phase = 0L)
         bigCard(b.cardJoin as ViewGroup, out, rotateIcon = false, phase = 900L)
         statCard(b.cardStatTime as ViewGroup, out, clock = true)
@@ -26,6 +27,17 @@ object IdleAnimations {
         if (!Store(b.root.context).tutorialSeen()) pulse(b.tutorialCard, 1f, 1.04f, 1100, 0L, out)
         return out
     }
+    private fun unclip(v: View?) {
+        var p: View? = v
+        while (p != null) {
+            (p as? ViewGroup)?.let {
+                it.clipChildren = false
+                it.clipToPadding = false
+            }
+            p = p.parent as? View
+        }
+    }
+
     private fun bigCard(card: ViewGroup, out: MutableList<ObjectAnimator>, rotateIcon: Boolean, phase: Long) {
         val inner = card.getChildAt(0) as? FrameLayout ?: return
         val deco = inner.getChildAt(0)
