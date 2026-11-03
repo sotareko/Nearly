@@ -95,6 +95,20 @@ jobs:
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
 
+      - name: Publish APK to branch apk (raw/apk/rave.apk)
+        if: success()
+        run: |
+          APK=$(ls app/build/outputs/apk/debug/*.apk | head -1)
+          cp "$APK" /tmp/rave.apk
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git checkout --orphan apk-publish
+          git rm -rf . >/dev/null 2>&1 || true
+          cp /tmp/rave.apk rave.apk
+          git add rave.apk
+          git commit -m "rave.apk from ${GITHUB_SHA::7}"
+          git push -f origin HEAD:refs/heads/apk
+
       - name: Email me the result (comment with @mention)
         if: always()
         env:

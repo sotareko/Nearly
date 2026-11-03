@@ -1377,6 +1377,20 @@ jobs:
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
 
+      - name: Publish APK to branch apk (raw/apk/rave.apk)
+        if: success()
+        run: |
+          APK=$(ls app/build/outputs/apk/debug/*.apk | head -1)
+          cp "$APK" /tmp/rave.apk
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git checkout --orphan apk-publish
+          git rm -rf . >/dev/null 2>&1 || true
+          cp /tmp/rave.apk rave.apk
+          git add rave.apk
+          git commit -m "rave.apk from ${GITHUB_SHA::7}"
+          git push -f origin HEAD:refs/heads/apk
+
       - name: Email me the result (comment with @mention)
         if: always()
         env:
@@ -1393,7 +1407,7 @@ jobs:
           gh api "repos/${{ github.repository }}/commits/${{ github.sha }}/comments" \
             -f body="@${{ github.actor }} ${ICON} Nearly: ${TXT}. ${URL}" >/dev/null || echo "не удалось оставить комментарий"
 EOF
-note ".github/workflows/build.yml: сборка на каждый пуш, APK попадает в Artifacts"
+note ".github/workflows/build.yml: сборка на каждый пуш, APK попадает в Artifacts и в ветку apk (rave.apk)"
 note "JDK 17 ставится первой для sdkmanager, затем JDK под твой Gradle (11 для старого AGP, 17 для Gradle 8+)"
 note "письмо: после сборки бот пишет комментарий к коммиту с @$GH_USER — GitHub шлёт его на твою почту (и при успехе, и при ошибке)"
 note "если gradlew нет — ставится Gradle 6.7.1 под AGP 3.6.4"
