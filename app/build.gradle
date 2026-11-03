@@ -2,6 +2,9 @@ apply plugin: 'com.android.application'
 apply plugin: 'kotlin-android'
 apply plugin: 'com.google.gms.google-services'
 android {
+    packagingOptions {
+        doNotStrip "**/*.so"
+    }
     compileSdkVersion 34
     defaultConfig {
         def rawProps = new Properties()
