@@ -489,7 +489,7 @@ class JoinActivity : BaseActivity() {
         val bar = FrameLayout(this)
         bar.background = GradientDrawable().apply {
             cornerRadius = 24 * d
-            setColor(if (NewYearTheme.isOn(this@JoinActivity)) glassFill(true) else ColorUtils.setAlphaComponent(base, 30))
+            setColor(if (NewYearTheme.isOn(this@JoinActivity)) glassFill(true) else if (HalloweenTheme.isOn(this@JoinActivity)) hwGlassFill(true) else ColorUtils.setAlphaComponent(base, 30))
         }
         val ind = View(this)
         ind.background = GradientDrawable(

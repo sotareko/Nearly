@@ -180,6 +180,7 @@ class MainActivity : BaseActivity() {
         setupFooterExtras()
         startFloating()
         NewYearTheme.install(this, b.root, b.blockHero, b.glowTop, b.glowBottom, b.particles, b.txtTagline, b.cardCreate, b.cardJoin)
+        HalloweenTheme.install(this, b.root, b.blockHero, b.glowTop, b.glowBottom, b.particles, b.txtTagline, b.cardCreate, b.cardJoin)
         val firstLaunch = savedInstanceState == null
         if (firstLaunch) playIntro()
         afterFirstFrame {

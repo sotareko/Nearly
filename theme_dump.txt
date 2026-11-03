@@ -1,0 +1,3785 @@
+=== app/src/main/java/com/melnikgames/rave/MainActivity.kt ===
+package com.melnikgames.rave
+import android.animation.ObjectAnimator
+import android.annotation.SuppressLint
+import android.content.Intent
+import android.graphics.Color
+import android.os.Build
+import android.os.Bundle
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewTreeObserver
+import android.view.animation.AccelerateDecelerateInterpolator
+import android.view.animation.DecelerateInterpolator
+import androidx.core.app.ActivityOptionsCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.recyclerview.widget.LinearLayoutManager
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.melnikgames.rave.databinding.ActivityMainBinding
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.database.DataSnapshot
+import com.google.firebase.database.DatabaseError
+import com.google.firebase.database.DatabaseReference
+import com.google.firebase.database.FirebaseDatabase
+import com.google.firebase.database.ValueEventListener
+import java.util.Calendar
+class MainActivity : BaseActivity() {
+    private lateinit var b: ActivityMainBinding
+    private val store: Store by lazy { Store(this) }
+    private lateinit var adapter: RecentAdapter
+    private val invites = Invites.Watcher()
+    private val floaters = ArrayList<ObjectAnimator>()
+    private var idle: List<ObjectAnimator> = emptyList()
+    private var ready = false
+    private var netReady = false
+    private var invitesOn = false
+    private var visible = false
+    override fun onStart() {
+        super.onStart()
+        visible = true
+        for (a in floaters) if (a.isPaused) a.resume()
+        for (a in idle) if (a.isPaused) a.resume()
+        startInvitesIfPossible()
+    }
+    override fun onStop() {
+        super.onStop()
+        visible = false
+        stopContact()
+        stopVersion()
+        stopOnline()
+        for (a in floaters) if (a.isStarted && !a.isPaused) a.pause()
+        for (a in idle) if (a.isStarted && !a.isPaused) a.pause()
+        if (invitesOn) {
+            invites.stop()
+            invitesOn = false
+        }
+    }
+    private var onlineWatcher: OnlineTotal.Watcher? = null
+    private var onlineCount = -1
+    private fun setupOnlineCard() {
+        b.cardOnline.pressScale(0.97f)
+        b.cardReports.pressScale(0.97f)
+        b.cardReports.setOnClickListener {
+            if (isAdmin()) Reports.showAdmin(this) { Reports.refreshBadge(b.txtReportsBadge, true) }
+        }
+        b.cardOnline.setOnClickListener {
+            MaterialAlertDialogBuilder(this)
+                .setTitle("Онлайн в комнатах")
+                .setMessage("Это общее число людей, которые прямо сейчас находятся в комнатах совместного просмотра — во всех комнатах вместе. Число обновляется в реальном времени.")
+                .setPositiveButton("Понятно", null)
+                .show()
+        }
+        renderOnline()
+    }
+    private fun renderOnline() {
+        if (!::b.isInitialized) return
+        b.txtOnlineTotal.text = if (onlineCount < 0) "–" else onlineCount.toString()
+    }
+    private fun startOnline() {
+        if (!netReady || !visible || onlineWatcher != null) return
+        val w = OnlineTotal.Watcher()
+        onlineWatcher = w
+        w.start { n ->
+            onlineCount = n
+            renderOnline()
+        }
+    }
+    private fun stopOnline() {
+        onlineWatcher?.stop()
+        onlineWatcher = null
+    }
+    private fun startInvitesIfPossible() {
+        startContact()
+        startVersion()
+        startOnline()
+        if (netReady && visible && !invitesOn) {
+            invites.start(this)
+            invitesOn = true
+        }
+    }
+    private fun setupEdgeToEdge() {
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        window.statusBarColor = Color.TRANSPARENT
+        window.navigationBarColor = Color.TRANSPARENT
+        if (Build.VERSION.SDK_INT >= 29) {
+            window.isNavigationBarContrastEnforced = false
+        }
+        val controller = WindowInsetsControllerCompat(window, window.decorView)
+        controller.isAppearanceLightStatusBars = false
+        controller.isAppearanceLightNavigationBars = false
+        b.scroll.clipToPadding = false
+        ViewCompat.setOnApplyWindowInsetsListener(b.root) { _, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            b.scroll.setPadding(0, bars.top, 0, bars.bottom)
+            insets
+        }
+        ViewCompat.requestApplyInsets(b.root)
+    }
+    override fun onCreate(savedInstanceState: Bundle?) {
+        setTheme(R.style.Theme_Nearly)
+        super.onCreate(savedInstanceState)
+        if (!Fb.isSignedIn()) {
+            Fb.goAuth(this)
+            return
+        }
+        RoomRestore.restoreIfNeeded(this, savedInstanceState)
+        b = ActivityMainBinding.inflate(layoutInflater)
+        setContentView(b.root)
+        setupEdgeToEdge()
+        val noSplash = intent.getBooleanExtra(AuthActivity.EXTRA_NO_SPLASH, false)
+        if (!noSplash) SplashAnimator.install(this, savedInstanceState)
+        adapter = RecentAdapter(
+            onClick = { video, view ->
+                val intent = Intent(this, CreateRoomActivity::class.java).putVideo(video)
+                val options = ActivityOptionsCompat.makeSceneTransitionAnimation(
+                    this, view, "video_" + video.hash
+                )
+                startActivity(intent, options.toBundle())
+            },
+            onLongClick = { video -> confirmRemove(video) }
+        )
+        b.recyclerRecent.layoutManager = LinearLayoutManager(this)
+        b.recyclerRecent.adapter = adapter
+        val openImport = View.OnClickListener { openScreen(Intent(this, ImportActivity::class.java)) }
+        val openProfile = View.OnClickListener { openScreen(Intent(this, ProfileActivity::class.java)) }
+        b.cardCreate.setOnClickListener(openImport)
+        b.layoutEmpty.setOnClickListener(openImport)
+        b.cardJoin.setOnClickListener { openScreen(Intent(this, JoinActivity::class.java)) }
+        b.layoutProfile.setOnClickListener(openProfile)
+        b.tutorialCard.setOnClickListener { openScreen(Intent(this, TutorialActivity::class.java), R.anim.slide_up, R.anim.fade_out) }
+        b.tutorialCard.pressScale(0.97f)
+        b.btnWeb.setOnClickListener {
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://nearly-app.web.app")))
+            } catch (e: Exception) {
+            }
+        }
+        b.cardStatTime.setOnClickListener {
+            openScreen(
+                Intent(this, ProfileActivity::class.java)
+                    .putExtra(ProfileActivity.EXTRA_SCROLL_TO_STATS, true)
+            )
+        }
+        StreakUi.install(this, b.cardStatFriends, { store.partners().map { Triple(it.uid.toString(), it.name.toString(), try { it.last.toString().toLong() } catch (e: Exception) { 0L }) } }, { refresh() })
+        b.cardCreate.pressScale()
+        b.cardJoin.pressScale()
+        b.cardStatTime.pressScale(0.97f)
+        b.cardStatFriends.pressScale(0.97f)
+        b.layoutEmpty.pressScale(0.98f)
+        b.layoutProfile.pressScale(0.9f)
+        b.btnWeb.pressScale(0.9f)
+        b.cardAdmin.pressScale(0.97f)
+        b.cardAdmin.setOnClickListener {
+            if (isAdmin()) openScreen(Intent(this, AdminActivity::class.java))
+        }
+        Taglines.install(b.txtTagline)
+        setupOnlineCard()
+        setupContact()
+        setupFooterExtras()
+        startFloating()
+        NewYearTheme.install(this, b.root, b.blockHero, b.glowTop, b.glowBottom, b.particles, b.txtTagline, b.cardCreate, b.cardJoin)
+        val firstLaunch = savedInstanceState == null
+        if (firstLaunch) playIntro()
+        afterFirstFrame {
+            if (isFinishing || isDestroyed) return@afterFirstFrame
+            ready = true
+            refresh()
+            val netDelay = if (firstLaunch && !noSplash) NET_DELAY_MS else 0L
+            b.root.postDelayed({
+                if (!isFinishing && !isDestroyed) {
+                    Deleted.start(this)
+                    Profiles.publishMine(this)
+                    UpdateDialog.showIfNeeded(this)
+                    idle = IdleAnimations.start(b)
+                    if (!visible) for (a in idle) a.pause()
+                    netReady = true
+                    startInvitesIfPossible()
+                }
+            }, netDelay)
+        }
+    }
+    private fun afterFirstFrame(block: () -> Unit) {
+        val root = b.root
+        root.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
+            override fun onPreDraw(): Boolean {
+                root.viewTreeObserver.removeOnPreDrawListener(this)
+                root.post { block() }
+                return true
+            }
+        })
+    }
+    override fun onResume() {
+        super.onResume()
+        if (ready) {
+            refresh()
+            Profiles.publishStats(this)
+        }
+    }
+    override fun onDestroy() {
+        for (a in floaters) a.cancel()
+        floaters.clear()
+        for (a in idle) a.cancel()
+        idle = emptyList()
+        super.onDestroy()
+    }
+    private fun refresh() {
+        val list = store.recents()
+        adapter.submit(list)
+        val empty = list.isEmpty()
+        b.layoutEmpty.visibility = if (empty) View.VISIBLE else View.GONE
+        b.recyclerRecent.visibility = if (empty) View.GONE else View.VISIBLE
+        b.txtRecentCount.visibility = if (empty) View.GONE else View.VISIBLE
+        b.txtRecentCount.text = list.size.toString()
+        b.txtGreeting.text = greeting()
+        b.txtUserName.text = store.userName
+        b.txtStatTime.text = Util.formatDuration(store.totalTogetherMs())
+        StreakUi.update()
+        Avatars.bindMine(b.imgAvatar, store)
+        b.cardAdmin.visibility = if (isAdmin()) View.VISIBLE else View.GONE
+        b.frameReports.visibility = if (isAdmin()) View.VISIBLE else View.GONE
+        if (isAdmin()) Reports.refreshBadge(b.txtReportsBadge)
+        updateTutorialHint()
+    }
+    private fun updateTutorialHint() {
+        val seen = store.tutorialSeen()
+        b.tutorialBadge.visibility = if (seen) View.GONE else View.VISIBLE
+        if (seen) {
+            for (a in idle) if (a.target === b.tutorialCard) a.cancel()
+            b.tutorialCard.scaleX = 1f
+            b.tutorialCard.scaleY = 1f
+        }
+    }
+    private fun greeting(): String {
+        val h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+        return getString(
+            when (h) {
+                in 5..11 -> R.string.greeting_morning
+                in 12..17 -> R.string.greeting_day
+                in 18..22 -> R.string.greeting_evening
+                else -> R.string.greeting_night
+            }
+        )
+    }
+    private fun confirmRemove(video: VideoInfo) {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.remove_recent_title)
+            .setMessage(getString(R.string.remove_recent_msg, video.name))
+            .setPositiveButton(R.string.remove) { _, _ ->
+                store.removeRecent(video.hash)
+                refresh()
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+    private fun playIntro() {
+        val dy = dp(24)
+        val base = if (intent.getBooleanExtra(AuthActivity.EXTRA_NO_SPLASH, false)) 0L else 3700L
+        val views = listOf(
+            b.headerRow, b.blockHero, b.cardCreate, b.cardJoin,
+            b.cardStatTime, b.cardStatFriends, b.headerRecent,
+            b.layoutEmpty, b.recyclerRecent, b.layoutFooter
+        )
+        views.forEachIndexed { i, v ->
+            v.alpha = 0f
+            v.translationY = dy
+            v.animate()
+                .alpha(1f)
+                .translationY(0f)
+                .setStartDelay(base + 60L * i)
+                .setDuration(420)
+                .setInterpolator(DecelerateInterpolator())
+                .start()
+        }
+    }
+    private fun startFloating() {
+        float(b.glowTop, "translationY", 0f, dp(30), 7000)
+        float(b.glowTop, "translationX", 0f, -dp(24), 9000)
+        float(b.glowBottom, "translationY", 0f, -dp(30), 8000)
+        float(b.glowBottom, "translationX", 0f, dp(30), 10000)
+    }
+    private fun float(v: View, prop: String, from: Float, to: Float, ms: Long) {
+        val a = ObjectAnimator.ofFloat(v, prop, from, to)
+        a.duration = ms
+        a.repeatCount = ObjectAnimator.INFINITE
+        a.repeatMode = ObjectAnimator.REVERSE
+        a.interpolator = AccelerateDecelerateInterpolator()
+        a.start()
+        floaters.add(a)
+    }
+    private val pickContact = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.GetContent()
+    ) { uri -> if (uri != null) uploadContactPhoto(uri) }
+    private var contactRef: DatabaseReference? = null
+    private var contactListener: ValueEventListener? = null
+    private var authListener: FirebaseAuth.AuthStateListener? = null
+    private var contactB64: String? = null
+    private var shownB64: String? = null
+    private fun myUid(): String? = try {
+        FirebaseAuth.getInstance().currentUser?.uid
+    } catch (e: Exception) {
+        null
+    }
+    private fun isAdmin(): Boolean {
+        val u = myUid()
+        return ADMIN_UID.isNotEmpty() && u != null && u == ADMIN_UID
+    }
+    private fun contactPrefs() = getSharedPreferences("rave_contact", MODE_PRIVATE)
+    private fun setupContact() {
+        b.imgContact.clipToOutline = true
+        b.imgContact.outlineProvider = object : android.view.ViewOutlineProvider() {
+            override fun getOutline(v: View, o: android.graphics.Outline) {
+                o.setOval(0, 0, v.width, v.height)
+            }
+        }
+        b.contactAvatar.pressScale(0.9f)
+        b.txtContact.pressScale(0.95f)
+        b.contactAvatar.setOnClickListener {
+            if (isAdmin()) pickContact.launch("image/*")
+        }
+        b.txtContact.setOnClickListener {
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://t.me/captaincolors")))
+            } catch (e: Exception) {
+            }
+        }
+        b.txtContact.setOnLongClickListener {
+            val u = myUid()
+            if (u == null) {
+                android.widget.Toast.makeText(this, "uid пока недоступен, подождите", android.widget.Toast.LENGTH_SHORT).show()
+            } else {
+                try {
+                    val cm = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                    cm.setPrimaryClip(android.content.ClipData.newPlainText("uid", u))
+                } catch (e: Exception) {
+                }
+                android.widget.Toast.makeText(this, "uid: $u", android.widget.Toast.LENGTH_LONG).show()
+            }
+            true
+        }
+        contactB64 = contactPrefs().getString("b64", null)
+        showContactPhoto()
+    }
+    private fun startContact() {
+        if (!netReady || !visible || contactListener != null) return
+        try {
+            val ref = FirebaseDatabase.getInstance().getReference("app_config").child("contact_photo")
+            val l = object : ValueEventListener {
+                override fun onDataChange(s: DataSnapshot) {
+                    val v = s.getValue(String::class.java)
+                    contactB64 = v
+                    contactPrefs().edit().putString("b64", v).apply()
+                    showContactPhoto()
+                }
+                override fun onCancelled(error: DatabaseError) {}
+            }
+            ref.addValueEventListener(l)
+            contactRef = ref
+            contactListener = l
+            val al = FirebaseAuth.AuthStateListener { showContactPhoto() }
+            FirebaseAuth.getInstance().addAuthStateListener(al)
+            authListener = al
+        } catch (e: Exception) {
+        }
+    }
+    private fun stopContact() {
+        try {
+            contactListener?.let { contactRef?.removeEventListener(it) }
+            authListener?.let { FirebaseAuth.getInstance().removeAuthStateListener(it) }
+        } catch (e: Exception) {
+        }
+        contactListener = null
+        contactRef = null
+        authListener = null
+    }
+    private fun showContactPhoto() {
+        if (!::b.isInitialized) return
+        b.icContactPlus.visibility = View.GONE
+        val s = contactB64
+        var bmp: android.graphics.Bitmap? = null
+        if (!s.isNullOrEmpty() && s.length < 600_000) {
+            if (s == shownB64 && b.imgContact.visibility == View.VISIBLE) {
+                bmp = null // уже показано
+                b.icContactPlus.visibility = View.GONE
+                return
+            }
+            bmp = try {
+                val bytes = android.util.Base64.decode(s, android.util.Base64.DEFAULT)
+                android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+            } catch (e: Throwable) {
+                null
+            }
+        }
+        if (bmp != null) {
+            b.imgContact.setImageBitmap(bmp)
+            b.imgContact.visibility = View.VISIBLE
+            shownB64 = s
+        } else {
+            b.imgContact.setImageDrawable(null)
+            b.imgContact.visibility = View.GONE
+            shownB64 = null
+            b.icContactPlus.visibility = if (isAdmin()) View.VISIBLE else View.GONE
+        }
+    }
+    private fun uploadContactPhoto(uri: android.net.Uri) {
+        if (!isAdmin()) return
+        try {
+            val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            contentResolver.openInputStream(uri)?.use {
+                android.graphics.BitmapFactory.decodeStream(it, null, bounds)
+            }
+            var sample = 1
+            while (bounds.outWidth / (sample * 2) >= 512 && bounds.outHeight / (sample * 2) >= 512) sample *= 2
+            val opts = android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }
+            val src = contentResolver.openInputStream(uri)?.use {
+                android.graphics.BitmapFactory.decodeStream(it, null, opts)
+            } ?: return
+            val side = minOf(src.width, src.height)
+            val square = android.graphics.Bitmap.createBitmap(
+                src, (src.width - side) / 2, (src.height - side) / 2, side, side
+            )
+            val out = android.graphics.Bitmap.createScaledBitmap(square, 256, 256, true)
+            val baos = java.io.ByteArrayOutputStream()
+            out.compress(android.graphics.Bitmap.CompressFormat.JPEG, 82, baos)
+            val b64 = android.util.Base64.encodeToString(baos.toByteArray(), android.util.Base64.NO_WRAP)
+            FirebaseDatabase.getInstance().getReference("app_config").child("contact_photo")
+                .setValue(b64)
+                .addOnFailureListener {
+                    android.widget.Toast.makeText(this, "Не удалось загрузить фото (проверь правила базы)", android.widget.Toast.LENGTH_LONG).show()
+                }
+            contactB64 = b64
+            showContactPhoto()
+        } catch (e: Exception) {
+            android.widget.Toast.makeText(this, "Не удалось обработать фото", android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
+    private var versionRef: DatabaseReference? = null
+    private var versionListener: ValueEventListener? = null
+    private var versionName: String? = null
+    private fun setupFooterExtras() {
+        val u = android.graphics.Paint.UNDERLINE_TEXT_FLAG
+        b.txtTerms.paintFlags = b.txtTerms.paintFlags or u
+        b.txtPrivacy.paintFlags = b.txtPrivacy.paintFlags or u
+        b.txtTerms.pressScale(0.95f)
+        b.txtPrivacy.pressScale(0.95f)
+        b.txtTerms.setOnClickListener { LegalSheet.show(this, LegalSheet.TERMS) }
+        b.txtPrivacy.setOnClickListener { LegalSheet.show(this, LegalSheet.PRIVACY) }
+        b.txtVersion.setOnClickListener { if (isAdmin()) editVersion() }
+        versionName = contactPrefs().getString("ver", null)
+        renderVersion()
+    }
+    private fun renderVersion() {
+        if (!::b.isInitialized) return
+        val v = versionName?.takeIf { it.isNotBlank() } ?: BuildConfig.VERSION_NAME
+        b.txtVersion.text = "Версия $v"
+    }
+    private fun startVersion() {
+        if (!netReady || !visible || versionListener != null) return
+        try {
+            val ref = FirebaseDatabase.getInstance().getReference("app_config").child("app_version")
+            val l = object : ValueEventListener {
+                override fun onDataChange(s: DataSnapshot) {
+                    val v = s.getValue(String::class.java)
+                    versionName = v
+                    contactPrefs().edit().putString("ver", v).apply()
+                    renderVersion()
+                }
+                override fun onCancelled(error: DatabaseError) {}
+            }
+            ref.addValueEventListener(l)
+            versionRef = ref
+            versionListener = l
+        } catch (e: Exception) {
+        }
+    }
+    private fun stopVersion() {
+        try {
+            versionListener?.let { versionRef?.removeEventListener(it) }
+        } catch (e: Exception) {
+        }
+        versionListener = null
+        versionRef = null
+    }
+    private fun editVersion() {
+        if (!isAdmin()) return
+        val input = android.widget.EditText(this).apply {
+            setText(versionName ?: BuildConfig.VERSION_NAME)
+            setSelectAllOnFocus(true)
+            setSingleLine(true)
+            filters = arrayOf(android.text.InputFilter.LengthFilter(32))
+            hint = "Например 1.2.0"
+        }
+        val pad = dp(20).toInt()
+        val box = android.widget.FrameLayout(this).apply {
+            setPadding(pad, dp(8).toInt(), pad, 0)
+            addView(input)
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Версия приложения")
+            .setMessage("Её увидят все пользователи в главном меню.")
+            .setView(box)
+            .setPositiveButton("Сохранить") { _, _ ->
+                val v = input.text.toString().trim()
+                if (v.isNotEmpty()) {
+                    FirebaseDatabase.getInstance().getReference("app_config").child("app_version")
+                        .setValue(v)
+                        .addOnFailureListener {
+                            android.widget.Toast.makeText(this, "Не удалось сохранить версию (проверь правила базы)", android.widget.Toast.LENGTH_LONG).show()
+                        }
+                    versionName = v
+                    contactPrefs().edit().putString("ver", v).apply()
+                    renderVersion()
+                }
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+    private fun dp(v: Int): Float = v * resources.displayMetrics.density
+    companion object {
+        private const val NET_DELAY_MS = 1900L
+        private val ADMIN_UID: String = BuildConfig.ADMIN_UID
+    }
+}
+@SuppressLint("ClickableViewAccessibility")
+private fun View.pressScale(to: Float = 0.96f) {
+    var anim: android.animation.Animator? = null
+    fun run(target: Float, ms: Long, interp: android.animation.TimeInterpolator) {
+        anim?.cancel()
+        anim = ObjectAnimator.ofPropertyValuesHolder(
+            this,
+            android.animation.PropertyValuesHolder.ofFloat(View.SCALE_X, target),
+            android.animation.PropertyValuesHolder.ofFloat(View.SCALE_Y, target)
+        ).apply {
+            duration = ms
+            interpolator = interp
+            start()
+        }
+    }
+    setOnTouchListener { _, e ->
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN ->
+                run(to, 90, DecelerateInterpolator())
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL ->
+                run(1f, 380, android.view.animation.OvershootInterpolator(3f))
+        }
+        false
+    }
+}
+=== app/src/main/java/com/melnikgames/rave/BaseActivity.kt ===
+package com.melnikgames.rave
+import android.app.Activity
+import android.content.Intent
+import android.widget.Toast
+import androidx.appcompat.app.AppCompatActivity
+open class BaseActivity : AppCompatActivity() {
+    // NY-THEME-BEGIN
+    protected open val newYearScreen: Boolean
+        get() = false
+
+    override fun onPostCreate(savedInstanceState: android.os.Bundle?) {
+        super.onPostCreate(savedInstanceState)
+        if (newYearScreen) NewYearTheme.applyScreen(this)
+    }
+    // NY-THEME-END
+    protected open val closeEnter: Int
+        get() = R.anim.slide_in_left
+    protected open val closeExit: Int
+        get() = R.anim.slide_out_right
+    override fun onStart() {
+        super.onStart()
+        NetGuard.start(this)
+    }
+    override fun onStop() {
+        NetGuard.stop(this)
+        super.onStop()
+    }
+    override fun finish() {
+        super.finish()
+        overridePendingTransition(closeEnter, closeExit)
+    }
+    protected fun toast(msg: String) {
+        Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+    }
+}
+fun Activity.openScreen(
+    intent: Intent,
+    enter: Int = R.anim.slide_in_right,
+    exit: Int = R.anim.slide_out_left
+) {
+    startActivity(intent)
+    overridePendingTransition(enter, exit)
+}
+=== app/src/main/java/com/melnikgames/rave/ImportActivity.kt ===
+package com.melnikgames.rave
+import android.content.Intent
+import android.os.Bundle
+import android.view.View
+import android.view.animation.DecelerateInterpolator
+import com.melnikgames.rave.databinding.ActivityImportBinding
+class ImportActivity : BaseActivity() {
+    override val newYearScreen: Boolean get() = true // NY-THEME
+    private lateinit var b: ActivityImportBinding
+    private lateinit var store: Store
+    private lateinit var anim: ImportAnimator
+    private var video: VideoInfo? = null
+    companion object {
+        private const val REQ_PICK = 1001
+    }
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        b = ActivityImportBinding.inflate(layoutInflater)
+        setContentView(b.root)
+        enterEdgeToEdge()
+        store = Store(this)
+        anim = ImportAnimator(b)
+        if (savedInstanceState == null) anim.playIntro()
+        savedInstanceState?.getParcelable<Intent>("video")?.getVideo()?.let { v ->
+            video = v
+            showVideo(v, animate = false)
+        }
+        b.btnBack.setOnClickListener { finish() }
+        b.btnPick.setOnClickListener { pick() }
+        b.cardPick.setOnClickListener { pick() }
+        b.btnNext.setOnClickListener {
+            video?.let { v ->
+                openScreen(Intent(this, CreateRoomActivity::class.java).putVideo(v))
+            }
+        }
+    }
+    override fun onStart() {
+        super.onStart()
+        anim.onStart()
+    }
+    override fun onStop() {
+        super.onStop()
+        anim.onStop()
+    }
+    override fun onDestroy() {
+        anim.release()
+        super.onDestroy()
+    }
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        video?.let { outState.putParcelable("video", Intent().putVideo(it)) }
+    }
+    private fun pick() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "video/*"
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+        }
+        startActivityForResult(intent, REQ_PICK)
+    }
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQ_PICK || resultCode != RESULT_OK) return
+        val uri = data?.data ?: return
+        Util.persist(this, uri)
+        Util.readVideoInfoAsync(this, uri) { info ->
+            store.addRecent(info)
+            if (isFinishing || isDestroyed) return@readVideoInfoAsync
+            video = info
+            showVideo(info, animate = true)
+            if (info.durationMs <= 0) toast("Не удалось определить длительность видео")
+        }
+    }
+    private fun showVideo(v: VideoInfo, animate: Boolean) {
+        val firstShow = b.cardInfo.visibility != View.VISIBLE
+        b.cardInfo.visibility = View.VISIBLE
+        b.txtVideoName.text = v.name
+        b.txtVideoInfo.text = Util.formatTime(v.durationMs) + " · " + Util.formatSize(v.size)
+        b.btnNext.isEnabled = true
+        b.btnPick.text = getString(R.string.change_video)
+        if (animate) {
+            if (firstShow) {
+                b.cardInfo.alpha = 0f
+                b.cardInfo.translationY = 30f * resources.displayMetrics.density
+                b.cardInfo.animate()
+                    .alpha(1f)
+                    .translationY(0f)
+                    .setDuration(400)
+                    .setInterpolator(DecelerateInterpolator())
+                    .start()
+            }
+            b.btnNext.animate().alpha(1f).setDuration(300).start()
+        } else {
+            b.btnNext.alpha = 1f
+        }
+        anim.onVideoSelected(celebrate = animate)
+    }
+}
+=== app/src/main/java/com/melnikgames/rave/CreateRoomActivity.kt ===
+package com.melnikgames.rave
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.graphics.Typeface
+import android.os.Bundle
+import android.text.Editable
+import android.text.TextWatcher
+import android.transition.TransitionManager
+import android.view.Gravity
+import android.view.View
+import android.view.animation.DecelerateInterpolator
+import android.view.animation.OvershootInterpolator
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import com.google.firebase.database.ServerValue
+import com.melnikgames.rave.databinding.ActivityCreateRoomBinding
+class CreateRoomActivity : BaseActivity() {
+    override val newYearScreen: Boolean get() = true // NY-THEME
+    private lateinit var b: ActivityCreateRoomBinding
+    private lateinit var video: VideoInfo
+    private lateinit var chips: List<TextView>
+    private var roomId: String? = null
+    private var maxPlayers = DEFAULT_MAX
+    private var hasPassword = false
+    private var password = ""
+    private var roomName = ""
+    private var creating = false
+    private var cloudMode = false
+    private var cloudUrl: String? = null
+    private var xfer: VideoTransfer.Handle? = null
+    private var xferDlg: TransferDialog? = null
+    private var fmtChips: List<TextView> = emptyList()
+    private var fmtHint: TextView? = null
+    companion object {
+        private const val DEFAULT_MAX = 5
+    }
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        b = ActivityCreateRoomBinding.inflate(layoutInflater)
+        setContentView(b.root)
+        enterEdgeToEdge()
+        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
+        window.statusBarColor = android.graphics.Color.TRANSPARENT
+        window.navigationBarColor = android.graphics.Color.TRANSPARENT
+        if (android.os.Build.VERSION.SDK_INT >= 28) {
+            val lp = window.attributes
+            lp.layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            window.attributes = lp
+        }
+        b.scroll.clipToPadding = false
+        ViewCompat.setOnApplyWindowInsetsListener(b.root) { _, insets ->
+            val s = insets.getInsets(
+                androidx.core.view.WindowInsetsCompat.Type.systemBars() or
+                    androidx.core.view.WindowInsetsCompat.Type.displayCutout()
+            )
+            b.scroll.setPadding(0, s.top, 0, s.bottom)
+            insets
+        }
+        ViewCompat.requestApplyInsets(b.root)
+        val v = intent.getVideo()
+        if (v == null) {
+            finish()
+            return
+        }
+        video = v
+        ViewCompat.setTransitionName(b.cardVideo, "video_" + video.hash)
+        b.txtVideoName.text = video.name
+        b.txtVideoInfo.text = Util.formatTime(video.durationMs) + " · " + Util.formatSize(video.size)
+        b.inputRoomName.setText(video.name)
+        maxPlayers = savedInstanceState?.getInt("max", DEFAULT_MAX) ?: DEFAULT_MAX
+        hasPassword = savedInstanceState?.getBoolean("pw", false) ?: false
+        roomName = savedInstanceState?.getString("rname") ?: ""
+        chips = listOf(b.chipMax2, b.chipMax3, b.chipMax4, b.chipMax5)
+        setupSettings()
+        b.btnBack.setOnClickListener { onBackPressed() }
+        b.layoutCodeBox.setOnClickListener { copy(roomId ?: "", "Код скопирован") }
+        b.btnCopyCode.setOnClickListener { copy(roomId ?: "", "Код скопирован") }
+        b.btnCopyLink.setOnClickListener { copy(link(), "Ссылка скопирована") }
+        b.btnShare.setOnClickListener { share() }
+        b.btnStart.setOnClickListener {
+            val id = roomId ?: return@setOnClickListener
+            openScreen(
+                Intent(this, WatchActivity::class.java).putVideo(watchVideo()).putExtra("room", id),
+                R.anim.slide_up,
+                R.anim.fade_out
+            )
+        }
+        val saved = savedInstanceState?.getString("room")
+        if (saved != null) {
+            b.layoutSettings.visibility = View.GONE
+            onRoomCreated(saved)
+        }
+    }
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        roomId?.let { outState.putString("room", it) }
+        outState.putInt("max", maxPlayers)
+        outState.putBoolean("pw", hasPassword)
+        outState.putString("rname", roomName)
+    }
+    private fun link(): String = Util.roomLink(roomId ?: "")
+    private fun watchVideo(): VideoInfo =
+        if (roomName.isNotEmpty() && roomName != video.name) video.copy(name = roomName) else video
+    private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+    private fun setupSettings() {
+        buildFormatCard()
+        CharCounter.attach(b.layoutRoomName, b.inputRoomName, 100)
+        CharCounter.attach(b.layoutPassword, b.inputPassword, 32)
+        for (chip in chips) {
+            chip.setOnClickListener { selectMax(chip.tag.toString().toInt(), true) }
+        }
+        selectMax(maxPlayers, false)
+        b.rowPassword.setOnClickListener { b.switchPassword.toggle() }
+        b.switchPassword.setOnCheckedChangeListener { _, on -> setPasswordBoxVisible(on) }
+        b.inputPassword.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, a: Int) {}
+            override fun onTextChanged(s: CharSequence?, st: Int, bf: Int, c: Int) {}
+            override fun afterTextChanged(s: Editable?) {
+                if (b.layoutPassword.error != null) b.layoutPassword.error = null
+            }
+        })
+        b.inputPassword.setOnEditorActionListener { _, id, _ ->
+            if (id == EditorInfo.IME_ACTION_DONE) {
+                startCreation()
+                true
+            } else {
+                false
+            }
+        }
+        b.btnCreate.setOnClickListener { startCreation() }
+    }
+    override fun onDestroy() {
+        xfer?.cancel()
+        xferDlg?.dismiss()
+        xferDlg = null
+        super.onDestroy()
+    }
+    private fun buildFormatCard() {
+        val d = resources.displayMetrics.density
+        fun px(v: Int) = (v * d).toInt()
+        val card = com.google.android.material.card.MaterialCardView(this).apply {
+            radius = px(22).toFloat()
+            setCardBackgroundColor(android.graphics.Color.parseColor("#4D2A2150"))
+            cardElevation = 0f
+            strokeColor = ContextCompat.getColor(this@CreateRoomActivity, R.color.outline)
+            strokeWidth = px(1)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = px(16) }
+        }
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(px(16), px(16), px(16), px(16))
+        }
+        val title = TextView(this).apply {
+            text = "Формат просмотра"
+            setTextColor(ContextCompat.getColor(this@CreateRoomActivity, R.color.text_primary))
+            textSize = 16f
+            setTypeface(typeface, Typeface.BOLD)
+        }
+        val hint = TextView(this).apply {
+            setTextColor(ContextCompat.getColor(this@CreateRoomActivity, R.color.purple_light))
+            textSize = 13f
+            alpha = 0.85f
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = px(3) }
+        }
+        fmtHint = hint
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = px(14) }
+        }
+        fun chip(label: String, cloud: Boolean, first: Boolean): TextView = TextView(this).apply {
+            text = label
+            gravity = Gravity.CENTER
+            textSize = 14f
+            setTextColor(ContextCompat.getColor(this@CreateRoomActivity, R.color.white))
+            setBackgroundResource(R.drawable.bg_max_chip)
+            isClickable = true
+            isFocusable = true
+            layoutParams = LinearLayout.LayoutParams(0, px(52), 1f).apply {
+                if (first) marginEnd = px(4) else marginStart = px(4)
+            }
+            setOnClickListener { selectFormat(cloud, true) }
+        }
+        val classic = chip("Классический", false, true)
+        val cloud = chip("Через облако", true, false)
+        row.addView(classic)
+        row.addView(cloud)
+        fmtChips = listOf(classic, cloud)
+        col.addView(title)
+        col.addView(hint)
+        col.addView(row)
+        card.addView(col)
+        b.layoutSettings.addView(card, 1)
+        selectFormat(false, false)
+    }
+    private fun selectFormat(cloud: Boolean, animate: Boolean) {
+        // CLOUD-LOCK-BEGIN
+        val lockUid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid
+        if (cloud && lockUid != "zY3X3UfP0yQj00HouYEeOcKwcqs1" && lockUid != "GJvvHYwJ8rQXDiT5V0o1abDzDOB2") {
+            toast("Пока недоступно!")
+            return
+        }
+        // CLOUD-LOCK-END
+        cloudMode = cloud
+        fmtChips.forEachIndexed { i, c ->
+            val sel = (i == 1) == cloud
+            c.isSelected = sel
+            c.setTypeface(null, if (sel) Typeface.BOLD else Typeface.NORMAL)
+            c.alpha = if (sel) 1f else 0.7f
+            if (sel && animate) {
+                c.animate().cancel()
+                c.scaleX = 0.92f
+                c.scaleY = 0.92f
+                c.animate().scaleX(1f).scaleY(1f).setDuration(260)
+                    .setInterpolator(OvershootInterpolator(3f)).start()
+            }
+        }
+        fmtHint?.text = if (cloud) {
+            "Видео загрузится в облако, а друзья скачают его при входе в комнату. Нужен интернет, файл до 5 ГБ."
+        } else {
+            "Каждый выбирает такой же файл у себя на телефоне."
+        }
+    }
+    private fun beginCreation() {
+        if (!cloudMode || cloudUrl != null) {
+            createRoom(0)
+            return
+        }
+        val dlg = TransferDialog(this, "Загрузка видео в облако") { xfer?.cancel() }
+        xferDlg = dlg
+        dlg.show()
+        xfer = VideoTransfer.upload(this, android.net.Uri.parse(video.uri), video.size, null,
+            { done, total -> dlg.update(done, total) }
+        ) { url, err ->
+            dlg.dismiss()
+            xferDlg = null
+            xfer = null
+            if (isDestroyed) return@upload
+            if (url != null) {
+                cloudUrl = url
+                createRoom(0)
+            } else {
+                restoreSettings()
+                if (err != "CANCELLED") toast("Не удалось загрузить видео: " + (err ?: "ошибка"))
+            }
+        }
+    }
+    private fun restoreSettings() {
+        creating = false
+        b.layoutLoading.visibility = View.GONE
+        b.layoutSettings.animate().cancel()
+        b.layoutSettings.alpha = 1f
+        b.layoutSettings.visibility = View.VISIBLE
+        b.btnCreate.isEnabled = true
+    }
+    private fun selectMax(n: Int, animate: Boolean) {
+        maxPlayers = n
+        for (c in chips) {
+            val sel = c.tag.toString().toInt() == n
+            c.isSelected = sel
+            c.setTypeface(null, if (sel) Typeface.BOLD else Typeface.NORMAL)
+            c.alpha = if (sel) 1f else 0.7f
+            if (sel && animate) {
+                c.animate().cancel()
+                c.scaleX = 0.86f
+                c.scaleY = 0.86f
+                c.animate().scaleX(1f).scaleY(1f).setDuration(300)
+                    .setInterpolator(OvershootInterpolator(3f)).start()
+            }
+        }
+    }
+    private fun setPasswordBoxVisible(on: Boolean) {
+        TransitionManager.beginDelayedTransition(b.layoutSettings)
+        b.layoutPasswordBox.visibility = if (on) View.VISIBLE else View.GONE
+        if (!on) {
+            b.inputPassword.setText("")
+            b.layoutPassword.error = null
+        }
+    }
+    private fun hideKeyboard() {
+        val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+        imm.hideSoftInputFromWindow(b.root.windowToken, 0)
+        b.inputPassword.clearFocus()
+    }
+    private fun startCreation() {
+        if (creating) return
+        val usePw = b.switchPassword.isChecked
+        val pw = b.inputPassword.text?.toString() ?: ""
+        if (usePw && pw.length < RoomSecurity.MIN_PASSWORD) {
+            b.layoutPassword.error = getString(R.string.room_password_short)
+            b.inputPassword.requestFocus()
+            return
+        }
+        creating = true
+        hasPassword = usePw
+        password = if (usePw) pw else ""
+        roomName = (b.inputRoomName.text?.toString() ?: "").trim().ifEmpty { video.name }
+        b.btnCreate.isEnabled = false
+        hideKeyboard()
+        b.layoutSettings.animate().alpha(0f).setDuration(180).withEndAction {
+            if (isDestroyed) return@withEndAction
+            b.layoutSettings.visibility = View.GONE
+            if (roomId == null) {
+                b.layoutLoading.alpha = 0f
+                b.layoutLoading.visibility = View.VISIBLE
+                b.layoutLoading.animate().alpha(1f).setDuration(220).start()
+            }
+        }.start()
+        beginCreation()
+    }
+    private fun createRoom(attempt: Int) {
+        if (attempt >= 5) {
+            showError("Не удалось создать комнату. Проверь интернет, google-services.json и правила базы данных.")
+            return
+        }
+        Fb.withUid({ uid ->
+            val code = Util.randomCode()
+            val room = Fb.room(code)
+            val meta = hashMapOf<String, Any>(
+                "videoHash" to video.hash,
+                "videoName" to roomName.take(250),
+                "durationMs" to video.durationMs,
+                "videoSize" to video.size,
+                "createdBy" to uid,
+                "createdAt" to ServerValue.TIMESTAMP,
+                "maxPlayers" to maxPlayers
+            )
+            val cu = cloudUrl
+            if (cloudMode && cu != null) {
+                meta["mode"] = "cloud"
+                meta["videoUrl"] = cu
+            }
+            if (hasPassword) {
+                meta["passwordHash"] = RoomSecurity.hash(code, password)
+            }
+            room.child("meta").setValue(meta)
+                .addOnSuccessListener {
+                    val state = hashMapOf<String, Any>(
+                        "positionMs" to 0L,
+                        "isPlaying" to false,
+                        "updatedAt" to ServerValue.TIMESTAMP,
+                        "updatedBy" to uid
+                    )
+                    room.child("state").setValue(state)
+                        .addOnSuccessListener {
+                            Fb.userRooms(uid).child(code).setValue(
+                                hashMapOf<String, Any>(
+                                    "videoName" to roomName.take(250),
+                                    "durationMs" to video.durationMs,
+                                    "createdBy" to uid,
+                                    "ts" to ServerValue.TIMESTAMP
+                                )
+                            )
+                            if (!isDestroyed) onRoomCreated(code)
+                        }
+                        .addOnFailureListener { e ->
+                            if (!isDestroyed) showError("Ошибка: " + (e.message ?: "не удалось записать состояние"))
+                        }
+                }
+                .addOnFailureListener {
+                    if (!isDestroyed) createRoom(attempt + 1)
+                }
+        }, { msg ->
+            if (!isDestroyed) showError(msg)
+        })
+    }
+    private fun onRoomCreated(code: String) {
+        roomId = code
+        password = "" // в памяти больше не держим
+        b.layoutSettings.visibility = View.GONE
+        b.layoutLoading.visibility = View.GONE
+        b.layoutResult.visibility = View.VISIBLE
+        b.txtLink.text = Util.roomLinkShort(code)
+        androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(b.txtLink, 11, 15, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
+        var info = getString(R.string.room_settings_max_fmt, maxPlayers)
+        if (hasPassword) info += " · " + getString(R.string.room_settings_locked)
+        b.txtRoomSettings.text = info
+        b.layoutResult.alpha = 0f
+        b.layoutResult.translationY = dp(24).toFloat()
+        b.layoutResult.animate()
+            .alpha(1f)
+            .translationY(0f)
+            .setDuration(450)
+            .setInterpolator(DecelerateInterpolator())
+            .start()
+        buildCodeTiles(code)
+    }
+    private fun buildCodeTiles(code: String) {
+        b.layoutCodeTiles.removeAllViews()
+        code.forEachIndexed { i, ch ->
+            val tile = TextView(this).apply {
+                text = ch.toString()
+                gravity = Gravity.CENTER
+                setTextColor(ContextCompat.getColor(this@CreateRoomActivity, R.color.white))
+                textSize = 28f
+                setTypeface(typeface, Typeface.BOLD)
+                setBackgroundResource(R.drawable.bg_code_tile)
+                layoutParams = LinearLayout.LayoutParams(0, dp(60), 1f).apply {
+                    setMargins(dp(3), 0, dp(3), 0)
+                }
+                alpha = 0f
+                scaleX = 0.6f
+                scaleY = 0.6f
+                translationY = dp(14).toFloat()
+            }
+            b.layoutCodeTiles.addView(tile)
+            tile.animate()
+                .alpha(1f)
+                .scaleX(1f)
+                .scaleY(1f)
+                .translationY(0f)
+                .setStartDelay(150L + 70L * i)
+                .setDuration(380)
+                .setInterpolator(OvershootInterpolator())
+                .start()
+        }
+    }
+    private fun showError(msg: String) {
+        creating = false
+        b.layoutSettings.visibility = View.GONE
+        b.layoutLoading.alpha = 1f
+        b.layoutLoading.visibility = View.VISIBLE
+        b.progress.visibility = View.GONE
+        b.txtStatus.text = msg
+    }
+    private fun copy(text: String, doneMsg: String) {
+        if (text.isEmpty()) return
+        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        cm.setPrimaryClip(ClipData.newPlainText("Nearly", text))
+        toast(doneMsg)
+    }
+    private fun share() {
+        val id = roomId ?: return
+        var text = "Присоединяйся ко мне в Nearly! Код комнаты: $id\nСсылка: " + link()
+        if (hasPassword) text += "\n" + getString(R.string.room_share_password_note)
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, text)
+        }
+        startActivity(Intent.createChooser(send, "Поделиться"))
+    }
+}
+=== app/src/main/java/com/melnikgames/rave/JoinActivity.kt ===
+package com.melnikgames.rave
+import android.animation.Animator
+import android.animation.ObjectAnimator
+import android.animation.PropertyValuesHolder
+import android.animation.ValueAnimator
+import android.annotation.SuppressLint
+import android.content.Intent
+import android.graphics.LinearGradient
+import android.graphics.Matrix
+import android.graphics.Shader
+import android.os.Bundle
+import android.text.Editable
+import android.text.TextWatcher
+import android.transition.ChangeBounds
+import android.transition.TransitionManager
+import android.view.HapticFeedbackConstants
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import android.view.animation.AccelerateDecelerateInterpolator
+import android.view.animation.DecelerateInterpolator
+import android.view.animation.LinearInterpolator
+import android.view.animation.OvershootInterpolator
+import android.view.inputmethod.EditorInfo
+import android.widget.LinearLayout
+import android.widget.FrameLayout
+import android.widget.TextView
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.view.Gravity
+import android.view.animation.AccelerateInterpolator
+import android.animation.AnimatorSet
+import android.animation.AnimatorListenerAdapter
+import android.animation.ArgbEvaluator
+import androidx.core.graphics.ColorUtils
+import androidx.core.content.ContextCompat
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.database.DataSnapshot
+import com.google.firebase.database.DatabaseError
+import com.google.firebase.database.DatabaseReference
+import com.google.firebase.database.ValueEventListener
+import com.melnikgames.rave.databinding.ActivityJoinBinding
+class JoinActivity : BaseActivity() {
+    override val newYearScreen: Boolean get() = true // NY-THEME
+    private lateinit var b: ActivityJoinBinding
+    private lateinit var store: Store
+    private var meta: RoomMeta? = null
+    private var roomCode: String = ""
+    private var roomSize: Long = 0L
+    private var roomVideoUrl: String = ""
+    private var cloudXfer: VideoTransfer.Handle? = null
+    private var cloudDlg: TransferDialog? = null
+    private lateinit var roomCards: RoomCards
+    private lateinit var recentCards: RoomCards
+    private var roomsRef: DatabaseReference? = null
+    private var roomsListener: ValueEventListener? = null
+    private var myCodes: Set<String> = emptySet()
+    private var contentRoot: ViewGroup? = null
+    private lateinit var listHost: FrameLayout
+    private lateinit var tabsBar: View
+    private lateinit var tabInd: View
+    private lateinit var paneMine: LinearLayout
+    private lateinit var paneRecent: LinearLayout
+    private lateinit var recentEmpty: TextView
+    private val tabViews = ArrayList<TextView>()
+    private var currentTab = 0
+    private var tabW = 0
+    private var switching = false
+    private var heightAnim: ValueAnimator? = null
+    private var tabAnim: Animator? = null
+    private var skeleton: View? = null
+    private var roomsLoaded = false
+    private val skeletonAnims = ArrayList<Animator>()
+    private var recentLoaded = false
+    private val loops = ArrayList<Animator>()
+    private var connectPulse: Animator? = null
+    private var foundDotAnim: Animator? = null
+    private var loading = false
+    private var titleShader: LinearGradient? = null
+    private var titleShaderW = 0f
+    private val titleMatrix = Matrix()
+    companion object {
+        private const val REQ_PICK = 2001
+    }
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        b = ActivityJoinBinding.inflate(layoutInflater)
+        setContentView(b.root)
+        setupEdgeToEdge()
+        store = Store(this); b.layoutCode.clipChildren = false; (b.layoutCode.getChildAt(0) as? ViewGroup)?.clipChildren = false
+        roomCards = RoomCards(
+            container = b.roomsContainer,
+            onOpen = { code ->
+                b.inputCode.setText(code.uppercase())
+                connect()
+            },
+            onDelete = { code -> confirmDelete(code) },
+            canDelete = { true }
+        )
+        recentCards = RoomCards(
+            container = b.recentRoomsContainer,
+            onOpen = { code ->
+                b.inputCode.setText(code.uppercase())
+                connect()
+            },
+            onDelete = { },
+            canDelete = { false }
+        )
+        setupTabs(savedInstanceState)
+        setupSkeleton()
+        b.btnBack.setOnClickListener { finish() }
+        b.btnConnect.setOnClickListener { connect() }
+        b.btnPick.setOnClickListener { pick() }
+        b.inputCode.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_GO) {
+                connect()
+                true
+            } else {
+                false
+            }
+        }
+        setupInteractions()
+        startIdleAnimations()
+        startTitleShimmer()
+        if (savedInstanceState != null) {
+            val hash = savedInstanceState.getString("m_hash")
+            if (hash != null) {
+                val m = RoomMeta(
+                    hash,
+                    savedInstanceState.getString("m_name") ?: "",
+                    savedInstanceState.getLong("m_dur"),
+                    ""
+                )
+                meta = m
+                roomCode = savedInstanceState.getString("m_code") ?: ""
+                roomSize = savedInstanceState.getLong("m_size")
+                roomVideoUrl = savedInstanceState.getString("m_url") ?: ""
+                showRoomCard(m, animate = false)
+            }
+        } else {
+            playEntrance()
+            handleIntent(intent)
+        }
+    }
+    override fun onStart() {
+        super.onStart()
+        for (a in loops) if (a.isPaused) a.resume()
+        startRoomsWatch()
+        roomCards.startAll()
+        recentCards.startAll()
+        renderRecentRooms()
+    }
+    override fun onStop() {
+        super.onStop()
+        stopRoomsWatch()
+        roomCards.stopAll()
+        recentCards.stopAll()
+        for (a in loops) if (a.isStarted && !a.isPaused) a.pause()
+    }
+    override fun onDestroy() {
+        cloudXfer?.cancel()
+        cloudDlg?.dismiss()
+        cloudDlg = null
+        roomCards.stopAll()
+        recentCards.stopAll()
+        for (a in ArrayList(loops)) a.cancel()
+        loops.clear()
+        skeletonAnims.clear()
+        super.onDestroy()
+    }
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleIntent(intent)
+    }
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt("tab", currentTab)
+        meta?.let {
+            outState.putString("m_hash", it.videoHash)
+            outState.putString("m_name", it.videoName)
+            outState.putLong("m_dur", it.durationMs)
+            outState.putString("m_code", roomCode)
+            outState.putLong("m_size", roomSize)
+            outState.putString("m_url", roomVideoUrl)
+        }
+    }
+    private fun handleIntent(i: Intent?) {
+        val data = i?.data ?: return
+        val code = data.lastPathSegment ?: return
+        if (code.length == 6) {
+            b.inputCode.setText(code.uppercase())
+            connect()
+        }
+    }
+    private fun dp(v: Float): Float = v * resources.displayMetrics.density
+    private fun setupEdgeToEdge() {
+        window.statusBarColor = android.graphics.Color.TRANSPARENT
+        window.navigationBarColor = android.graphics.Color.TRANSPARENT
+        if (android.os.Build.VERSION.SDK_INT >= 28) {
+            val lp = window.attributes
+            lp.layoutInDisplayCutoutMode =
+                android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            window.attributes = lp
+        }
+        b.root.systemUiVisibility =
+            View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+                View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+                View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+        b.root.setOnApplyWindowInsetsListener { _, ins ->
+            b.scroll.setPadding(0, ins.systemWindowInsetTop, 0, ins.systemWindowInsetBottom)
+            ins
+        }
+        b.root.requestApplyInsets()
+    }
+    private fun <T : ValueAnimator> loop(a: T, reverse: Boolean = true): T {
+        a.repeatCount = ValueAnimator.INFINITE
+        a.repeatMode = if (reverse) ValueAnimator.REVERSE else ValueAnimator.RESTART
+        loops.add(a)
+        a.start()
+        return a
+    }
+    private fun stopLoop(a: Animator?) {
+        if (a == null) return
+        a.cancel()
+        loops.remove(a)
+    }
+    private fun reveal(v: View, delay: Long, dy: Float = dp(26f), dx: Float = 0f) {
+        v.alpha = 0f
+        v.translationY = dy
+        val p = v.animate().alpha(1f).translationY(0f)
+        if (dx != 0f) {
+            v.translationX = dx
+            p.translationX(0f)
+        }
+        p.setStartDelay(delay)
+            .setDuration(560)
+            .setInterpolator(DecelerateInterpolator(1.8f))
+            .start()
+    }
+    private fun popView(v: View, s: Float = 1.08f) {
+        v.animate().cancel()
+        v.scaleX = s
+        v.scaleY = s
+        v.animate().scaleX(1f).scaleY(1f).setDuration(280)
+            .setInterpolator(OvershootInterpolator(3f)).start()
+    }
+    private fun shake(v: View) {
+        v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        val a = dp(10f)
+        ObjectAnimator.ofFloat(
+            v, View.TRANSLATION_X,
+            0f, -a, a, -a * 0.7f, a * 0.7f, -a * 0.4f, a * 0.4f, 0f
+        ).apply {
+            duration = 460
+            interpolator = LinearInterpolator()
+            start()
+        }
+    }
+    @SuppressLint("ClickableViewAccessibility")
+    private fun pressEffect(
+        v: View,
+        depth: Float = 0.96f,
+        onDown: (() -> Unit)? = null,
+        onUp: (() -> Unit)? = null
+    ) {
+        v.setOnTouchListener { view, e ->
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    onDown?.invoke()
+                    view.animate().cancel()
+                    view.animate().scaleX(depth).scaleY(depth).setDuration(90)
+                        .setInterpolator(DecelerateInterpolator()).start()
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    view.animate().cancel()
+                    view.animate().scaleX(1f).scaleY(1f).setDuration(340)
+                        .setInterpolator(OvershootInterpolator(3f))
+                        .withEndAction { if (!isDestroyed) onUp?.invoke() }
+                        .start()
+                }
+            }
+            false
+        }
+    }
+    private fun smoothLayout() {
+        val root = contentRoot ?: return
+        val t = ChangeBounds().apply {
+            duration = 320
+            interpolator = DecelerateInterpolator(1.6f)
+            excludeTarget(listHost, true)
+            excludeChildren(listHost, true)
+        }
+        TransitionManager.beginDelayedTransition(root, t)
+    }
+    private fun showFade(v: View) {
+        if (v.visibility == View.VISIBLE) return
+        v.alpha = 0f
+        v.visibility = View.VISIBLE
+        v.animate().alpha(1f).setDuration(320).start()
+    }
+    private fun playEntrance() {
+        val hero = b.heroBox
+        hero.alpha = 0f
+        hero.scaleX = 0.3f
+        hero.scaleY = 0.3f
+        hero.rotation = -100f
+        hero.animate().alpha(1f).scaleX(1f).scaleY(1f).rotation(0f)
+            .setStartDelay(120).setDuration(950)
+            .setInterpolator(OvershootInterpolator(1.5f))
+            .start()
+        b.keyView.kick(1.8f)
+        reveal(b.btnBack, 0, 0f, -dp(24f))
+        reveal(b.txtJoinBig, 380)
+        reveal(b.txtJoinHint, 480)
+        reveal(b.layoutCode, 580, dp(34f))
+        reveal(b.btnConnect, 700, dp(34f))
+        reveal(tabsBar, 820)
+        skeleton?.let { reveal(it, 900) }
+    }
+    private fun startIdleAnimations() {
+        val ai = AccelerateDecelerateInterpolator()
+        loop(ObjectAnimator.ofPropertyValuesHolder(
+            b.orbPink,
+            PropertyValuesHolder.ofFloat(View.TRANSLATION_X, 0f, dp(56f)),
+            PropertyValuesHolder.ofFloat(View.SCALE_X, 1f, 1.22f),
+            PropertyValuesHolder.ofFloat(View.SCALE_Y, 1f, 1.22f),
+            PropertyValuesHolder.ofFloat(View.ALPHA, 0.75f, 1f)
+        ).apply { duration = 6800; interpolator = ai })
+        loop(ObjectAnimator.ofPropertyValuesHolder(
+            b.orbPurple,
+            PropertyValuesHolder.ofFloat(View.TRANSLATION_X, 0f, -dp(60f)),
+            PropertyValuesHolder.ofFloat(View.SCALE_X, 1.15f, 0.92f),
+            PropertyValuesHolder.ofFloat(View.SCALE_Y, 1.15f, 0.92f),
+            PropertyValuesHolder.ofFloat(View.ALPHA, 1f, 0.7f)
+        ).apply { duration = 8200; interpolator = ai })
+        loop(ObjectAnimator.ofFloat(b.heroBox, View.TRANSLATION_Y, 0f, -dp(9f))
+            .apply { duration = 2600; interpolator = ai })
+        loop(ObjectAnimator.ofPropertyValuesHolder(
+            b.heroOrb,
+            PropertyValuesHolder.ofFloat(View.SCALE_X, 0.95f, 1.18f),
+            PropertyValuesHolder.ofFloat(View.SCALE_Y, 0.95f, 1.18f),
+            PropertyValuesHolder.ofFloat(View.ALPHA, 0.7f, 1f)
+        ).apply { duration = 2900; interpolator = ai })
+        b.heroCard.cameraDistance = 9000f * resources.displayMetrics.density
+        loop(ObjectAnimator.ofFloat(b.heroCard, View.ROTATION_Y, -16f, 16f)
+            .apply { duration = 4200; interpolator = ai })
+        loop(ObjectAnimator.ofFloat(b.heroCard, View.ROTATION_X, 9f, -9f)
+            .apply { duration = 5300; interpolator = ai })
+        loop(ObjectAnimator.ofFloat(b.heroCard, View.ROTATION, -3f, 3f)
+            .apply { duration = 6100; interpolator = ai })
+    }
+    private fun startTitleShimmer() {
+        val tv = b.txtJoinBig
+        val base = ContextCompat.getColor(this, R.color.text_primary)
+        val hi = 0xFFF9A8D4.toInt()
+        val anim = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 4800
+            interpolator = LinearInterpolator()
+        }
+        anim.addUpdateListener { va ->
+            val w = tv.width.toFloat()
+            if (w <= 0f) return@addUpdateListener
+            val band = w * 0.55f
+            val cur = titleShader
+            val sh: LinearGradient
+            if (cur == null || titleShaderW != w) {
+                sh = LinearGradient(
+                    0f, 0f, band, 0f,
+                    intArrayOf(base, hi, base),
+                    floatArrayOf(0f, 0.5f, 1f),
+                    Shader.TileMode.CLAMP
+                )
+                titleShader = sh
+                titleShaderW = w
+                tv.paint.shader = sh
+            } else {
+                sh = cur
+            }
+            val f = va.animatedValue as Float
+            val sweep = (f / 0.6f).coerceAtMost(1f)
+            titleMatrix.setTranslate(-band + (w + band) * sweep, 0f)
+            sh.setLocalMatrix(titleMatrix)
+            tv.invalidate()
+        }
+        loop(anim, reverse = false)
+    }
+    private fun setupInteractions() {
+        pressEffect(b.btnBack, 0.86f)
+        pressEffect(b.btnPick, 0.96f)
+        pressEffect(
+            b.btnConnect, 0.96f,
+            onDown = { stopConnectPulse(false) },
+            onUp = { updateConnectPulse() }
+        )
+        val prevFocus = b.inputCode.onFocusChangeListener
+        b.inputCode.setOnFocusChangeListener { v, hasFocus ->
+            prevFocus?.onFocusChange(v, hasFocus)
+            val s = if (hasFocus) 1.03f else 1f
+            b.layoutCode.animate().scaleX(s).scaleY(s).setDuration(240)
+                .setInterpolator(OvershootInterpolator(2f)).start()
+        }
+        b.inputCode.addTextChangedListener(object : TextWatcher {
+            private var prevLen = 0
+            override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, a: Int) {
+                prevLen = s?.length ?: 0
+            }
+            override fun onTextChanged(s: CharSequence?, st: Int, bf: Int, c: Int) {}
+            override fun afterTextChanged(s: Editable?) {
+                val len = s?.length ?: 0
+                if (len > prevLen) popView(b.inputCode, 1.07f)
+                if (len > 0 && b.layoutCode.error != null) b.layoutCode.error = null
+                updateConnectPulse()
+            }
+        })
+        b.scroll.setOnScrollChangeListener { _, _, scrollY, _, _ ->
+            val sy = scrollY.toFloat()
+            b.orbPink.translationY = -sy * 0.35f
+            b.orbPurple.translationY = -sy * 0.20f
+            b.particles.setScroll(sy)
+        }
+    }
+    private fun updateConnectPulse() {
+        val ready = !loading && (b.inputCode.text?.length ?: 0) == 6
+        if (ready) {
+            if (connectPulse == null) {
+                connectPulse = loop(
+                    ObjectAnimator.ofPropertyValuesHolder(
+                        b.btnConnect,
+                        PropertyValuesHolder.ofFloat(View.SCALE_X, 1f, 1.045f),
+                        PropertyValuesHolder.ofFloat(View.SCALE_Y, 1f, 1.045f)
+                    ).apply {
+                        duration = 650
+                        interpolator = AccelerateDecelerateInterpolator()
+                    }
+                )
+            }
+        } else {
+            stopConnectPulse(true)
+        }
+    }
+    private fun stopConnectPulse(settle: Boolean) {
+        val had = connectPulse != null
+        stopLoop(connectPulse)
+        connectPulse = null
+        if (had && settle) {
+            b.btnConnect.animate().scaleX(1f).scaleY(1f).setDuration(180).start()
+        }
+    }
+    private fun renderRecentRooms() {
+        val filtered = store.recentRooms().filter { it.code !in myCodes }
+        setTabLabel(1, getString(R.string.tab_recent), filtered.size, recentLoaded)
+        recentLoaded = true
+        if (filtered.isEmpty()) {
+            recentCards.submit(emptyList(), cascade = false)
+            b.recentRoomsContainer.visibility = View.GONE
+            showFade(recentEmpty)
+            return
+        }
+        recentEmpty.visibility = View.GONE
+        b.recentRoomsContainer.visibility = View.VISIBLE
+        val items = filtered.map { r ->
+            RoomListItem(
+                code = r.code,
+                videoName = r.videoName,
+                durationMs = r.durationMs,
+                createdBy = "",
+                online = 0L
+            )
+        }
+        recentCards.submit(items, cascade = false)
+    }
+    private fun detach(v: View) {
+        (v.parent as? ViewGroup)?.removeView(v)
+    }
+    private fun setupTabs(saved: Bundle?) {
+        val d = resources.displayMetrics.density
+        val parent = b.roomsContainer.parent as LinearLayout
+        contentRoot = parent
+        val ref = b.roomsContainer.layoutParams as LinearLayout.LayoutParams
+        val emptyLp = b.txtRoomsEmpty.layoutParams as? LinearLayout.LayoutParams
+        val base = ContextCompat.getColor(this, R.color.text_primary)
+        val pad = (4 * d).toInt()
+        val matchW = ViewGroup.LayoutParams.MATCH_PARENT
+        val wrapH = ViewGroup.LayoutParams.WRAP_CONTENT
+        val anchor: View = if (b.txtRoomsTitle.parent === parent) b.txtRoomsTitle else b.roomsContainer
+        val at = parent.indexOfChild(anchor)
+        val bar = FrameLayout(this)
+        bar.background = GradientDrawable().apply {
+            cornerRadius = 24 * d
+            setColor(if (NewYearTheme.isOn(this@JoinActivity)) glassFill(true) else ColorUtils.setAlphaComponent(base, 30))
+        }
+        val ind = View(this)
+        ind.background = GradientDrawable(
+            GradientDrawable.Orientation.LEFT_RIGHT,
+            intArrayOf(0xFFEC4899.toInt(), 0xFF8B5CF6.toInt())
+        ).apply { cornerRadius = 20 * d }
+        bar.addView(ind, FrameLayout.LayoutParams(0, matchW).apply { setMargins(pad, pad, pad, pad) })
+        val row = LinearLayout(this)
+        row.orientation = LinearLayout.HORIZONTAL
+        row.setPadding(pad, pad, pad, pad)
+        for (k in 0..1) {
+            val tv = TextView(this)
+            tv.gravity = Gravity.CENTER
+            tv.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 14f)
+            tv.setTypeface(null, Typeface.BOLD)
+            tv.text = getString(if (k == 0) R.string.tab_mine else R.string.tab_recent)
+            tv.setTextColor(ColorUtils.setAlphaComponent(base, 170))
+            tv.setOnClickListener { selectTab(k, true) }
+            pressEffect(tv, 0.94f)
+            row.addView(tv, LinearLayout.LayoutParams(0, matchW, 1f))
+            tabViews.add(tv)
+        }
+        bar.addView(row, FrameLayout.LayoutParams(matchW, matchW))
+        bar.addOnLayoutChangeListener { _, l, _, r, _, _, _, _, _ ->
+            val w = (r - l - 2 * pad) / 2
+            if (w > 0 && w != tabW) {
+                tabW = w
+                ind.layoutParams.width = w
+                ind.requestLayout()
+                ind.translationX = (w * currentTab).toFloat()
+            }
+        }
+        val host = FrameLayout(this)
+        val mine = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val rec = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        host.addView(mine, FrameLayout.LayoutParams(matchW, wrapH))
+        host.addView(rec, FrameLayout.LayoutParams(matchW, wrapH))
+        val empty = TextView(this)
+        empty.text = getString(R.string.recent_rooms_empty)
+        empty.setTextColor(b.txtRoomsEmpty.currentTextColor)
+        empty.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, b.txtRoomsEmpty.textSize)
+        empty.typeface = b.txtRoomsEmpty.typeface
+        empty.visibility = View.GONE
+        empty.layoutParams = LinearLayout.LayoutParams(matchW, wrapH).apply {
+            topMargin = emptyLp?.topMargin ?: (10 * d).toInt()
+            leftMargin = emptyLp?.leftMargin ?: 0
+            rightMargin = emptyLp?.rightMargin ?: 0
+        }
+        parent.addView(bar, at, LinearLayout.LayoutParams(matchW, (46 * d).toInt()).apply {
+            topMargin = (14 * d).toInt()
+            leftMargin = ref.leftMargin
+            rightMargin = ref.rightMargin
+        })
+        parent.addView(host, at + 1, LinearLayout.LayoutParams(matchW, wrapH))
+        detach(b.txtRoomsEmpty); mine.addView(b.txtRoomsEmpty)
+        detach(b.roomsContainer); mine.addView(b.roomsContainer)
+        rec.addView(empty)
+        detach(b.recentRoomsContainer); rec.addView(b.recentRoomsContainer)
+        b.txtRoomsTitle.visibility = View.GONE
+        b.txtRecentRoomsTitle.visibility = View.GONE
+        tabsBar = bar
+        tabInd = ind
+        listHost = host
+        paneMine = mine
+        paneRecent = rec
+        recentEmpty = empty
+        selectTab(saved?.getInt("tab", 0) ?: 0, false)
+    }
+    private fun setTabLabel(i: Int, label: String, n: Int, pop: Boolean) {
+        if (i >= tabViews.size) return
+        val tv = tabViews[i]
+        val t = if (n > 0) label + " · " + n else label
+        if (tv.text.toString() == t) return
+        tv.text = t
+        if (pop) popView(tv, 1.12f)
+    }
+    private fun applyPanes(i: Int) {
+        paneMine.visibility = if (i == 0) View.VISIBLE else View.GONE
+        paneRecent.visibility = if (i == 1) View.VISIBLE else View.GONE
+        paneMine.alpha = 1f; paneMine.translationX = 0f
+        paneRecent.alpha = 1f; paneRecent.translationX = 0f
+        val lp = listHost.layoutParams
+        if (lp.height != ViewGroup.LayoutParams.WRAP_CONTENT) {
+            lp.height = ViewGroup.LayoutParams.WRAP_CONTENT
+            listHost.layoutParams = lp
+        }
+    }
+    private fun styleTabs(sel: Int, animate: Boolean) {
+        val base = ContextCompat.getColor(this, R.color.text_primary)
+        val act = 0xFFFFFFFF.toInt()
+        val inact = ColorUtils.setAlphaComponent(base, 170)
+        val ev = ArgbEvaluator()
+        for (k in 0 until tabViews.size) {
+            val tv = tabViews[k]
+            val to = if (k == sel) act else inact
+            if (!animate) {
+                tv.setTextColor(to)
+            } else {
+                val s = tv.currentTextColor
+                ValueAnimator.ofFloat(0f, 1f).apply {
+                    duration = 260
+                    addUpdateListener { a -> tv.setTextColor(ev.evaluate(a.animatedFraction, s, to) as Int) }
+                    start()
+                }
+            }
+        }
+    }
+    private fun selectTab(i: Int, animate: Boolean) {
+        val from = currentTab
+        if (animate && i == from) return
+        heightAnim?.cancel()
+        tabAnim?.cancel()
+        tabInd.scaleX = 1f
+        paneMine.animate().cancel()
+        paneRecent.animate().cancel()
+        if (switching) applyPanes(from)
+        switching = false
+        currentTab = i
+        styleTabs(i, animate)
+        val target = (tabW * i).toFloat()
+        if (!animate) {
+            tabInd.translationX = target
+            applyPanes(i)
+            return
+        }
+        tabsBar.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+        val move = ObjectAnimator.ofFloat(tabInd, View.TRANSLATION_X, tabInd.translationX, target).apply {
+            duration = 380
+            interpolator = OvershootInterpolator(1.0f)
+        }
+        val squash = ObjectAnimator.ofFloat(tabInd, View.SCALE_X, 1f, 1.14f, 1f).apply {
+            duration = 380
+        }
+        tabAnim = AnimatorSet().apply {
+            playTogether(move, squash)
+            start()
+        }
+        val inP = if (i == 0) paneMine else paneRecent
+        val outP = if (i == 0) paneRecent else paneMine
+        val dir = if (i > from) 1f else -1f
+        val dist = dp(28f)
+        switching = true
+        outP.animate().alpha(0f).translationX(-dir * dist).setDuration(150)
+            .setInterpolator(AccelerateInterpolator())
+            .withEndAction { if (!isDestroyed) revealPane(inP, outP, dir * dist) }
+            .start()
+    }
+    private fun revealPane(inP: View, outP: View, fromX: Float) {
+        val h0 = listHost.height
+        val w = listHost.width
+        outP.visibility = View.GONE
+        outP.alpha = 1f
+        outP.translationX = 0f
+        inP.alpha = 0f
+        inP.translationX = fromX
+        inP.visibility = View.VISIBLE
+        listHost.measure(
+            View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+        )
+        val h1 = listHost.measuredHeight
+        if (w > 0 && h0 > 0 && h0 != h1) {
+            val lp = listHost.layoutParams
+            lp.height = h0
+            listHost.layoutParams = lp
+            heightAnim = ValueAnimator.ofInt(h0, h1).apply {
+                duration = 320
+                interpolator = DecelerateInterpolator(1.6f)
+                addUpdateListener { a ->
+                    lp.height = a.animatedValue as Int
+                    listHost.layoutParams = lp
+                }
+                addListener(object : AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(animation: Animator) {
+                        lp.height = ViewGroup.LayoutParams.WRAP_CONTENT
+                        listHost.layoutParams = lp
+                    }
+                })
+                start()
+            }
+        }
+        inP.animate().alpha(1f).translationX(0f).setDuration(300)
+            .setInterpolator(DecelerateInterpolator(1.8f))
+            .withEndAction { switching = false }
+            .start()
+    }
+    private fun setupSkeleton() {
+        val d = resources.displayMetrics.density
+        val parent = b.roomsContainer.parent as LinearLayout
+        val box = LinearLayout(this)
+        box.orientation = LinearLayout.VERTICAL
+        box.layoutParams = LinearLayout.LayoutParams(
+            android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+            android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply { topMargin = (12 * d).toInt() }
+        val widths = intArrayOf(200, 150, 230)
+        for (w in widths) {
+            val card = layoutInflater.inflate(R.layout.item_room_skeleton, box, false)
+            card.findViewById<View>(R.id.skelTitle).layoutParams.width = (w * d).toInt()
+            box.addView(card)
+        }
+        parent.addView(box, parent.indexOfChild(b.roomsContainer))
+        skeleton = box
+        for (i in 0 until box.childCount) {
+            val a = loop(
+                ObjectAnimator.ofFloat(box.getChildAt(i), View.ALPHA, 1f, 0.4f).apply {
+                    duration = 800
+                    startDelay = 150L * i
+                    interpolator = AccelerateDecelerateInterpolator()
+                }
+            )
+            skeletonAnims.add(a)
+        }
+        b.roomsContainer.visibility = View.GONE
+        b.txtRoomsEmpty.visibility = View.GONE
+    }
+    private fun stopSkeletonAnims() {
+        for (a in ArrayList(skeletonAnims)) stopLoop(a)
+        skeletonAnims.clear()
+    }
+    private fun finishSkeleton() {
+        stopSkeletonAnims()
+        skeleton?.visibility = View.GONE
+    }
+    private fun startRoomsWatch() {
+        stopRoomsWatch()
+        val me = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid
+        if (me == null) {
+            Fb.withUid({ _ -> if (!isFinishing && !isDestroyed) startRoomsWatch() }, { _ -> })
+            return
+        }
+        val ref = Fb.userRooms(me)
+        val listener = object : ValueEventListener {
+            override fun onDataChange(snapshot: DataSnapshot) {
+                if (isFinishing || isDestroyed) return
+                val sorted = ArrayList<Pair<Long, RoomListItem>>()
+                for (c in snapshot.children) {
+                    val code = c.key ?: continue
+                    if (!Fb.isValidCode(code)) continue
+                    if (c.str("createdBy") != me) continue
+                    sorted.add(
+                        Pair(
+                            c.lng("ts"),
+                            RoomListItem(
+                                code = code,
+                                videoName = c.str("videoName"),
+                                durationMs = c.lng("durationMs"),
+                                createdBy = c.str("createdBy"),
+                                online = 0L
+                            )
+                        )
+                    )
+                }
+                sorted.sortByDescending { it.first }
+                val items = ArrayList<RoomListItem>()
+                for (p in sorted) items.add(p.second)
+                val firstLoad = !roomsLoaded
+                val empty = items.isEmpty()
+                b.txtRoomsEmpty.setText(R.string.rooms_list_empty)
+                if (empty) showFade(b.txtRoomsEmpty) else b.txtRoomsEmpty.visibility = View.GONE
+                b.roomsContainer.visibility = if (empty) View.GONE else View.VISIBLE
+                roomCards.submit(items, cascade = firstLoad)
+                setTabLabel(0, getString(R.string.tab_mine), items.size, !firstLoad)
+                if (firstLoad) {
+                    roomsLoaded = true
+                    finishSkeleton()
+                }
+                myCodes = items.map { it.code }.toSet()
+                renderRecentRooms()
+            }
+            override fun onCancelled(error: DatabaseError) {
+                if (isFinishing || isDestroyed) return
+                stopSkeletonAnims()
+                skeleton?.visibility = View.GONE
+                b.roomsContainer.visibility = View.GONE
+                b.txtRoomsEmpty.text = "Не удалось загрузить комнаты"
+                showFade(b.txtRoomsEmpty)
+                renderRecentRooms()
+            }
+        }
+        ref.addValueEventListener(listener)
+        roomsRef = ref
+        roomsListener = listener
+    }
+    private fun stopRoomsWatch() {
+        val l = roomsListener
+        if (l != null) roomsRef?.removeEventListener(l)
+        roomsListener = null
+        roomsRef = null
+    }
+    private fun confirmDelete(code: String) {
+        if (!Fb.isValidCode(code)) return
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.room_delete_title)
+            .setMessage(getString(R.string.room_delete_msg, code))
+            .setPositiveButton(R.string.room_delete) { _, _ -> deleteRoom(code) }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+    private fun deleteRoom(code: String) {
+        val me = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid ?: return
+        val denyMsg = "Удалить комнату может только её создатель или админ"
+        fun doDelete() {
+            Fb.room(code).removeValue().addOnCompleteListener { t ->
+                if (isDestroyed) return@addOnCompleteListener
+                if (t.isSuccessful) {
+                    Fb.userRooms(me).child(code).removeValue()
+                    toast(getString(R.string.room_deleted))
+                } else {
+                    toast(denyMsg)
+                }
+            }
+        }
+        Fb.room(code).child("meta").addListenerForSingleValueEvent(object : ValueEventListener {
+            override fun onDataChange(snapshot: DataSnapshot) {
+                if (isFinishing || isDestroyed) return
+                if (!snapshot.exists()) {
+                    Fb.userRooms(me).child(code).removeValue()
+                    toast(getString(R.string.room_deleted))
+                    return
+                }
+                if (snapshot.str("createdBy") == me) {
+                    doDelete()
+                    return
+                }
+                Fb.room(code).root.child("admins").child(me)
+                    .addListenerForSingleValueEvent(object : ValueEventListener {
+                        override fun onDataChange(a: DataSnapshot) {
+                            if (isFinishing || isDestroyed) return
+                            if (a.getValue(Boolean::class.java) == true) doDelete() else toast(denyMsg)
+                        }
+                        override fun onCancelled(error: DatabaseError) {
+                            if (!isDestroyed) toast(denyMsg)
+                        }
+                    })
+            }
+            override fun onCancelled(error: DatabaseError) {
+                if (!isDestroyed) toast(denyMsg)
+            }
+        })
+    }
+    private fun setLoading(isLoading: Boolean) {
+        loading = isLoading
+        val p = b.progress
+        p.animate().cancel()
+        if (isLoading) {
+            if (p.visibility != View.VISIBLE) smoothLayout()
+            p.visibility = View.VISIBLE
+            p.alpha = 0f
+            p.scaleX = 0.3f
+            p.scaleY = 0.3f
+            p.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(280)
+                .setInterpolator(OvershootInterpolator(2f)).start()
+        } else if (p.visibility == View.VISIBLE) {
+            p.animate().alpha(0f).scaleX(0.3f).scaleY(0.3f).setDuration(170)
+                .withEndAction {
+                    if (!isDestroyed) smoothLayout()
+                    p.visibility = View.GONE
+                }.start()
+        }
+        b.btnConnect.isEnabled = !isLoading
+        b.btnConnect.animate().alpha(if (isLoading) 0.6f else 1f).setDuration(200).start()
+        updateConnectPulse()
+    }
+    private fun showCodeError(msg: String) {
+        b.layoutCode.error = msg
+        shake(b.layoutCode)
+    }
+    private fun hideRoomCard() {
+        roomVideoUrl = ""
+        meta = null
+        roomCode = ""
+        if (b.cardRoom.visibility == View.VISIBLE) {
+            smoothLayout()
+            b.cardRoom.visibility = View.GONE
+        }
+        stopLoop(foundDotAnim)
+        foundDotAnim = null
+        b.dotFound.scaleX = 1f
+        b.dotFound.scaleY = 1f
+        b.dotFound.alpha = 1f
+    }
+    private fun connect() {
+        if (loading) return
+        val code = (b.inputCode.text?.toString() ?: "").trim().uppercase()
+        if (!Fb.isValidCode(code)) {
+            showCodeError("Код состоит из 6 символов")
+            return
+        }
+        b.layoutCode.error = null
+        setLoading(true)
+        Fb.withUid({ _ ->
+            Fb.room(code).child("meta").addListenerForSingleValueEvent(
+                valueListener(onError = { e ->
+                    if (!isDestroyed) {
+                        setLoading(false)
+                        toast("Ошибка: " + e.message)
+                    }
+                }) { snap ->
+                    if (!isDestroyed) {
+                        setLoading(false)
+                        if (!snap.exists()) {
+                            hideRoomCard()
+                            showCodeError("Комната не найдена")
+                            Fb.pruneMyRoom(code)
+                            store.removeRecentRoom(code)
+                            renderRecentRooms()
+                        } else {
+                            val m = RoomMeta(
+                                snap.str("videoHash"),
+                                snap.str("videoName"),
+                                snap.lng("durationMs"),
+                                snap.str("createdBy")
+                            )
+                            meta = m
+                            roomCode = code
+                            meta = null
+                            roomCode = ""
+                            RoomGate.check(
+                                this@JoinActivity, code, snap.str("createdBy"),
+                                snap.lng("maxPlayers").toInt(), snap.str("passwordHash"),
+                                onDenied = { msg ->
+                                    hideRoomCard()
+                                    if (msg.isNotEmpty()) showCodeError(msg)
+                                },
+                                onAllowed = {
+                                    meta = m
+                                    roomCode = code
+                                    roomSize = snap.lng("videoSize")
+                                    roomVideoUrl = if (snap.str("mode") == "cloud") snap.str("videoUrl") else ""
+                                    onMetaLoaded(m)
+                                }
+                            )
+                        }
+                    }
+                }
+            )
+        }, { msg ->
+            if (!isDestroyed) {
+                setLoading(false)
+                toast(msg)
+            }
+        })
+    }
+    private fun onMetaLoaded(m: RoomMeta) {
+        if (roomVideoUrl.isNotEmpty()) {
+            showRoomCard(m, animate = true)
+            val l = store.findForRoom(roomSize, m.durationMs, m.videoHash)
+            if (l != null) {
+                toast("Видео найдено в недавних")
+                startWatch(l)
+            } else {
+                startCloud(m)
+            }
+            return
+        }
+        showRoomCard(m, animate = true)
+        val local = store.findForRoom(roomSize, m.durationMs, m.videoHash)
+        if (local != null) {
+            toast("Видео найдено в недавних")
+            startWatch(local)
+        }
+    }
+    private fun startCloud(m: RoomMeta) {
+        val code = roomCode
+        val url = roomVideoUrl
+        if (code.isEmpty() || url.isEmpty() || cloudXfer != null) return
+        val rawExt = url.substringBefore('?').substringAfterLast('.', "mp4").lowercase()
+        val ext = if (rawExt.length in 2..5 && rawExt.all { it.isLetterOrDigit() }) rawExt else "mp4"
+        val base = getExternalFilesDir(null) ?: filesDir
+        val dir = java.io.File(base, "cloud")
+        dir.mkdirs()
+        val dest = java.io.File(dir, "$code.$ext")
+        VideoTransfer.cleanupExcept(dir, dest.name)
+        fun go() {
+            startWatch(
+                VideoInfo(android.net.Uri.fromFile(dest).toString(), m.videoName, dest.length(), m.durationMs)
+            )
+        }
+        if (dest.exists() && dest.length() > 0L && (roomSize <= 0L || dest.length() == roomSize)) {
+            go()
+            return
+        }
+        val dlg = TransferDialog(this, "Скачивание видео") { cloudXfer?.cancel() }
+        cloudDlg = dlg
+        dlg.show()
+        VideoTransfer.bindContext(applicationContext)
+        cloudXfer = VideoTransfer.download(url, dest, roomSize,
+            { done, total -> dlg.update(done, total) }
+        ) { err ->
+            dlg.dismiss()
+            cloudDlg = null
+            cloudXfer = null
+            if (isFinishing || isDestroyed) return@download
+            if (err == null) {
+                go()
+            } else if (err != "CANCELLED") {
+                MaterialAlertDialogBuilder(this)
+                    .setTitle("Не удалось скачать видео")
+                    .setMessage(err)
+                    .setPositiveButton("Повторить") { _, _ -> startCloud(m) }
+                    .setNegativeButton("Отмена", null)
+                    .show()
+            }
+        }
+    }
+    private fun showRoomCard(m: RoomMeta, animate: Boolean) {
+        val firstShow = b.cardRoom.visibility != View.VISIBLE
+        if (animate && firstShow) smoothLayout()
+        b.cardRoom.visibility = View.VISIBLE
+        b.txtRoomVideo.text = m.videoName + " · " + Util.formatTime(m.durationMs)
+        if (foundDotAnim == null) {
+            foundDotAnim = loop(
+                ObjectAnimator.ofPropertyValuesHolder(
+                    b.dotFound,
+                    PropertyValuesHolder.ofFloat(View.SCALE_X, 1f, 1.8f),
+                    PropertyValuesHolder.ofFloat(View.SCALE_Y, 1f, 1.8f),
+                    PropertyValuesHolder.ofFloat(View.ALPHA, 1f, 0.4f)
+                ).apply {
+                    duration = 850
+                    interpolator = AccelerateDecelerateInterpolator()
+                }
+            )
+        }
+        if (animate && firstShow) {
+            val c = b.cardRoom
+            c.alpha = 0f
+            c.scaleX = 0.92f
+            c.scaleY = 0.92f
+            c.translationY = 44f * resources.displayMetrics.density
+            c.animate()
+                .alpha(1f)
+                .scaleX(1f)
+                .scaleY(1f)
+                .translationY(0f)
+                .setDuration(520)
+                .setInterpolator(OvershootInterpolator(1.15f))
+                .start()
+            val inner = c.getChildAt(0) as? ViewGroup
+            if (inner != null) {
+                for (i in 0 until inner.childCount) {
+                    val ch = inner.getChildAt(i)
+                    ch.alpha = 0f
+                    ch.translationY = dp(14f)
+                    ch.animate().alpha(1f).translationY(0f)
+                        .setStartDelay(180L + 90L * i)
+                        .setDuration(420)
+                        .setInterpolator(DecelerateInterpolator(1.8f))
+                        .start()
+                }
+            }
+        }
+    }
+    private fun pick() {
+        val cm = meta
+        if (roomVideoUrl.isNotEmpty() && cm != null) {
+            startCloud(cm)
+            return
+        }
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "video/*"
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+        }
+        startActivityForResult(intent, REQ_PICK)
+    }
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQ_PICK || resultCode != RESULT_OK) return
+        val uri = data?.data ?: return
+        val m = meta
+        if (m == null) {
+            toast("Сначала введи код и подключись к комнате")
+            return
+        }
+        Util.persist(this, uri)
+        Util.readVideoInfoAsync(this, uri) { info ->
+            if (isFinishing || isDestroyed) return@readVideoInfoAsync
+            if (RoomVideo.matches(info.size, info.durationMs, info.hash, roomSize, m.durationMs, m.videoHash)) {
+                store.addRecent(info)
+                startWatch(info)
+            } else {
+                MaterialAlertDialogBuilder(this)
+                    .setTitle("Видео не совпадает")
+                    .setMessage(
+                        "В комнате: «" + m.videoName + "» (" + Util.formatTime(m.durationMs) + ").\n" +
+                            "Выбрано: «" + info.name + "» (" + Util.formatTime(info.durationMs) +
+                            ", " + Util.formatSize(info.size) + ").\n\n" +
+                            "Синхронизация может работать неточно."
+                    )
+                    .setPositiveButton("Всё равно подключиться") { _, _ ->
+                        store.addRecent(info)
+                        startWatch(info)
+                    }
+                    .setNegativeButton("Выбрать другое") { _, _ -> pick() }
+                    .show()
+            }
+        }
+    }
+    private fun startWatch(v: VideoInfo) {
+        val code = roomCode
+        val m = meta
+        if (m != null && code.isNotEmpty()) {
+            val me = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid
+            if (m.createdBy.isNotEmpty() && m.createdBy != me) {
+                store.addRecentRoom(
+                    RecentRoom(
+                        code = code,
+                        videoName = m.videoName,
+                        durationMs = m.durationMs,
+                        ts = System.currentTimeMillis()
+                    )
+                )
+            }
+        }
+        openScreen(
+            Intent(this, WatchActivity::class.java).putVideo(v).putExtra("room", code),
+            R.anim.slide_up,
+            R.anim.fade_out
+        )
+    }
+}
+=== app/src/main/java/com/melnikgames/rave/ProfileActivity.kt ===
+package com.melnikgames.rave
+import android.content.Intent
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.view.View
+import android.view.animation.DecelerateInterpolator
+import androidx.recyclerview.widget.LinearLayoutManager
+import com.google.firebase.auth.FirebaseAuth
+import com.melnikgames.rave.databinding.ActivityProfileBinding
+import java.io.File
+class ProfileActivity : BaseActivity() {
+    override val newYearScreen: Boolean get() = true // NY-THEME
+    private lateinit var b: ActivityProfileBinding
+    private lateinit var store: Store
+    private lateinit var tilt: TiltCard
+    private lateinit var fx: ProfileFx
+    private val adapter = PartnerAdapter()
+    private var lastPartnersCount = -1
+    private lateinit var account: GoogleAccountUi
+    companion object {
+        private const val REQ_AVATAR = 3001
+        private const val REQ_BANNER = 3002
+        private const val REQ_AVATAR_CROPPED = 3003
+        private const val REQ_BANNER_CROPPED = 3004
+        const val EXTRA_UID = "uid"
+        const val EXTRA_SCROLL_TO_STATS = "scroll_to_stats"
+    }
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        b = ActivityProfileBinding.inflate(layoutInflater)
+        setContentView(b.root)
+        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
+        window.statusBarColor = android.graphics.Color.TRANSPARENT
+        androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
+            .isAppearanceLightStatusBars = false
+        if (android.os.Build.VERSION.SDK_INT >= 28) {
+            window.attributes.layoutInDisplayCutoutMode =
+                android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+        }
+        val edgeTop = b.profileContent.paddingTop
+        val edgeBottom = b.profileContent.paddingBottom
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(b.root) { _, insets ->
+            val bars = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+            val ime = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.ime())
+            b.profileContent.setPadding(
+                b.profileContent.paddingLeft,
+                edgeTop + bars.top,
+                b.profileContent.paddingRight,
+                edgeBottom + maxOf(bars.bottom, ime.bottom)
+            )
+            insets
+        }
+        store = Store(this)
+        adapter.onDelete = { confirmRemoveFriend(it) }
+        tilt = TiltCard(this, b.statsCard)
+        b.recyclerPartners.layoutManager = LinearLayoutManager(this)
+        b.recyclerPartners.adapter = adapter
+        if (savedInstanceState == null) {
+            val content = b.profileContent
+            val dy = 24f * resources.displayMetrics.density
+            for (i in 0 until content.childCount) {
+                val v = content.getChildAt(i)
+                v.alpha = 0f
+                v.translationY = dy
+                v.animate()
+                    .alpha(1f)
+                    .translationY(0f)
+                    .setStartDelay(50L * i)
+                    .setDuration(380)
+                    .setInterpolator(DecelerateInterpolator())
+                    .start()
+            }
+        }
+        val viewUid = intent.getStringExtra(EXTRA_UID)
+        val isMine = viewUid == null
+        fx = ProfileFx(b, isMine)
+        account = GoogleAccountUi(this, b, isMine)
+        if (isMine) {
+            if (savedInstanceState == null) {
+                b.inputName.setText(store.userName)
+            }
+            showMyName()
+        }
+        if (!isMine) setupReadOnly(viewUid!!)
+        b.btnBack.setOnClickListener { finish() }
+        b.btnSaveName.setOnClickListener { saveName() }
+        CharCounter.attach(b.layoutName, b.inputName, 20)
+        b.btnChangeAvatar.setOnClickListener { pickAvatar() }
+        b.btnChangeBanner.setOnClickListener { pickBanner() }
+        if (isMine) {
+            b.imgBanner.setOnClickListener { pickBanner() }
+            b.imgAvatar.setOnClickListener { pickAvatar() }
+        }
+        scrollToStatsIfRequested()
+        b.btnRemoveAvatar.setOnClickListener {
+            Avatars.deleteMine(this)
+            Profiles.publishMine(this)
+            refreshAvatar()
+            toast("Фото удалено")
+        }
+        b.btnRemoveBanner.setOnClickListener {
+            Banners.deleteMine(this)
+            Profiles.publishMine(this)
+            refreshBanner()
+            toast("Баннер удалён")
+        }
+    }
+    private val spinStartRunnable = Runnable { tilt.startAutoSpin() }
+    private val spinStopRunnable = Runnable { tilt.stopAutoSpin() }
+    private fun scrollToStatsIfRequested() {
+        if (!intent.getBooleanExtra(EXTRA_SCROLL_TO_STATS, false)) return
+        b.root.postDelayed({
+            if (isFinishing || isDestroyed) return@postDelayed
+            val target = b.statsCard
+            if (target.visibility != View.VISIBLE) return@postDelayed
+            val y = (target.top - 40 * resources.displayMetrics.density).toInt().coerceAtLeast(0)
+            b.scrollProfile.smoothScrollTo(0, y)
+        }, 0)
+    }
+    private fun scheduleAutoSpinIfRequested() {
+        if (!intent.getBooleanExtra(EXTRA_SCROLL_TO_STATS, false)) return
+        intent.removeExtra(EXTRA_SCROLL_TO_STATS)
+        b.statsCard.post(spinStartRunnable)
+    }
+    private fun cancelAutoSpinCallbacks() {
+        b.statsCard.removeCallbacks(spinStartRunnable)
+        b.statsCard.removeCallbacks(spinStopRunnable)
+    }
+    fun showMyName() {
+        b.txtProfileName.visibility = View.VISIBLE
+        AdminCrown.set(b.txtProfileName, store.userName, FirebaseAuth.getInstance().currentUser?.uid)
+    }
+    private fun setupReadOnly(uid: String) {
+        b.cardName.visibility = View.GONE
+        b.txtEditHint.visibility = View.GONE
+        b.btnSaveName.visibility = View.GONE
+        b.layoutName.visibility = View.GONE
+        b.btnChangeAvatar.visibility = View.GONE
+        b.btnRemoveAvatar.visibility = View.GONE
+        b.btnChangeBanner.visibility = View.GONE
+        b.btnRemoveBanner.visibility = View.GONE
+        b.txtPartnersCount.visibility = View.GONE
+        b.txtNoPartners.visibility = View.GONE
+        b.recyclerPartners.visibility = View.GONE
+        b.txtPartnersTitle.visibility = View.GONE
+        val shared = store.partners().firstOrNull { it.uid == uid }
+        b.txtProfileName.visibility = View.VISIBLE
+        AdminCrown.set(b.txtProfileName, shared?.name ?: "", uid)
+        if (shared != null) {
+            b.statsCard.visibility = View.VISIBLE
+            b.txtTogetherCaption.visibility = View.VISIBLE
+            b.txtTotal.visibility = View.VISIBLE
+            b.txtTotal.text = Util.formatDuration(shared.ms)
+        } else {
+            b.statsCard.visibility = View.GONE
+        }
+        val friendAdapter = FriendStatsAdapter(FirebaseAuth.getInstance().currentUser?.uid)
+        Profiles.invalidate(uid)
+        Profiles.get(uid) { prof ->
+            if (isDestroyed) return@get
+            b.inputName.setText(prof.name)
+            if (prof.name.isNotEmpty()) AdminCrown.set(b.txtProfileName, prof.name, uid)
+            if (prof.avatar != null) {
+                b.imgAvatar.setImageDrawable(Avatars.circle(this, prof.avatar))
+            } else {
+                b.imgAvatar.setImageDrawable(Avatars.initials(this, prof.name, uid))
+            }
+            if (prof.banner != null) {
+                b.imgBanner.setImageBitmap(prof.banner)
+            } else {
+                b.imgBanner.setImageDrawable(null)
+            }
+            b.txtPartnersTitle.visibility = View.VISIBLE
+            if (prof.stats.isNotEmpty()) {
+                friendAdapter.submit(prof.stats)
+                b.recyclerPartners.adapter = friendAdapter
+                b.recyclerPartners.visibility = View.VISIBLE
+                b.recyclerPartners.scheduleLayoutAnimation()
+                b.txtNoPartners.visibility = View.GONE
+                b.txtPartnersTitle.text = if (prof.totalMs > 0L) {
+                    "С кем смотрит · " + Util.formatDuration(prof.totalMs)
+                } else {
+                    "С кем смотрит"
+                }
+            } else {
+                b.txtPartnersTitle.text = "С кем смотрит"
+                b.txtNoPartners.text =
+                    "Пока нет данных о просмотрах друга. Они появятся, когда он откроет Nearly."
+                b.txtNoPartners.visibility = View.VISIBLE
+            }
+        }
+    }
+    override fun onResume() {
+        super.onResume()
+        tilt.start()
+        scheduleAutoSpinIfRequested()
+        fx.start()
+        account.refresh()
+        if (intent.getStringExtra(EXTRA_UID) == null) {
+            refreshAvatar()
+            refreshBanner()
+            refreshStats()
+            Profiles.publishStats(this)
+        }
+    }
+    override fun onPause() {
+        cancelAutoSpinCallbacks()
+        tilt.stop()
+        fx.stop()
+        super.onPause()
+    }
+    override fun onDestroy() {
+        fx.release()
+        super.onDestroy()
+    }
+    fun refreshAvatar() {
+        Avatars.bindMine(b.imgAvatar, store)
+        b.btnRemoveAvatar.visibility =
+            if (File(filesDir, "avatar.jpg").exists()) View.VISIBLE else View.GONE
+    }
+    fun refreshBanner() {
+        Banners.bindMine(b.imgBanner)
+        b.btnRemoveBanner.visibility =
+            if (File(filesDir, "banner.jpg").exists()) View.VISIBLE else View.GONE
+    }
+    fun refreshStats() {
+        val list = store.partners().sortedByDescending { it.ms }
+        b.txtTotal.text = Util.formatDuration(store.totalTogetherMs())
+        b.txtPartnersCount.text = "Друзей: " + list.size
+        adapter.submit(list)
+        if (list.size != lastPartnersCount) {
+            lastPartnersCount = list.size
+            if (list.isNotEmpty()) b.recyclerPartners.scheduleLayoutAnimation()
+        }
+        b.txtNoPartners.visibility = if (list.isEmpty()) View.VISIBLE else View.GONE
+    }
+    private fun saveName() {
+        val name = (b.inputName.text?.toString() ?: "").trim().take(20)
+        if (name.isEmpty()) {
+            b.layoutName.error = "Введи имя"
+            return
+        }
+        b.layoutName.error = null
+        store.userName = name
+        showMyName()
+        Profiles.publishMine(this)
+        refreshAvatar()
+        toast("Имя сохранено")
+    }
+    private fun pickImage(requestCode: Int) {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "image/*"
+        }
+        startActivityForResult(intent, requestCode)
+    }
+    private fun pickAvatar() = pickImage(REQ_AVATAR)
+    private fun confirmRemoveFriend(p: Partner) {
+        if (isFinishing || isDestroyed) return
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+            .setTitle("Удалить друга?")
+            .setMessage("«" + p.name + "» исчезнет из списка, а общее время уменьшится на " +
+                Util.formatDuration(p.ms) + ".")
+            .setPositiveButton("Удалить") { _, _ ->
+                store.removeFriend(p.uid)
+                Profiles.publishStats(this)
+                refreshStats()
+                toast("Друг удалён")
+            }
+            .setNegativeButton("Отмена", null)
+            .show()
+    }
+    private fun pickBanner() = pickImage(REQ_BANNER)
+    private fun startCrop(uri: android.net.Uri, aw: Int, ah: Int, req: Int) {
+        val i = Intent(this, CropActivity::class.java)
+        i.data = uri
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        i.putExtra("aw", aw)
+        i.putExtra("ah", ah)
+        startActivityForResult(i, req)
+    }
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (account.handleResult(requestCode, resultCode, data)) return
+        if (resultCode != RESULT_OK) return
+        val uri = data?.getStringExtra("cropPath")?.let { android.net.Uri.fromFile(java.io.File(it)) } ?: data?.data ?: return
+        when (requestCode) {
+            REQ_AVATAR -> startCrop(uri, 1, 1, REQ_AVATAR_CROPPED)
+            REQ_BANNER -> startCrop(uri, 3, 1, REQ_BANNER_CROPPED)
+            REQ_AVATAR_CROPPED -> {
+                toast("Обрабатываем фото…")
+                val app = applicationContext
+                Thread {
+                    val bytes = Avatars.process(app, uri)
+                    Handler(Looper.getMainLooper()).post {
+                        if (bytes == null) {
+                            if (!isDestroyed) toast("Не удалось загрузить это фото")
+                        } else {
+                            Avatars.saveMine(app, bytes)
+                            Profiles.publishMine(app)
+                            if (!isDestroyed) {
+                                refreshAvatar()
+                                toast("Фото обновлено")
+                            }
+                        }
+                    }
+                }.start()
+            }
+            REQ_BANNER_CROPPED -> {
+                toast("Обрабатываем баннер…")
+                val app = applicationContext
+                Thread {
+                    val bytes = Banners.process(app, uri)
+                    Handler(Looper.getMainLooper()).post {
+                        if (bytes == null) {
+                            if (!isDestroyed) toast("Не удалось загрузить баннер")
+                        } else {
+                            Banners.saveMine(app, bytes)
+                            Profiles.publishMine(app)
+                            if (!isDestroyed) {
+                                refreshBanner()
+                                toast("Баннер обновлён")
+                            }
+                        }
+                    }
+                }.start()
+            }
+        }
+    }
+}
+=== app/src/main/java/com/melnikgames/rave/NearlyApp.kt ===
+package com.melnikgames.rave
+import android.app.Application
+import com.google.firebase.appcheck.AppCheckProviderFactory
+import com.google.firebase.appcheck.FirebaseAppCheck
+import com.google.firebase.appcheck.playintegrity.PlayIntegrityAppCheckProviderFactory
+
+class NearlyApp : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        Fb.track(this)
+        NewYearTheme.preload(this)
+        ActiveSession.start(this)
+        val factory = (if (BuildConfig.DEBUG) debugFactory() else null) ?: PlayIntegrityAppCheckProviderFactory.getInstance()
+        FirebaseAppCheck.getInstance().installAppCheckProviderFactory(factory)
+    }
+
+    /** Debug-провайдер подключён только в debug-сборке (зависимость debugImplementation), поэтому берём его через рефлексию. */
+    private fun debugFactory(): AppCheckProviderFactory? = try {
+        Class.forName("com.google.firebase.appcheck.debug.DebugAppCheckProviderFactory")
+            .getMethod("getInstance").invoke(null) as AppCheckProviderFactory
+    } catch (e: Throwable) {
+        null
+    }
+}
+=== app/src/main/java/com/melnikgames/rave/NewYearTheme.kt ===
+package com.melnikgames.rave
+
+import android.app.Activity
+import android.content.Context
+import android.content.res.ColorStateList
+import android.graphics.*
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.GradientDrawable
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.appcompat.widget.SwitchCompat
+import androidx.core.graphics.ColorUtils
+import java.io.File
+import java.io.FileOutputStream
+import java.util.Random
+import kotlin.math.PI
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.pow
+import kotlin.math.sin
+import kotlin.math.sqrt
+
+private const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
+private fun fill() = FrameLayout.LayoutParams(MATCH, MATCH)
+
+/**
+ * Новогодняя тема: сине-голубая палитра, ёлка на заднем плане, снег по всему экрану.
+ * Включается переключателем под заголовком главного меню.
+ */
+object NewYearTheme {
+    private const val PREFS = "nearly_theme"
+    private const val KEY_ON = "newyear_on"
+
+    private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    fun isOn(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_ON, false)
+
+    /** Зовётся при старте приложения: заранее готовит ёлку, чтобы на экранах она была сразу. */
+    fun preload(app: Context) = TreeArt.warm(app, isOn(app))
+
+    fun install(
+        ctx: Context,
+        root: FrameLayout,
+        hero: LinearLayout,
+        glowTop: View,
+        glowBottom: View,
+        particles: View,
+        tagline: TextView,
+        cardCreate: View,
+        cardJoin: View
+    ) {
+        Controller(ctx, root, hero, glowTop, glowBottom, particles, tagline, cardCreate, cardJoin).start()
+    }
+
+    /** Матрица поворота оттенка (сохраняет белый и серый). */
+    internal fun hueMatrix(deg: Float): ColorMatrix {
+        val rad = Math.toRadians(deg.toDouble())
+        val c = cos(rad).toFloat()
+        val s = sin(rad).toFloat()
+        return ColorMatrix(
+            floatArrayOf(
+                0.213f + c * 0.787f - s * 0.213f, 0.715f - c * 0.715f - s * 0.715f, 0.072f - c * 0.072f + s * 0.928f, 0f, 0f,
+                0.213f - c * 0.213f + s * 0.143f, 0.715f + c * 0.285f + s * 0.140f, 0.072f - c * 0.072f - s * 0.283f, 0f, 0f,
+                0.213f - c * 0.213f - s * 0.787f, 0.715f - c * 0.715f + s * 0.715f, 0.072f + c * 0.928f + s * 0.072f, 0f, 0f,
+                0f, 0f, 0f, 1f, 0f
+            )
+        )
+    }
+
+    /** Фото и цветные значки не перекрашиваем: им возвращаем исходные цвета. */
+    private fun keepsOriginalColors(v: ImageView): Boolean =
+        v.scaleType == ImageView.ScaleType.CENTER_CROP ||
+            (v.background == null && v.imageTintList == null && v.colorFilter == null && v.drawable != null)
+
+    private fun protect(v: View, inv: Paint, glass: GlassFill) {
+        if (v is com.google.android.material.card.MaterialCardView) glass.paint(v)
+        if (v is ImageView && keepsOriginalColors(v)) {
+            v.setLayerType(View.LAYER_TYPE_HARDWARE, inv)
+            return
+        }
+        if (v is ViewGroup) {
+            v.setOnHierarchyChangeListener(object : ViewGroup.OnHierarchyChangeListener {
+                override fun onChildViewAdded(parent: View?, child: View?) {
+                    if (child != null) protect(child, inv, glass)
+                }
+
+                override fun onChildViewRemoved(parent: View?, child: View?) {}
+            })
+            for (i in 0 until v.childCount) protect(v.getChildAt(i), inv, glass)
+        }
+    }
+
+    /**
+     * Тема для экрана-формы (создание комнаты, вход, профиль): фон с ёлкой, снег и сине-голубая
+     * палитра. Содержимое перекрашивается поворотом оттенка (фиолетовый -> синий).
+     */
+    fun applyScreen(act: Activity) {
+        if (!isOn(act) || act.isFinishing) return
+        val content = act.findViewById<ViewGroup>(android.R.id.content) ?: return
+        val root = content.getChildAt(0) as? FrameLayout ?: return
+        for (i in 0 until root.childCount) if (root.getChildAt(i) is NewYearBackView) return
+
+        val hue = Paint().apply { colorFilter = ColorMatrixColorFilter(hueMatrix(-45f)) }
+        val inv = Paint().apply { colorFilter = ColorMatrixColorFilter(hueMatrix(45f)) }
+        val body = ArrayList<View>()
+        val glass = GlassFill(true)
+        for (i in 0 until root.childCount) {
+            val ch = root.getChildAt(i)
+            if (ch is ImageView || ch.javaClass.simpleName == "AuroraView") ch.visibility = View.GONE else body.add(ch)
+        }
+        for (v in body) {
+            protect(v, inv, glass)
+            v.setLayerType(View.LAYER_TYPE_HARDWARE, hue)
+        }
+        root.addView(NewYearBackView(act, 0.38f), 0, fill())
+        root.addView(SnowView(act), fill())
+    }
+
+    private class Controller(
+        private val ctx: Context,
+        private val root: FrameLayout,
+        private val hero: LinearLayout,
+        private val glowTop: View,
+        private val glowBottom: View,
+        private val particles: View,
+        private val tagline: TextView,
+        cardCreate: View,
+        cardJoin: View
+    ) {
+        private val d = ctx.resources.displayMetrics.density
+        private val tagColor = tagline.currentTextColor
+        private val createInner: View? = (cardCreate as? ViewGroup)?.getChildAt(0)
+        private val joinInner: View? = (cardJoin as? ViewGroup)?.getChildAt(0)
+        private val createBg: Drawable? = createInner?.background
+        private val joinBg: Drawable? = joinInner?.background
+        private var back: NewYearBackView? = null
+        private var snow: SnowView? = null
+        private val glass = GlassFill(false)
+
+        fun start() {
+            val on = isOn(ctx)
+            addToggle(on)
+            if (on) apply(true, false)
+        }
+
+        private fun addToggle(initial: Boolean) {
+            fun tint(on: Int, off: Int) = ColorStateList(
+                arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(on, off)
+            )
+            val sw = SwitchCompat(ctx).apply {
+                isChecked = initial
+                thumbTintList = tint(Color.WHITE, 0xFFB9AEDC.toInt())
+                trackTintList = tint(0xFF38BDF8.toInt(), 0x33FFFFFF)
+            }
+            val label = TextView(ctx).apply {
+                text = "❄️  Новогодняя тема"
+                setTextColor(Color.WHITE)
+                textSize = 14f
+            }
+            val pill = GradientDrawable().apply {
+                cornerRadius = 22f * d
+                setColor(0x1AFFFFFF)
+                setStroke(maxOf(1, d.toInt()), 0x33FFFFFF)
+            }
+            val wrap = LinearLayout.LayoutParams.WRAP_CONTENT
+            val row = LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                background = pill
+                setPadding((14f * d).toInt(), (6f * d).toInt(), (8f * d).toInt(), (6f * d).toInt())
+                addView(label, LinearLayout.LayoutParams(wrap, wrap).apply { marginEnd = (10f * d).toInt() })
+                addView(sw, LinearLayout.LayoutParams(wrap, wrap))
+                setOnClickListener { sw.toggle() }
+            }
+            sw.setOnCheckedChangeListener { _, on ->
+                prefs(ctx).edit().putBoolean(KEY_ON, on).apply()
+                apply(on, true)
+            }
+            hero.addView(row, LinearLayout.LayoutParams(wrap, wrap).apply { topMargin = (14f * d).toInt() })
+        }
+
+        private fun blueGrad(start: Int, end: Int): Drawable =
+            GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(start, end)).apply { cornerRadius = 24f * d }
+
+        private fun apply(on: Boolean, animate: Boolean) {
+            if (on) {
+                if (back == null) {
+                    back = NewYearBackView(ctx).also { root.addView(it, 0, fill()) }
+                    snow = SnowView(ctx).also { root.addView(it, fill()) }
+                    if (animate) {
+                        back?.alpha = 0f
+                        snow?.alpha = 0f
+                    }
+                }
+                for (v in listOfNotNull<View>(back, snow)) {
+                    v.animate().cancel()
+                    if (animate) v.animate().alpha(1f).setDuration(450).start() else v.alpha = 1f
+                }
+                tagline.setTextColor(0xFFBFE6FF.toInt())
+                createInner?.background = blueGrad(0xFF3B82F6.toInt(), 0xFF1E3A8A.toInt())
+                joinInner?.background = blueGrad(0xFF38BDF8.toInt(), 0xFF2563EB.toInt())
+            } else {
+                val old = listOfNotNull<View>(back, snow)
+                back = null
+                snow = null
+                for (v in old) {
+                    v.animate().cancel()
+                    if (animate) v.animate().alpha(0f).setDuration(350).withEndAction { root.removeView(v) }.start()
+                    else root.removeView(v)
+                }
+                TreeArt.release()
+                tagline.setTextColor(tagColor)
+                createInner?.background = createBg
+                joinInner?.background = joinBg
+            }
+            glass.set(root, on)
+            val vis = if (on) View.GONE else View.VISIBLE
+            glowTop.visibility = vis
+            glowBottom.visibility = vis
+            particles.visibility = vis
+        }
+    }
+}
+
+/**
+ * Готовая ёлка. Рисуется один раз в размере экрана, лежит в памяти и в файле кэша, поэтому
+ * на любом экране (и после перезапуска) показывается сразу, без ожидания и появления из прозрачности.
+ */
+internal object TreeArt {
+    class Art(val bmp: Bitmap, val w: Int, val h: Int)
+
+    private var art: Art? = null
+    private var busy = false
+    private val waiters = ArrayList<() -> Unit>()
+    private val main = Handler(Looper.getMainLooper())
+
+    private fun dm(ctx: Context) = ctx.applicationContext.resources.displayMetrics
+    private fun file(ctx: Context): File =
+        dm(ctx).let { File(ctx.applicationContext.cacheDir, "ny_tree_${it.widthPixels}x${it.heightPixels}.png") }
+
+    /** Ёлка из памяти или из файла кэша; null — её ещё ни разу не рисовали. */
+    @Synchronized
+    fun get(ctx: Context): Art? {
+        val m = dm(ctx)
+        art?.let { if (it.w == m.widthPixels && it.h == m.heightPixels) return it }
+        val f = file(ctx)
+        var b: Bitmap? = null
+        if (f.exists()) {
+            try {
+                b = BitmapFactory.decodeFile(f.path)
+            } catch (e: Throwable) {
+            }
+        }
+        if (b == null || b.width != m.widthPixels || b.height != m.heightPixels) {
+            f.delete()
+            return null
+        }
+        return Art(b, b.width, b.height).also { art = it }
+    }
+
+    @Synchronized
+    fun release() {
+        art = null
+    }
+
+    /** Рисует ёлку в фоне (один раз на всё приложение) и зовёт [done] в главном потоке. */
+    fun render(ctx: Context, done: () -> Unit) {
+        val app = ctx.applicationContext
+        synchronized(this) {
+            waiters.add(done)
+            if (busy) return
+            busy = true
+        }
+        Thread {
+            val m = dm(app)
+            val bmp = TreeGeo(m.widthPixels, m.heightPixels, m.density).render()
+            if (bmp != null) {
+                synchronized(this) { art = Art(bmp, m.widthPixels, m.heightPixels) }
+                try {
+                    val f = file(app)
+                    val tmp = File(f.path + ".tmp")
+                    FileOutputStream(tmp).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                    tmp.renameTo(f)
+                } catch (e: Throwable) {
+                }
+            }
+            val ws = synchronized(this) {
+                busy = false
+                ArrayList(waiters).also { waiters.clear() }
+            }
+            main.post { ws.forEach { it() } }
+        }.start()
+    }
+
+    /** Подготовка при запуске. Если тема выключена, в памяти ёлку не держим — только файл в кэше. */
+    fun warm(app: Context, on: Boolean) {
+        if (!on && file(app).exists()) return
+        Thread {
+            if (get(app) == null) {
+                render(app) { if (!on) release() }
+            } else if (!on) {
+                release()
+            }
+        }.start()
+    }
+}
+
+/** Геометрия ёлки для холста w×h (гирлянда, шары, звезда) и её рисование. */
+private class TreeGeo(val w: Int, val h: Int, val d: Float) {
+    val cx = w * 0.5f
+    val th = h * 0.74f
+    val bottomY = h * 0.94f - h * 0.008f
+    val topY = bottomY - th
+    val maxHalf = min(w * 0.50f, th * 0.30f)
+    val hx = FloatArray(480)
+    val hy = FloatArray(480)
+    val hz = FloatArray(480)
+    val bulbX: FloatArray
+    val bulbY: FloatArray
+    val bulbC: IntArray
+    val starR = th * 0.035f
+    val starCy = topY - starR * 0.1f
+    val starGlowR = starR * 4f
+    val starPath = Path()
+
+    fun half(y: Float): Float = maxHalf * ((y - topY) / th).coerceIn(0f, 1f).pow(0.9f)
+
+    init {
+        // Спираль гирлянды вокруг ёлки (вид спереди с лёгкой перспективой)
+        val n = hx.size
+        for (i in 0 until n) {
+            val s = i / (n - 1f)
+            val y = topY + th * (0.07f + 0.88f * s)
+            val ph = s * 2f * PI.toFloat() * 6f + 0.7f
+            val hw = half(y) * 0.80f
+            hx[i] = cx + hw * sin(ph)
+            hy[i] = y + hw * 0.06f * cos(ph)
+            hz[i] = cos(ph)
+        }
+        val colors = intArrayOf(
+            0xFFFFE082.toInt(), 0xFF81D4FA.toInt(), 0xFFF8BBD0.toInt(), 0xFFB9F6CA.toInt(), 0xFFFF8A80.toInt()
+        )
+        val idx = (3 until n step 5).filter { hz[it] > 0.1f }
+        bulbX = FloatArray(idx.size) { hx[idx[it]] }
+        bulbY = FloatArray(idx.size) { hy[idx[it]] + 3f * d }
+        bulbC = IntArray(idx.size) { colors[it % colors.size] }
+        for (k in 0 until 10) {
+            val ang = (-PI / 2.0 + k * PI / 5.0).toFloat()
+            val rad = if (k % 2 == 0) starR else starR * 0.45f
+            val px = cx + cos(ang) * rad
+            val py = starCy + sin(ang) * rad
+            if (k == 0) starPath.moveTo(px, py) else starPath.lineTo(px, py)
+        }
+        starPath.close()
+    }
+
+    /** Рисует настоящую ель: ствол, ветви с лапами, хвоя, снег на ветках, провод гирлянды и шары. */
+    fun render(): Bitmap? {
+        val bmp = try {
+            Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        } catch (e: Throwable) {
+            return null
+        }
+        try {
+            val c = Canvas(bmp)
+            val r = Random(77)
+            val aa = Paint(Paint.ANTI_ALIAS_FLAG)
+
+            // Ствол
+            val tp = Path()
+            tp.moveTo(cx - 1.5f * d, topY)
+            tp.lineTo(cx + 1.5f * d, topY)
+            tp.lineTo(cx + maxHalf * 0.09f, bottomY + th * 0.03f)
+            tp.lineTo(cx - maxHalf * 0.09f, bottomY + th * 0.03f)
+            tp.close()
+            aa.color = 0xFF3A281C.toInt()
+            c.drawPath(tp, aa)
+
+            // Тёмная «сердцевина» кроны, чтобы не просвечивало небо
+            val body = Path()
+            val rowsF = 40
+            body.moveTo(cx, topY)
+            for (k in 1..rowsF) {
+                val y = topY + th * k / rowsF
+                body.lineTo(cx + half(y) * 0.52f, y)
+            }
+            for (k in rowsF downTo 1) {
+                val y = topY + th * k / rowsF
+                body.lineTo(cx - half(y) * 0.52f, y)
+            }
+            body.close()
+            aa.color = 0xFF06241B.toInt()
+            c.drawPath(body, aa)
+
+            val shades = intArrayOf(
+                0xFF082B21.toInt(), 0xFF0C3A2C.toInt(), 0xFF11513A.toInt(),
+                0xFF176A49.toInt(), 0xFF22875F.toInt(), 0xFF4FB08F.toInt()
+            )
+            val bufs = Array(shades.size) { FB() }
+            val wood = FB()
+            val twigB = FB()
+            val snowA = FB()
+            val snowB = FB()
+            fun strokePaint(wd: Float, col: Int) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeCap = Paint.Cap.ROUND
+                strokeWidth = wd
+                color = col
+            }
+            val needleP = strokePaint(1.5f * d, shades[0])
+            val woodP = strokePaint(2.4f * d, 0xFF2B1E15.toInt())
+            val twigP = strokePaint(1.4f * d, 0xFF0B2A20.toInt())
+            val snowPA = strokePaint(3.2f * d, 0xF2E6F2FF.toInt())
+            val snowPB = strokePaint(1.8f * d, 0xFFFFFFFF.toInt())
+
+            fun flush() {
+                wood.flush(c, woodP)
+                twigB.flush(c, twigP)
+                for (k in shades.indices) {
+                    needleP.color = shades[k]
+                    bufs[k].flush(c, needleP)
+                }
+                snowA.flush(c, snowPA)
+                snowB.flush(c, snowPB)
+            }
+
+            fun pickShade(lo: Int, hi: Int): Int {
+                val f = r.nextFloat()
+                return lo + min(hi - lo, (f * f * (hi - lo + 1)).toInt())
+            }
+
+            fun branch(
+                x0: Float, y0: Float, side: Float, len: Float, droop: Float,
+                lo: Int, hi: Int, snowy: Boolean
+            ) {
+                val ex = x0 + side * len
+                val ey = y0 + len * droop
+                val qx = x0 + side * len * 0.55f
+                val qy = y0 - len * 0.04f
+
+                var px = x0
+                var py = y0
+                for (s in 1..10) {
+                    val t = s / 10f
+                    val u = 1f - t
+                    val x = u * u * x0 + 2f * u * t * qx + t * t * ex
+                    val y = u * u * y0 + 2f * u * t * qy + t * t * ey
+                    wood.line(px, py, x, y)
+                    px = x
+                    py = y
+                }
+
+                val nT = max(2, (len / (10f * d)).toInt())
+                for (k in 0 until nT) {
+                    val t = 0.1f + 0.88f * (k + r.nextFloat() * 0.6f) / nT
+                    val u = 1f - t
+                    val bx = u * u * x0 + 2f * u * t * qx + t * t * ex
+                    val by = u * u * y0 + 2f * u * t * qy + t * t * ey
+                    val tx = 2f * u * (qx - x0) + 2f * t * (ex - qx)
+                    val ty = 2f * u * (qy - y0) + 2f * t * (ey - qy)
+                    val ta = atan2(ty, tx)
+                    for (sd in 0..1) {
+                        val sg = if (sd == 0) 1f else -1f
+                        val ang = ta + sg * (0.9f + r.nextFloat() * 0.4f)
+                        var dx = cos(ang)
+                        var dy = sin(ang) + 0.6f
+                        val dl = sqrt(dx * dx + dy * dy)
+                        dx /= dl
+                        dy /= dl
+                        val tl = max(8f * d, len * (0.15f + 0.12f * r.nextFloat()) * (1f - 0.5f * t))
+                        val tex = bx + dx * tl
+                        val tey = by + dy * tl
+                        twigB.line(bx, by, tex, tey)
+                        val m = max(3, min(9, (tl / (3.3f * d)).toInt()))
+                        val tdir = atan2(dy, dx)
+                        for (j in 1..m) {
+                            val f = j / (m + 1f)
+                            val nx = bx + (tex - bx) * f
+                            val ny = by + (tey - by) * f
+                            val nl = (6f + 3.5f * r.nextFloat()) * d * (1f - 0.4f * f)
+                            for (ns in 0..1) {
+                                val a2 = tdir + (if (ns == 0) 1f else -1f) * (0.7f + 0.4f * r.nextFloat())
+                                val ndx = cos(a2)
+                                val ndy = sin(a2) + 0.25f
+                                bufs[pickShade(lo, hi)].line(nx, ny, nx + ndx * nl, ny + ndy * nl)
+                            }
+                        }
+                    }
+                }
+
+                // Кисточка на конце лапы
+                val ea = atan2(ey - qy, ex - qx)
+                for (q in -2..2) {
+                    val a3 = ea + q * 0.35f
+                    bufs[hi].line(ex, ey, ex + cos(a3) * 8f * d, ey + sin(a3) * 8f * d + 2f * d)
+                }
+
+                // Снег на верхней стороне лапы
+                if (snowy) {
+                    var s = 0.18f
+                    while (s < 0.95f) {
+                        val u = 1f - s
+                        val x = u * u * x0 + 2f * u * s * qx + s * s * ex
+                        val y = u * u * y0 + 2f * u * s * qy + s * s * ey
+                        val tx = 2f * u * (qx - x0) + 2f * s * (ex - qx)
+                        val ty = 2f * u * (qy - y0) + 2f * s * (ey - qy)
+                        val ang = atan2(ty, tx)
+                        val seg = (6f + 10f * r.nextFloat()) * d
+                        val sy = y - 2.2f * d
+                        snowA.line(x, sy, x + cos(ang) * seg, sy + sin(ang) * seg)
+                        snowB.line(
+                            x, sy - 1.2f * d,
+                            x + cos(ang) * seg * 0.7f, sy - 1.2f * d + sin(ang) * seg * 0.7f
+                        )
+                        s += 0.12f + 0.12f * r.nextFloat()
+                    }
+                }
+            }
+
+            val rows = 38
+            for (pass in 0..1) {
+                for (ri in rows - 1 downTo 0) {
+                    val t = (ri + 0.5f) / rows
+                    val y = topY + th * (0.02f + 0.98f * t)
+                    val hw = half(y)
+                    for (sd in 0..1) {
+                        val side = if (sd == 0) -1f else 1f
+                        val cnt = if (pass == 0) 1 else 2
+                        for (bi in 0 until cnt) {
+                            val len0 = if (pass == 0) hw * (0.50f + 0.35f * r.nextFloat())
+                            else hw * (0.72f + 0.38f * r.nextFloat())
+                            val len = max(len0, 6f * d)
+                            val yy = y + (r.nextFloat() - 0.5f) * th / rows * 1.3f
+                            val droop = if (pass == 0) 0.10f + 0.12f * r.nextFloat()
+                            else 0.24f + 0.20f * r.nextFloat()
+                            branch(
+                                cx, yy, side, len, droop,
+                                if (pass == 0) 0 else 2,
+                                if (pass == 0) 2 else 5,
+                                pass == 1 && r.nextFloat() < 0.45f
+                            )
+                        }
+                        if (pass == 1) {
+                            // Ветви, смотрящие на зрителя: закрывают середину кроны
+                            for (ci in 0..1) {
+                                val sc = side * (0.18f + 0.25f * r.nextFloat())
+                                val lc = max(hw * (0.8f + 0.4f * r.nextFloat()), 6f * d)
+                                val yc = y + (r.nextFloat() - 0.5f) * th / rows
+                                branch(cx, yc, sc, lc, 0.45f + 0.35f * r.nextFloat(), 2, 4, false)
+                            }
+                        }
+                    }
+                    flush()
+                }
+            }
+
+            // Макушка
+            for (q in -3..3) {
+                val a4 = (-PI / 2.0).toFloat() + q * 0.28f
+                bufs[3].line(
+                    cx, topY + 6f * d,
+                    cx + cos(a4) * 16f * d, topY + 6f * d + sin(a4) * 16f * d
+                )
+            }
+            flush()
+
+            // Объём: справа и снизу темнее, слева лёгкий лунный отблеск
+            val sh = Paint()
+            sh.xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP)
+            sh.shader = LinearGradient(
+                cx - maxHalf, 0f, cx + maxHalf, 0f,
+                intArrayOf(0x00000000, 0x00000000, 0x66030B1E),
+                floatArrayOf(0f, 0.45f, 1f),
+                Shader.TileMode.CLAMP
+            )
+            c.drawRect(0f, topY - 20f * d, w.toFloat(), h.toFloat(), sh)
+            sh.shader = LinearGradient(
+                0f, topY, 0f, bottomY,
+                0x00000000, 0x55020A18,
+                Shader.TileMode.CLAMP
+            )
+            c.drawRect(0f, topY - 20f * d, w.toFloat(), h.toFloat(), sh)
+            sh.shader = LinearGradient(
+                cx - maxHalf, 0f, cx - maxHalf * 0.3f, 0f,
+                0x2A60B0FF, 0x0060B0FF,
+                Shader.TileMode.CLAMP
+            )
+            c.drawRect(0f, topY - 20f * d, w.toFloat(), h.toFloat(), sh)
+
+            // Провод гирлянды
+            val wp = Path()
+            var open = false
+            for (k in hx.indices) {
+                if (hz[k] > 0f) {
+                    if (!open) {
+                        wp.moveTo(hx[k], hy[k])
+                        open = true
+                    } else {
+                        wp.lineTo(hx[k], hy[k])
+                    }
+                } else {
+                    open = false
+                }
+            }
+            aa.style = Paint.Style.STROKE
+            aa.strokeWidth = 1.3f * d
+            aa.color = 0xE0071812.toInt()
+            c.drawPath(wp, aa)
+            aa.style = Paint.Style.FILL
+
+            // Ёлочные шары
+            val oc = intArrayOf(
+                0xFFD32F2F.toInt(), 0xFFF9A825.toInt(), 0xFF1E88E5.toInt(),
+                0xFFCFD8DC.toInt(), 0xFFAD1457.toInt()
+            )
+            for (k in 0 until 16) {
+                val tt = 0.18f + 0.78f * r.nextFloat()
+                val y = topY + th * tt
+                val hw2 = half(y)
+                val x = cx + (r.nextFloat() * 2f - 1f) * hw2 * 0.78f
+                val rad = (5f + 3.5f * r.nextFloat()) * d * (0.6f + 0.6f * tt)
+                val base = oc[k % oc.size]
+                aa.shader = RadialGradient(
+                    x - rad * 0.35f, y - rad * 0.35f, rad * 1.5f,
+                    intArrayOf(
+                        ColorUtils.blendARGB(base, Color.WHITE, 0.65f),
+                        base,
+                        ColorUtils.blendARGB(base, Color.BLACK, 0.5f)
+                    ),
+                    floatArrayOf(0f, 0.5f, 1f),
+                    Shader.TileMode.CLAMP
+                )
+                c.drawCircle(x, y, rad, aa)
+                aa.shader = null
+                aa.color = 0xFFD9B44A.toInt()
+                c.drawRect(x - rad * 0.25f, y - rad * 1.15f, x + rad * 0.25f, y - rad * 0.85f, aa)
+            }
+        } catch (e: Throwable) {
+        }
+        return bmp
+    }
+}
+
+/** Простой буфер отрезков: рисуется одним вызовом drawLines. */
+private class FB {
+    var a = FloatArray(4096)
+    var n = 0
+    fun line(x1: Float, y1: Float, x2: Float, y2: Float) {
+        if (n + 4 > a.size) a = a.copyOf(a.size * 2)
+        a[n] = x1
+        a[n + 1] = y1
+        a[n + 2] = x2
+        a[n + 3] = y2
+        n += 4
+    }
+
+    fun flush(c: Canvas, p: Paint) {
+        if (n > 0) c.drawLines(a, 0, n, p)
+        n = 0
+    }
+}
+
+/** Фон: звёздное небо, ёлка с гирляндой и шарами, сугроб внизу. Ёлка берётся из [TreeArt]. */
+internal class NewYearBackView(context: Context, private val dim: Float = 0f) : View(context) {
+    private val d = resources.displayMetrics.density
+    private val rnd = Random(2026)
+    private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val bmpPaint = Paint(Paint.FILTER_BITMAP_FLAG)
+    private val groundPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val groundRim = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        color = 0xCCEAF6FF.toInt()
+    }
+    private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val starPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFE9A8.toInt() }
+    private val dot = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val skyStar = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
+    private val scrim = Paint().apply { color = 0xFF061236.toInt() }
+
+    private val starCount = 70
+    private val stX = FloatArray(starCount) { rnd.nextFloat() }
+    private val stY = FloatArray(starCount) { rnd.nextFloat() * 0.6f }
+    private val stR = FloatArray(starCount) { 0.5f + rnd.nextFloat() * 1.1f }
+    private val stPh = FloatArray(starCount) { rnd.nextFloat() * 6.28f }
+    private val stSp = FloatArray(starCount) { 0.8f + rnd.nextFloat() * 2.2f }
+
+    private val groundPath = Path()
+    private val ridgePath = Path()
+    private val geo: TreeGeo
+    private val bulbPh: FloatArray
+    private val dst = Rect()
+    private var art: TreeArt.Art?
+    private var readyAt = 0L
+    private var dead = false
+
+    init {
+        isClickable = false
+        isFocusable = false
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+        val m = context.applicationContext.resources.displayMetrics
+        geo = TreeGeo(m.widthPixels, m.heightPixels, m.density)
+        dst.set(0, 0, geo.w, geo.h)
+        bulbPh = FloatArray(geo.bulbX.size) { rnd.nextFloat() * 6.28f }
+        glowPaint.shader = RadialGradient(
+            geo.cx, geo.starCy, geo.starGlowR,
+            intArrayOf(0x88FFE9A8.toInt(), 0x00FFE9A8), floatArrayOf(0f, 1f), Shader.TileMode.CLAMP
+        )
+        // Обычно ёлка уже в памяти или в кэше на диске: тогда она на экране с первого кадра
+        art = TreeArt.get(context)
+        if (art == null) {
+            TreeArt.render(context) {
+                if (!dead) {
+                    art = TreeArt.get(context)
+                    readyAt = SystemClock.uptimeMillis()
+                    postInvalidateOnAnimation()
+                }
+            }
+        }
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        if (w <= 0 || h <= 0) return
+        val W = w.toFloat()
+        val H = h.toFloat()
+        bgPaint.shader = LinearGradient(
+            0f, 0f, 0f, H,
+            intArrayOf(0xFF06133A.toInt(), 0xFF0E3A85.toInt(), 0xFF2B7BD0.toInt(), 0xFF8FD0FF.toInt()),
+            floatArrayOf(0f, 0.45f, 0.8f, 1f),
+            Shader.TileMode.CLAMP
+        )
+        val groundTop = H * 0.94f
+        groundPath.reset()
+        ridgePath.reset()
+        groundPath.moveTo(0f, H)
+        val steps = 28
+        for (s in 0..steps) {
+            val x = W * s / steps
+            val y = groundTop + sin(s * 0.55f + 0.6f) * H * 0.006f
+            groundPath.lineTo(x, y)
+            if (s == 0) ridgePath.moveTo(x, y) else ridgePath.lineTo(x, y)
+        }
+        groundPath.lineTo(W, H)
+        groundPath.close()
+        groundPaint.shader = LinearGradient(
+            0f, groundTop, 0f, H, 0xFF7FB6F0.toInt(), 0xFF2B63B5.toInt(), Shader.TileMode.CLAMP
+        )
+        groundRim.strokeWidth = 2f * d
+    }
+
+    override fun onDetachedFromWindow() {
+        dead = true
+        super.onDetachedFromWindow()
+    }
+
+    override fun onDraw(c: Canvas) {
+        val W = width.toFloat()
+        val H = height.toFloat()
+        if (W <= 0f || H <= 0f) return
+        c.drawRect(0f, 0f, W, H, bgPaint)
+        val now = SystemClock.uptimeMillis()
+        val t = (now % 100000L) / 1000f
+        for (i in 0 until starCount) {
+            skyStar.alpha = ((0.35f + 0.65f * (0.5f + 0.5f * sin(t * stSp[i] + stPh[i]))) * 255f).toInt()
+            c.drawCircle(stX[i] * W, stY[i] * H, stR[i] * d, skyStar)
+        }
+
+        var fade = 1f
+        val a = art
+        if (a != null) {
+            val g = geo
+            fade = ((now - readyAt) / 500f).coerceIn(0f, 1f)
+            c.save()
+            c.scale(W / g.w, H / g.h)
+            bmpPaint.alpha = (fade * 255f).toInt()
+            c.drawBitmap(a.bmp, null, dst, bmpPaint)
+            for (i in g.bulbX.indices) {
+                val al = (0.45f + 0.55f * (0.5f + 0.5f * sin(t * 2.2f + bulbPh[i]))) * fade
+                dot.color = g.bulbC[i]
+                dot.alpha = (al * 90f).toInt()
+                c.drawCircle(g.bulbX[i], g.bulbY[i], 7f * d, dot)
+                dot.alpha = (al * 255f).toInt()
+                c.drawCircle(g.bulbX[i], g.bulbY[i], 2.3f * d, dot)
+            }
+            glowPaint.alpha = ((170f + 70f * sin(t * 1.8f)) * fade).toInt()
+            c.drawCircle(g.cx, g.starCy, g.starGlowR, glowPaint)
+            starPaint.alpha = (fade * 255f).toInt()
+            c.drawPath(g.starPath, starPaint)
+            c.restore()
+        }
+
+        c.drawPath(groundPath, groundPaint)
+        c.drawPath(ridgePath, groundRim)
+        if (dim > 0f) {
+            scrim.alpha = (dim * 255f).toInt()
+            c.drawRect(0f, 0f, W, H, scrim)
+        }
+        if (a != null && fade < 1f) postInvalidateOnAnimation() else postInvalidateDelayed(66L)
+    }
+
+    override fun onWindowVisibilityChanged(visibility: Int) {
+        super.onWindowVisibilityChanged(visibility)
+        if (visibility == VISIBLE) postInvalidateOnAnimation()
+    }
+}
+
+/** Снегопад поверх всего экрана. Касания пропускает насквозь. */
+internal class SnowView(context: Context) : View(context) {
+    private val d = resources.displayMetrics.density
+    private val n = 120
+    private val rnd = Random()
+    private val fx = FloatArray(n)
+    private val fy = FloatArray(n)
+    private val fr = FloatArray(n)
+    private val fv = FloatArray(n)
+    private val fa = FloatArray(n)
+    private val ff = FloatArray(n)
+    private val fp = FloatArray(n)
+    private val fal = IntArray(n)
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
+    private var vw = 0
+    private var vh = 0
+    private var last = 0L
+    private var clock = 0f
+
+    init {
+        isClickable = false
+        isFocusable = false
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
+
+    private fun spawn(i: Int, anywhere: Boolean) {
+        val sizeDp = 0.9f + rnd.nextFloat() * rnd.nextFloat() * 3.6f
+        fr[i] = sizeDp * d
+        fv[i] = (24f + sizeDp * 16f + rnd.nextFloat() * 14f) * d
+        fx[i] = rnd.nextFloat() * vw
+        fy[i] = if (anywhere) rnd.nextFloat() * vh else -fr[i] * 2f
+        fa[i] = (6f + rnd.nextFloat() * 16f) * d
+        ff[i] = 0.6f + rnd.nextFloat() * 1.2f
+        fp[i] = rnd.nextFloat() * 6.28f
+        fal[i] = (235f - sizeDp * 28f).toInt().coerceIn(90, 235)
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        vw = w
+        vh = h
+        if (w > 0 && h > 0) for (i in 0 until n) spawn(i, true)
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        last = 0L
+    }
+
+    override fun onWindowVisibilityChanged(visibility: Int) {
+        super.onWindowVisibilityChanged(visibility)
+        if (visibility == VISIBLE) {
+            last = 0L
+            postInvalidateOnAnimation()
+        }
+    }
+
+    override fun onDraw(c: Canvas) {
+        if (vw <= 0 || vh <= 0) return
+        val now = SystemClock.uptimeMillis()
+        var dt = if (last == 0L) 0f else (now - last) / 1000f
+        last = now
+        if (dt > 0.05f) dt = 0.05f
+        clock += dt
+        val wind = sin(clock * 0.35f) * 14f * d
+        val span = vw + 4f * d * 5f
+        for (i in 0 until n) {
+            fy[i] += fv[i] * dt
+            fx[i] += (cos(clock * ff[i] + fp[i]) * fa[i] + wind) * dt
+            if (fy[i] - fr[i] > vh) spawn(i, false)
+            if (fx[i] < -fr[i] * 2f) fx[i] += span
+            if (fx[i] > vw + fr[i] * 2f) fx[i] -= span
+            paint.alpha = fal[i]
+            c.drawCircle(fx[i], fy[i], fr[i], paint)
+        }
+        postInvalidateOnAnimation()
+    }
+}
+
+
+private val GLASS_DARK = 0xB0071230.toInt()
+
+/** Цвет затемнённого «стекла»; на экранах-формах заранее поворачивается на +45°, т.к. там оттенок сдвигается на -45°. */
+internal fun glassFill(screen: Boolean): Int {
+    if (!screen) return GLASS_DARK
+    val m = NewYearTheme.hueMatrix(45f).array
+    val r = Color.red(GLASS_DARK)
+    val g = Color.green(GLASS_DARK)
+    val b = Color.blue(GLASS_DARK)
+    fun ch(i: Int) = (m[i * 5] * r + m[i * 5 + 1] * g + m[i * 5 + 2] * b).toInt().coerceIn(0, 255)
+    return Color.argb(Color.alpha(GLASS_DARK), ch(0), ch(1), ch(2))
+}
+
+/**
+ * Затемняет полупрозрачные карточки («жидкое стекло») при новогодней теме, чтобы текст читался поверх ёлки.
+ * Следит и за карточками, которые появятся позже (списки), а при выключении темы возвращает исходный цвет.
+ */
+internal class GlassFill(screen: Boolean) {
+    private var on = screen
+    private val fill = glassFill(screen)
+    private val listener = object : ViewGroup.OnHierarchyChangeListener {
+        override fun onChildViewAdded(parent: View?, child: View?) {
+            if (child != null) walk(child)
+        }
+
+        override fun onChildViewRemoved(parent: View?, child: View?) {}
+    }
+
+    fun set(root: View, on: Boolean) {
+        this.on = on
+        walk(root)
+    }
+
+    fun paint(c: com.google.android.material.card.MaterialCardView) {
+        val orig = c.getTag(R.id.ny_glass_orig) as? Int
+        if (on) {
+            if (orig == null) {
+                val cur = c.cardBackgroundColor.defaultColor
+                if (Color.alpha(cur) !in 1..0xA0) return
+                c.setTag(R.id.ny_glass_orig, cur)
+            }
+            c.setCardBackgroundColor(fill)
+        } else if (orig != null) {
+            c.setCardBackgroundColor(orig)
+        }
+    }
+
+    private fun walk(v: View) {
+        if (v is com.google.android.material.card.MaterialCardView) paint(v)
+        if (v is ViewGroup) {
+            v.setOnHierarchyChangeListener(listener)
+            for (i in 0 until v.childCount) walk(v.getChildAt(i))
+        }
+    }
+}
+=== app/src/main/java/com/melnikgames/rave/BaseActivity.kt ===
+package com.melnikgames.rave
+import android.app.Activity
+import android.content.Intent
+import android.widget.Toast
+import androidx.appcompat.app.AppCompatActivity
+open class BaseActivity : AppCompatActivity() {
+    // NY-THEME-BEGIN
+    protected open val newYearScreen: Boolean
+        get() = false
+
+    override fun onPostCreate(savedInstanceState: android.os.Bundle?) {
+        super.onPostCreate(savedInstanceState)
+        if (newYearScreen) NewYearTheme.applyScreen(this)
+    }
+    // NY-THEME-END
+    protected open val closeEnter: Int
+        get() = R.anim.slide_in_left
+    protected open val closeExit: Int
+        get() = R.anim.slide_out_right
+    override fun onStart() {
+        super.onStart()
+        NetGuard.start(this)
+    }
+    override fun onStop() {
+        NetGuard.stop(this)
+        super.onStop()
+    }
+    override fun finish() {
+        super.finish()
+        overridePendingTransition(closeEnter, closeExit)
+    }
+    protected fun toast(msg: String) {
+        Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+    }
+}
+fun Activity.openScreen(
+    intent: Intent,
+    enter: Int = R.anim.slide_in_right,
+    exit: Int = R.anim.slide_out_left
+) {
+    startActivity(intent)
+    overridePendingTransition(enter, exit)
+}
+=== app/src/main/res/values/themes.xml ===
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Nearly" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">@color/purple_primary</item>
+        <item name="colorOnPrimary">@color/white</item>
+        <item name="colorPrimaryContainer">@color/purple_dark</item>
+        <item name="colorOnPrimaryContainer">@color/purple_light</item>
+        <item name="colorSecondary">@color/accent</item>
+        <item name="colorOnSecondary">@color/white</item>
+        <item name="colorSurface">@color/surface</item>
+        <item name="colorOnSurface">@color/text_primary</item>
+        <item name="colorSurfaceVariant">@color/surface_variant</item>
+        <item name="colorOnSurfaceVariant">@color/text_secondary</item>
+        <item name="colorOutline">@color/outline</item>
+        <item name="android:colorBackground">@color/bg_dark</item>
+        <item name="android:windowBackground">@color/bg_dark</item>
+        <item name="android:statusBarColor">@color/bg_dark</item>
+        <item name="android:navigationBarColor">@color/bg_dark</item>
+        <item name="android:windowContentTransitions">true</item>
+        <item name="android:windowActivityTransitions">true</item>
+    </style>
+    <style name="TextTitle">
+        <item name="android:textSize">22sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">@color/text_primary</item>
+    </style>
+    <style name="TextBody">
+        <item name="android:textSize">15sp</item>
+        <item name="android:textColor">@color/text_secondary</item>
+    </style>
+    <style name="TextCaption">
+        <item name="android:textSize">12sp</item>
+        <item name="android:textColor">@color/text_secondary</item>
+    </style>
+    <style name="NearlyButton" parent="Widget.Material3.Button">
+        <item name="android:minHeight">56dp</item>
+        <item name="android:textSize">16sp</item>
+        <item name="cornerRadius">28dp</item>
+    </style>
+    <style name="NearlyTonalButton" parent="Widget.Material3.Button.TonalButton">
+        <item name="android:minHeight">52dp</item>
+        <item name="android:textSize">15sp</item>
+        <item name="cornerRadius">26dp</item>
+    </style>
+    <style name="NearlyButtonRaised" parent="Widget.Material3.Button">
+        <item name="android:background">@drawable/bg_button_raised</item>
+        <item name="backgroundTint">@null</item>
+        <item name="android:stateListAnimator">@null</item>
+        <item name="android:elevation">6dp</item>
+        <item name="android:translationZ">2dp</item>
+        <item name="android:minHeight">56dp</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textColor">@color/white</item>
+    </style>
+</resources>
+=== app/src/main/res/values/colors.xml ===
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="white">#FFFFFFFF</color>
+    <color name="black">#FF000000</color>
+    <color name="bg_dark">#FF0E0A1F</color>
+    <color name="bg_mid">#FF1E1245</color>
+    <color name="bg_bottom">#FF3A1C71</color>
+    <color name="surface">#FF1A1333</color>
+    <color name="surface_variant">#FF2A2150</color>
+    <color name="outline">#FF4B3F7A</color>
+    <color name="purple_primary">#FF8B5CF6</color>
+    <color name="purple_dark">#FF5B21B6</color>
+    <color name="purple_light">#FFC4B5FD</color>
+    <color name="accent">#FFEC4899</color>
+    <color name="text_primary">#FFF5F3FF</color>
+    <color name="text_secondary">#FFA8A1C7</color>
+    <color name="glass">#14FFFFFF</color>
+    <color name="glass_stroke">#26FFFFFF</color>
+</resources>
+=== app/src/main/res/values/strings.xml ===
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Nearly</string>
+    <string name="tagline">Смотри видео вместе в любой точке мира</string>
+    <string name="create_room">Создать комнату</string>
+    <string name="create_room_sub">Выбери видео и пригласите друга</string>
+    <string name="join_room">Присоединиться</string>
+    <string name="join_room_sub">Введи код или открой ссылку</string>
+    <string name="recent_videos">Недавние видео</string>
+    <string name="recent_empty_title">Пока пусто</string>
+    <string name="recent_empty">Нажми сюда, чтобы выбрать первое видео — оно появится в этом списке</string>
+    <string name="your_name_fmt">%1$s · профиль</string>
+    <string name="import_title">Импорт видео</string>
+    <string name="import_hint">Выбери видео, которое уже есть на устройстве. Друг должен выбрать точно такой же файл.</string>
+    <string name="pick_video">Выбрать видео</string>
+    <string name="next">Далее</string>
+    <string name="create_title">Твоя комната</string>
+    <string name="creating_room">Создаём комнату…</string>
+    <string name="room_code">Код комнаты</string>
+    <string name="room_link">Ссылка-приглашение</string>
+    <string name="copy_code">Скопировать код</string>
+    <string name="copy_link">Скопировать ссылку</string>
+    <string name="share">Поделиться</string>
+    <string name="start_watching">Начать просмотр</string>
+    <string name="join_title">Подключение</string>
+    <string name="join_hint">Введи 6-символьный код комнаты или открой ссылку от друга.</string>
+    <string name="code_hint">Код комнаты</string>
+    <string name="connect">Подключиться</string>
+    <string name="room_video">Видео в комнате</string>
+    <string name="room_pick_hint">Выбери на устройстве то же самое видео, чтобы подключиться.</string>
+    <string name="leave">Покинуть</string>
+    <string name="type_message">Сообщение…</string>
+    <string name="rewind">−10 с</string>
+    <string name="forward">+10 с</string>
+    <string name="back">Назад</string>
+    <string name="send">Отправить</string>
+    <string name="play_pause">Воспроизведение / пауза</string>
+    <string name="profile_title">Профиль</string>
+    <string name="change_photo">Сменить фото</string>
+    <string name="remove_photo">Удалить</string>
+    <string name="name_hint">Твоё имя</string>
+    <string name="save">Сохранить</string>
+    <string name="together_total">Вместе просмотрено</string>
+    <string name="partners_title">С кем смотрели</string>
+    <string name="partners_empty">Пока нет совместных просмотров. Включите видео вместе с другом — время появится здесь.</string>
+    <string name="fullscreen">Во весь экран</string>
+    <string name="sticker_failed">Не удалось отправить стикер</string>
+    <string name="sticker_too_large">Стикер слишком большой (максимум 100 КБ)</string>
+    <string name="sticker_label">Стикер</string>
+    <string name="greeting_morning">Доброе утро 👋</string>
+    <string name="greeting_day">Добрый день 👋</string>
+    <string name="greeting_evening">Добрый вечер 👋</string>
+    <string name="greeting_night">Доброй ночи 🌙</string>
+    <string name="remove_recent_title">Убрать из списка?</string>
+    <string name="remove_recent_msg">Видео «%1$s» останется на устройстве, пропадёт только из недавних.</string>
+    <string name="remove">Убрать</string>
+    <string name="cancel">Отмена</string>
+    <string name="reactions_title">Реакция</string>
+    <string name="code_copied">Код скопирован</string>
+    <string name="sync_in_progress">Синхронизация…</string>
+    <string name="drift_ok">✓</string>
+    <string name="drift_approx">≈ %1$d мс</string>
+    <string name="drift_warn">⚠ %1$d мс</string>
+    <string name="drift_warn_sec">⚠ %1$.1f с</string>
+    <string name="invite_partner_fmt">🌹 %1$s</string>
+    <string name="invite_partner_sub">Пригласить в комнату</string>
+    <string name="change_banner">Сменить баннер</string>
+    <string name="remove_banner">Убрать баннер</string>
+    <string name="profile_edit_hint">Нажми на фото или баннер, чтобы изменить</string>
+</resources>

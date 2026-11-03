@@ -11,6 +11,7 @@ open class BaseActivity : AppCompatActivity() {
     override fun onPostCreate(savedInstanceState: android.os.Bundle?) {
         super.onPostCreate(savedInstanceState)
         if (newYearScreen) NewYearTheme.applyScreen(this)
+        if (newYearScreen) HalloweenTheme.applyScreen(this)
     }
     // NY-THEME-END
     protected open val closeEnter: Int

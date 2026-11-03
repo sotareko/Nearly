@@ -3440,9 +3440,21 @@ object Avatars {
     fun bind(view: ImageView, uid: String, name: String) {
         view.tag = uid
         view.setImageDrawable(initials(view.context, name, uid))
+        load(view, uid, 0)
+    }
+
+    /** Если аватар в облаке не скачался — пробуем ещё несколько раз, пока строка всё ещё показывает этого пользователя. */
+    private fun load(view: ImageView, uid: String, attempt: Int) {
         Profiles.get(uid) { p ->
+            if (view.tag != uid) return@get
             val bmp = p.avatar
-            if (view.tag == uid && bmp != null) view.setImageDrawable(circle(view.context, bmp))
+            if (bmp != null) {
+                view.setImageDrawable(circle(view.context, bmp))
+            } else if (!p.complete && attempt < 4) {
+                view.postDelayed({
+                    if (view.tag == uid) load(view, uid, attempt + 1)
+                }, Profiles.RETRY_MS + 1000L)
+            }
         }
     }
 
@@ -3467,6 +3479,7 @@ object Avatars {
         null
     }
 }
+
 
 
 === ./app/src/main/java/com/melnikgames/rave/Banners.kt ===
@@ -16549,12 +16562,16 @@ object Profiles {
         val avatar: Bitmap?,
         val banner: Bitmap?,
         val totalMs: Long = 0L,
-        val stats: List<FriendStat> = emptyList()
+        val stats: List<FriendStat> = emptyList(),
+        val complete: Boolean = true
     )
 
     private const val MEDIA_PREFIX = "https://s3.twcstorage.ru/rave-media-2026/"
     private const val MAX_BYTES = 2 * 1024 * 1024
-    private const val RETRY_MS = 30_000L
+    private const val PROXY_PREFIX = "https://rave-upload.melnikovsko.workers.dev/f/"
+    const val RETRY_MS = 8_000L
+    @Volatile
+    private var directBlocked = false
     private val cache = HashMap<String, Profile>()
     private val retryAt = HashMap<String, Long>()
     private val waiting = HashMap<String, ArrayList<(Profile) -> Unit>>()
@@ -16562,23 +16579,42 @@ object Profiles {
 
     private fun media(app: Context) = app.getSharedPreferences("rave_media", Context.MODE_PRIVATE)
 
+    private fun proxyOf(url: String): String? =
+        if (url.startsWith(MEDIA_PREFIX)) PROXY_PREFIX + url.substring(MEDIA_PREFIX.length) else null
+
+    private fun httpGet(target: String): ByteArray? {
+        return try {
+            val c = URL(target).openConnection() as HttpURLConnection
+            try {
+                c.connectTimeout = 7000
+                c.readTimeout = 15000
+                if (c.responseCode in 200..299) {
+                    c.inputStream.use { it.readBytes() }.takeIf { it.isNotEmpty() && it.size <= MAX_BYTES }
+                } else {
+                    null
+                }
+            } finally {
+                c.disconnect()
+            }
+        } catch (e: OutOfMemoryError) {
+            null
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    /** Прямая ссылка на S3, а если она недоступна (блокировка/VPN) — запасной путь через прокси, как у фото в чате. */
     private fun download(url: String, attempts: Int): ByteArray? {
         if (!url.startsWith(MEDIA_PREFIX)) return null
+        val proxy = proxyOf(url)
         repeat(attempts) {
-            try {
-                val c = URL(url).openConnection() as HttpURLConnection
-                try {
-                    c.connectTimeout = 15000
-                    c.readTimeout = 20000
-                    if (c.responseCode in 200..299) {
-                        return c.inputStream.use { it.readBytes() }.takeIf { it.isNotEmpty() && it.size <= MAX_BYTES }
-                    }
-                } finally {
-                    c.disconnect()
+            val order = if (proxy == null) listOf(url) else if (directBlocked) listOf(proxy, url) else listOf(url, proxy)
+            for (target in order) {
+                val bytes = httpGet(target)
+                if (bytes != null) {
+                    if (proxy != null) directBlocked = (target == proxy)
+                    return bytes
                 }
-            } catch (e: OutOfMemoryError) {
-                return null
-            } catch (e: Exception) {
             }
         }
         return null
@@ -16648,7 +16684,7 @@ object Profiles {
                         val b = bitmapOf(bUrl, snap.str("banner"))
                         // Не запоминаем профиль, если картинка есть в облаке, но не скачалась: повторим позже
                         val complete = (aUrl.isEmpty() || a != null) && (bUrl.isEmpty() || b != null)
-                        main.post { finish(uid, Profile(uid, name, a, b, total, stats), true, complete) }
+                        main.post { finish(uid, Profile(uid, name, a, b, total, stats, complete), true, complete) }
                     }.start()
                 }
             )
@@ -16810,6 +16846,7 @@ object Profiles {
         }, { _ -> })
     }
 }
+
 
 
 === ./app/src/main/java/com/melnikgames/rave/ReactionEffectView.kt ===

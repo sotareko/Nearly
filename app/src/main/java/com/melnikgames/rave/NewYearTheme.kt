@@ -183,10 +183,12 @@ object NewYearTheme {
                 setOnClickListener { sw.toggle() }
             }
             sw.setOnCheckedChangeListener { _, on ->
+                if (on) HalloweenTheme.disable(ctx)
                 prefs(ctx).edit().putBoolean(KEY_ON, on).apply()
                 apply(on, true)
             }
             hero.addView(row, LinearLayout.LayoutParams(wrap, wrap).apply { topMargin = (14f * d).toInt() })
+            ThemeLink.ny = java.lang.ref.WeakReference(sw)
         }
 
         private fun blueGrad(start: Int, end: Int): Drawable =

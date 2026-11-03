@@ -9,6 +9,7 @@ class NearlyApp : Application() {
         super.onCreate()
         Fb.track(this)
         NewYearTheme.preload(this)
+        HalloweenTheme.preload(this)
         ActiveSession.start(this)
         val factory = (if (BuildConfig.DEBUG) debugFactory() else null) ?: PlayIntegrityAppCheckProviderFactory.getInstance()
         FirebaseAppCheck.getInstance().installAppCheckProviderFactory(factory)
