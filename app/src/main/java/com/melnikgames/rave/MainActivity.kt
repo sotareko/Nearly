@@ -141,7 +141,7 @@ class MainActivity : BaseActivity() {
         b.recyclerRecent.layoutManager = LinearLayoutManager(this)
         b.recyclerRecent.adapter = adapter
         val openImport = View.OnClickListener { openScreen(Intent(this, ImportActivity::class.java)) }
-        val openProfile = View.OnClickListener { openScreen(Intent(this, ProfileActivity::class.java)) }
+        val openProfile = View.OnClickListener { b.imgAvatar.transitionName = "nearly_avatar"; startActivity(Intent(this, ProfileActivity::class.java), ActivityOptionsCompat.makeSceneTransitionAnimation(this, b.imgAvatar, "nearly_avatar").toBundle()) }
         b.cardCreate.setOnClickListener(openImport)
         b.layoutEmpty.setOnClickListener(openImport)
         b.cardJoin.setOnClickListener { openScreen(Intent(this, JoinActivity::class.java)) }

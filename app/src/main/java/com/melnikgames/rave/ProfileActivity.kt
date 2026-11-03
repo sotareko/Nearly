@@ -61,6 +61,13 @@ class ProfileActivity : BaseActivity() {
             val dy = 24f * resources.displayMetrics.density
             for (i in 0 until content.childCount) {
                 val v = content.getChildAt(i)
+                var avHolds = v === b.imgAvatar
+                var avParent: android.view.ViewParent? = b.imgAvatar.parent
+                while (avParent != null) {
+                    if (avParent === v) avHolds = true
+                    avParent = avParent.parent
+                }
+                if (avHolds) continue
                 v.alpha = 0f
                 v.translationY = dy
                 v.animate()
@@ -83,7 +90,40 @@ class ProfileActivity : BaseActivity() {
             showMyName()
         }
         if (!isMine) setupReadOnly(viewUid!!)
-        b.btnBack.setOnClickListener { finish() }
+        b.btnBack.setOnClickListener { finishAfterTransition() }
+        if (isMine) {
+            b.imgAvatar.transitionName = "nearly_avatar"
+            val sharedSet = android.transition.TransitionSet()
+            sharedSet.addTransition(android.transition.ChangeBounds())
+            sharedSet.addTransition(android.transition.ChangeTransform())
+            sharedSet.addTransition(android.transition.ChangeClipBounds())
+            sharedSet.addTransition(android.transition.ChangeImageTransform())
+            sharedSet.duration = 420
+            sharedSet.interpolator = android.view.animation.DecelerateInterpolator(1.4f)
+            window.sharedElementEnterTransition = sharedSet
+            window.sharedElementReturnTransition = sharedSet
+            val fadeIn = android.transition.Fade()
+            fadeIn.duration = 320
+            fadeIn.excludeTarget(android.R.id.statusBarBackground, true)
+            fadeIn.excludeTarget(android.R.id.navigationBarBackground, true)
+            window.enterTransition = fadeIn
+            val fadeOut = android.transition.Fade()
+            fadeOut.duration = 280
+            fadeOut.excludeTarget(android.R.id.statusBarBackground, true)
+            fadeOut.excludeTarget(android.R.id.navigationBarBackground, true)
+            window.returnTransition = fadeOut
+            window.allowEnterTransitionOverlap = true
+            window.allowReturnTransitionOverlap = true
+            postponeEnterTransition()
+            val avView = b.imgAvatar
+            avView.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
+                override fun onPreDraw(): Boolean {
+                    avView.viewTreeObserver.removeOnPreDrawListener(this)
+                    startPostponedEnterTransition()
+                    return true
+                }
+            })
+        }
         b.btnSaveName.setOnClickListener { saveName() }
         CharCounter.attach(b.layoutName, b.inputName, 20)
         b.btnChangeAvatar.setOnClickListener { pickAvatar() }
