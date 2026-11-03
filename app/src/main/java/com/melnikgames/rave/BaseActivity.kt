@@ -15,9 +15,9 @@ open class BaseActivity : AppCompatActivity() {
     }
     // NY-THEME-END
     protected open val closeEnter: Int
-        get() = R.anim.slide_in_left
+        get() = R.anim.rave_fade_in
     protected open val closeExit: Int
-        get() = R.anim.slide_out_right
+        get() = R.anim.rave_fade_out
     override fun onStart() {
         super.onStart()
         NetGuard.start(this)
@@ -36,8 +36,8 @@ open class BaseActivity : AppCompatActivity() {
 }
 fun Activity.openScreen(
     intent: Intent,
-    enter: Int = R.anim.slide_in_right,
-    exit: Int = R.anim.slide_out_left
+    enter: Int = R.anim.rave_fade_in,
+    exit: Int = R.anim.rave_fade_out
 ) {
     startActivity(intent)
     overridePendingTransition(enter, exit)

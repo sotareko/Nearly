@@ -87,8 +87,8 @@ class CreateRoomActivity : BaseActivity() {
             val id = roomId ?: return@setOnClickListener
             openScreen(
                 Intent(this, WatchActivity::class.java).putVideo(watchVideo()).putExtra("room", id),
-                R.anim.slide_up,
-                R.anim.fade_out
+                R.anim.rave_fade_in,
+                R.anim.rave_fade_out
             )
         }
         val saved = savedInstanceState?.getString("room")

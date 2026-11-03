@@ -133,9 +133,7 @@ class MainActivity : BaseActivity() {
         adapter = RecentAdapter(
             onClick = { video, view ->
                 val intent = Intent(this, CreateRoomActivity::class.java).putVideo(video)
-                val options = ActivityOptionsCompat.makeSceneTransitionAnimation(
-                    this, view, "video_" + video.hash
-                )
+                val options = ActivityOptionsCompat.makeCustomAnimation(this, R.anim.rave_fade_in, R.anim.rave_fade_out)
                 startActivity(intent, options.toBundle())
             },
             onLongClick = { video -> confirmRemove(video) }
@@ -148,7 +146,7 @@ class MainActivity : BaseActivity() {
         b.layoutEmpty.setOnClickListener(openImport)
         b.cardJoin.setOnClickListener { openScreen(Intent(this, JoinActivity::class.java)) }
         b.layoutProfile.setOnClickListener(openProfile)
-        b.tutorialCard.setOnClickListener { openScreen(Intent(this, TutorialActivity::class.java), R.anim.slide_up, R.anim.fade_out) }
+        b.tutorialCard.setOnClickListener { openScreen(Intent(this, TutorialActivity::class.java), R.anim.rave_fade_in, R.anim.rave_fade_out) }
         b.tutorialCard.pressScale(0.97f)
         b.btnWeb.setOnClickListener {
             try {

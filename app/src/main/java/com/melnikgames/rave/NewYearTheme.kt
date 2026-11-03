@@ -163,7 +163,7 @@ object NewYearTheme {
                 trackTintList = tint(0xFF38BDF8.toInt(), 0x33FFFFFF)
             }
             val label = TextView(ctx).apply {
-                text = "❄️  Новогодняя тема"
+                text = "❄️ Новый год"
                 setTextColor(Color.WHITE)
                 textSize = 14f
             }
@@ -187,7 +187,7 @@ object NewYearTheme {
                 prefs(ctx).edit().putBoolean(KEY_ON, on).apply()
                 apply(on, true)
             }
-            hero.addView(row, LinearLayout.LayoutParams(wrap, wrap).apply { topMargin = (14f * d).toInt() })
+            ThemeLink.addRow(hero, row, d)
             ThemeLink.ny = java.lang.ref.WeakReference(sw)
         }
 

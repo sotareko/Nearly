@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="NearlyFadeAnim" parent="@android:style/Animation.Activity">
+        <item name="android:activityOpenEnterAnimation">@anim/rave_fade_in</item>
+        <item name="android:activityOpenExitAnimation">@anim/rave_fade_out</item>
+        <item name="android:activityCloseEnterAnimation">@anim/rave_fade_in</item>
+        <item name="android:activityCloseExitAnimation">@anim/rave_fade_out</item>
+    </style>
+</resources>

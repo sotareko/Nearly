@@ -33,7 +33,7 @@ object AdminFx {
     }
     @Suppress("DEPRECATION")
     fun prepare(a: Activity) {
-        a.overridePendingTransition(R.anim.rave_admin_in, R.anim.rave_admin_menu_out)
+        a.overridePendingTransition(R.anim.rave_fade_in, R.anim.rave_fade_out)
         val w = a.window
         WindowCompat.setDecorFitsSystemWindows(w, false)
         w.statusBarColor = Color.TRANSPARENT
@@ -103,7 +103,7 @@ object AdminFx {
     }
     @Suppress("DEPRECATION")
     fun exit(a: Activity) {
-        a.overridePendingTransition(R.anim.rave_admin_menu_in, R.anim.rave_admin_out)
+        a.overridePendingTransition(R.anim.rave_fade_in, R.anim.rave_fade_out)
     }
     fun touch(a: Activity, ev: MotionEvent) {
         val content = a.findViewById<ViewGroup>(android.R.id.content) ?: return

@@ -194,8 +194,8 @@ object Invites {
         private fun go(a: Activity, inv: Invite) {
             a.openScreen(
                 Intent(a, JoinActivity::class.java).setData(Uri.parse(Util.roomLink(inv.roomId))),
-                R.anim.slide_up,
-                R.anim.fade_out
+                R.anim.rave_fade_in,
+                R.anim.rave_fade_out
             )
         }
     }

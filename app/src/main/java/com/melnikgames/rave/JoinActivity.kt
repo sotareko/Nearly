@@ -1107,8 +1107,8 @@ class JoinActivity : BaseActivity() {
         }
         openScreen(
             Intent(this, WatchActivity::class.java).putVideo(v).putExtra("room", code),
-            R.anim.slide_up,
-            R.anim.fade_out
+            R.anim.rave_fade_in,
+            R.anim.rave_fade_out
         )
     }
 }

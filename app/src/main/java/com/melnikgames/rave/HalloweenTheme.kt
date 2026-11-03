@@ -34,6 +34,35 @@ private fun hc(v: Long): Int = v.toInt()
 internal object ThemeLink {
     var ny: WeakReference<SwitchCompat>? = null
     var hw: WeakReference<SwitchCompat>? = null
+
+    private var barRef: WeakReference<LinearLayout>? = null
+
+    /** Кладёт переключатель темы в общую строку: два равных по ширине блока рядом. */
+    fun addRow(hero: LinearLayout, row: View, d: Float) {
+        val wrap = LinearLayout.LayoutParams.WRAP_CONTENT
+        val existing = barRef?.get()
+        val bar: LinearLayout = if (existing != null && existing.parent === hero) existing else {
+            val nb = LinearLayout(hero.context)
+            nb.orientation = LinearLayout.HORIZONTAL
+            nb.gravity = android.view.Gravity.CENTER
+            hero.addView(
+                nb,
+                LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, wrap).apply { topMargin = (14f * d).toInt() }
+            )
+            barRef = WeakReference(nb)
+            nb
+        }
+        val ll = row as? LinearLayout
+        ll?.setPadding((12f * d).toInt(), (6f * d).toInt(), (6f * d).toInt(), (6f * d).toInt())
+        val lbl = ll?.getChildAt(0) as? TextView
+        if (lbl != null) {
+            lbl.textSize = 13f
+            lbl.maxLines = 1
+            lbl.layoutParams = LinearLayout.LayoutParams(0, wrap, 1f).apply { marginEnd = (6f * d).toInt() }
+        }
+        val first = bar.childCount == 0
+        bar.addView(row, LinearLayout.LayoutParams(0, wrap, 1f).apply { if (!first) marginStart = (8f * d).toInt() })
+    }
 }
 
 private val HW_GLASS = hc(0xB0140A1E)
@@ -178,7 +207,7 @@ private class HwController(
             trackTintList = tint(hc(0xFFFF8F00), 0x33FFFFFF)
         }
         val label = TextView(ctx).apply {
-            text = "🎃  Хеллоуинская тема"
+            text = "🎃 Хеллоуин"
             setTextColor(Color.WHITE)
             textSize = 14f
         }
@@ -207,7 +236,7 @@ private class HwController(
             apply(on, true)
         }
         ThemeLink.hw = WeakReference(sw)
-        hero.addView(row, LinearLayout.LayoutParams(wrap, wrap).apply { topMargin = (8f * d).toInt() })
+        ThemeLink.addRow(hero, row, d)
     }
 
     private fun grad(start: Int, end: Int): Drawable =
