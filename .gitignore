@@ -18,3 +18,4 @@ build/
 .idea/
 captures/
 .externalNativeBuild/
+!ci/debug.keystore

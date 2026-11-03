@@ -45,6 +45,10 @@ jobs:
             echo "sdk.dir=$ANDROID_HOME"
             echo "admin.uid=$ADMIN"
           } > local.properties
+          if [ -f ci/debug.keystore ]; then
+            mkdir -p ~/.android
+            cp ci/debug.keystore ~/.android/debug.keystore
+          fi
           if [ -n "$KS" ]; then
             mkdir -p ~/.android
             printf '%s' "$KS" | base64 -d > ~/.android/debug.keystore
