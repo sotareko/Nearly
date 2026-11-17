@@ -7,65 +7,72 @@
     android:layout_marginBottom="10dp"
     android:clickable="true"
     android:focusable="true"
-    app:cardBackgroundColor="@color/glass"
+    app:cardBackgroundColor="@color/nm_surface"
     app:cardCornerRadius="20dp"
     app:cardElevation="0dp"
-    app:strokeColor="@color/glass_stroke"
+    app:strokeColor="@color/nm_stroke"
     app:strokeWidth="1dp">
+
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:padding="12dp">
+        android:padding="10dp">
+
         <FrameLayout
-            android:layout_width="64dp"
-            android:layout_height="64dp"
-            android:background="@drawable/bg_thumb"
+            android:layout_width="60dp"
+            android:layout_height="60dp"
+            android:background="@drawable/nm_thumb"
             android:clipToOutline="true">
+
             <ImageView
                 android:id="@+id/imgThumb"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:importantForAccessibility="no"
                 android:scaleType="centerCrop" />
+
             <ImageView
-                android:layout_width="30dp"
-                android:layout_height="30dp"
+                android:layout_width="28dp"
+                android:layout_height="28dp"
                 android:layout_gravity="center"
                 android:background="@drawable/bg_scrim_circle"
-                android:importantForAccessibility="no"
                 android:padding="6dp"
                 android:src="@drawable/ic_play" />
         </FrameLayout>
+
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginStart="14dp"
             android:layout_weight="1"
             android:orientation="vertical">
+
             <TextView
                 android:id="@+id/txtName"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
                 android:maxLines="2"
-                android:textColor="@color/text_primary"
+                android:textColor="@color/white"
                 android:textSize="15sp"
                 android:textStyle="bold" />
+
             <TextView
                 android:id="@+id/txtInfo"
                 style="@style/TextCaption"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="4dp" />
+                android:layout_marginTop="4dp"
+                android:textColor="@color/nm_text_dim" />
         </LinearLayout>
+
         <ImageView
-            android:layout_width="24dp"
-            android:layout_height="24dp"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
             android:layout_marginStart="6dp"
             android:importantForAccessibility="no"
             android:src="@drawable/ic_chevron_right"
-            android:tint="@color/text_secondary" />
+            android:tint="@color/nm_text_dim" />
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

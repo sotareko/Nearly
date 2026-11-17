@@ -1,9 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="nm_bg">#FF131417</color>
-    <color name="nm_surface">#FF1C1F24</color>
-    <color name="nm_stroke">#FF2C3038</color>
-    <color name="nm_text_dim">#FF9CA3AF</color>
-    <color name="nm_accent">#FFE2583E</color>
+    <color name="nm_bg">#FF0C0D10</color>
+    <color name="nm_surface">#FF16181D</color>
+    <color name="nm_surface2">#FF1E2128</color>
+    <color name="nm_stroke">#FF2A2E37</color>
+    <color name="nm_text_dim">#FF8E96A3</color>
+    <color name="nm_accent">#FF2BD576</color>
+    <color name="nm_accent_soft">#332BD576</color>
+    <color name="nm_on_accent">#FF08140D</color>
+    <color name="nm_on_accent_dim">#B308140D</color>
     <color name="nm_graphite">#FF2A2E36</color>
 </resources>
