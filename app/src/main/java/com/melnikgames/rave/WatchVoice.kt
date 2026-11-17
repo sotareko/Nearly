@@ -77,6 +77,7 @@ internal class WatchVoice(private val a: WatchActivity) {
     }
 
     fun bind() {
+        if (!VoiceConfig.ENABLED) return
         if (bound) return
         val invite = a.findViewById<View>(R.id.btnInvite) ?: return
         val bar = invite.parent as? ViewGroup ?: return
