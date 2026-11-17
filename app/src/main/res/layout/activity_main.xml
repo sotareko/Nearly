@@ -3,7 +3,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/bg_gradient_main">
+    android:background="@drawable/nm_bg">
     <View
         android:id="@+id/glowTop"
         android:layout_width="320dp"
@@ -11,7 +11,7 @@
         android:layout_gravity="top|end"
         android:layout_marginTop="-120dp"
         android:layout_marginEnd="-120dp"
-        android:background="@drawable/bg_glow_purple" />
+        android:background="@null" android:visibility="gone" />
     <View
         android:id="@+id/glowBottom"
         android:layout_width="300dp"
@@ -19,9 +19,9 @@
         android:layout_gravity="bottom|start"
         android:layout_marginStart="-140dp"
         android:layout_marginBottom="-140dp"
-        android:background="@drawable/bg_glow_pink" />
+        android:background="@null" android:visibility="gone" />
     <com.melnikgames.rave.ParticlesView
-        android:id="@+id/particles"
+        android:id="@+id/particles" android:visibility="gone"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:importantForAccessibility="no" />
@@ -55,7 +55,7 @@
                         style="@style/TextBody"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:textColor="@color/purple_light"
+                        android:textColor="@color/nm_text_dim"
                         android:textSize="14sp" />
                     <TextView
                         android:id="@+id/txtUserName"
@@ -81,10 +81,10 @@
                         android:clickable="true"
                         android:contentDescription="Жалобы"
                         android:focusable="true"
-                        app:cardBackgroundColor="@color/glass"
+                        app:cardBackgroundColor="@color/nm_surface"
                         app:cardCornerRadius="24dp"
                         app:cardElevation="0dp"
-                        app:strokeColor="@color/glass_stroke"
+                        app:strokeColor="@color/nm_stroke"
                         app:strokeWidth="1dp">
                         <ImageView
                             android:layout_width="22dp"
@@ -117,10 +117,10 @@
                     android:clickable="true"
                     android:contentDescription="Сейчас онлайн в комнатах"
                     android:focusable="true"
-                    app:cardBackgroundColor="@color/glass"
+                    app:cardBackgroundColor="@color/nm_surface"
                     app:cardCornerRadius="24dp"
                     app:cardElevation="0dp"
-                    app:strokeColor="@color/glass_stroke"
+                    app:strokeColor="@color/nm_stroke"
                     app:strokeWidth="1dp">
 
                     <TextView
@@ -155,10 +155,10 @@
                         android:clickable="true"
                         android:contentDescription="@string/tutorial_card_title"
                         android:focusable="true"
-                        app:cardBackgroundColor="@color/glass"
+                        app:cardBackgroundColor="@color/nm_surface"
                         app:cardCornerRadius="24dp"
                         app:cardElevation="0dp"
-                        app:strokeColor="@color/glass_stroke"
+                        app:strokeColor="@color/nm_stroke"
                         app:strokeWidth="1dp">
 
                         <TextView
@@ -167,7 +167,7 @@
                             android:layout_height="wrap_content"
                             android:layout_gravity="center"
                             android:importantForAccessibility="no"
-                            android:text="❓"
+                            android:text="?"
                             android:textSize="20sp" />
                     </com.google.android.material.card.MaterialCardView>
 
@@ -177,7 +177,7 @@
                         android:layout_height="10dp"
                         android:layout_gravity="top|end"
                         android:layout_margin="4dp"
-                        android:background="@drawable/bg_circle_primary"
+                        android:background="@drawable/nm_badge"
                         android:importantForAccessibility="no"
                         android:visibility="gone" />
                 </FrameLayout>
@@ -195,7 +195,7 @@
                         android:layout_width="48dp"
                         android:layout_height="48dp"
                         android:layout_gravity="center"
-                        android:background="@drawable/bg_avatar_ring"
+                        android:background="@drawable/nm_avatar_ring"
                         android:importantForAccessibility="no"
                         android:padding="3dp"
                         android:scaleType="centerCrop" />
@@ -207,7 +207,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="24dp"
                 android:orientation="vertical">
-                <com.melnikgames.rave.NearlyTitleView
+                <TextView
                     android:id="@+id/txtNearlyTitle"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
@@ -226,7 +226,7 @@
                     android:layout_marginTop="2dp"
                     android:id="@+id/txtTagline"
                     android:text="@string/tagline"
-                    android:textColor="@color/purple_light" />
+                    android:textColor="@color/nm_text_dim" />
             </LinearLayout>
             <LinearLayout
                 android:layout_width="match_parent"
@@ -244,12 +244,12 @@
                     app:cardBackgroundColor="@android:color/transparent"
                     app:cardCornerRadius="26dp"
                     app:cardElevation="0dp"
-                    app:strokeColor="@color/glass_stroke"
+                    app:strokeColor="@color/nm_stroke"
                     app:strokeWidth="1dp">
                     <FrameLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:background="@drawable/bg_card_create"
+                        android:background="@drawable/nm_card_create"
                         android:minHeight="184dp">
                         <View
                             android:layout_width="150dp"
@@ -257,7 +257,7 @@
                             android:layout_gravity="top|end"
                             android:layout_marginTop="-50dp"
                             android:layout_marginEnd="-50dp"
-                            android:background="@drawable/bg_deco" />
+                            android:visibility="gone" />
                         <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="match_parent"
@@ -304,12 +304,12 @@
                     app:cardBackgroundColor="@android:color/transparent"
                     app:cardCornerRadius="26dp"
                     app:cardElevation="0dp"
-                    app:strokeColor="@color/glass_stroke"
+                    app:strokeColor="@color/nm_stroke"
                     app:strokeWidth="1dp">
                     <FrameLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:background="@drawable/bg_card_join"
+                        android:background="@drawable/nm_card_join"
                         android:minHeight="184dp">
                         <View
                             android:layout_width="150dp"
@@ -317,7 +317,7 @@
                             android:layout_gravity="top|end"
                             android:layout_marginTop="-50dp"
                             android:layout_marginEnd="-50dp"
-                            android:background="@drawable/bg_deco" />
+                            android:visibility="gone" />
                         <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="match_parent"
@@ -370,10 +370,10 @@
                     app:cardBackgroundColor="@android:color/transparent"
                     app:cardCornerRadius="20dp"
                     app:cardElevation="0dp"
-                    app:strokeColor="@color/glass_stroke"
+                    app:strokeColor="@color/nm_stroke"
                     app:strokeWidth="1dp">
                     <LinearLayout
-                        android:background="@drawable/bg_card_time"
+                        android:background="@drawable/nm_card_time"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:orientation="vertical"
@@ -431,10 +431,10 @@
                     android:layout_weight="1"
                     android:clickable="true"
                     android:focusable="true"
-                    app:cardBackgroundColor="@color/glass"
+                    app:cardBackgroundColor="@color/nm_surface"
                     app:cardCornerRadius="20dp"
                     app:cardElevation="0dp"
-                    app:strokeColor="@color/glass_stroke"
+                    app:strokeColor="@color/nm_stroke"
                     app:strokeWidth="1dp">
                 </com.google.android.material.card.MaterialCardView>
             </LinearLayout>
@@ -446,10 +446,10 @@
                 android:clickable="true"
                 android:focusable="true"
                 android:visibility="gone"
-                app:cardBackgroundColor="@color/glass"
+                app:cardBackgroundColor="@color/nm_surface"
                 app:cardCornerRadius="20dp"
                 app:cardElevation="0dp"
-                app:strokeColor="@color/glass_stroke"
+                app:strokeColor="@color/nm_stroke"
                 app:strokeWidth="1dp">
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -486,7 +486,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="›"
-                        android:textColor="@color/purple_light"
+                        android:textColor="@color/nm_text_dim"
                         android:textSize="24sp" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
@@ -508,12 +508,12 @@
                     android:id="@+id/txtRecentCount"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:background="@drawable/bg_chip"
+                    android:background="@drawable/nm_chip"
                     android:paddingStart="10dp"
                     android:paddingTop="4dp"
                     android:paddingEnd="10dp"
                     android:paddingBottom="4dp"
-                    android:textColor="@color/purple_light"
+                    android:textColor="@color/nm_text_dim"
                     android:textSize="12sp"
                     android:textStyle="bold" />
             </LinearLayout>
@@ -524,10 +524,10 @@
                 android:layout_marginTop="12dp"
                 android:clickable="true"
                 android:focusable="true"
-                app:cardBackgroundColor="@color/glass"
+                app:cardBackgroundColor="@color/nm_surface"
                 app:cardCornerRadius="22dp"
                 app:cardElevation="0dp"
-                app:strokeColor="@color/glass_stroke"
+                app:strokeColor="@color/nm_stroke"
                 app:strokeWidth="1dp">
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -598,7 +598,7 @@
                         android:layout_gravity="center"
                         android:importantForAccessibility="no"
                         android:src="@drawable/ic_globe"
-                        android:tint="@color/purple_light" />
+                        android:tint="@color/nm_text_dim" />
                 </FrameLayout>
                 <TextView
                     style="@style/TextCaption"
@@ -636,7 +636,7 @@
                             android:layout_gravity="center"
                             android:importantForAccessibility="no"
                             android:src="@drawable/ic_add"
-                            android:tint="@color/purple_light" />
+                            android:tint="@color/nm_text_dim" />
                     </FrameLayout>
                     <TextView
                         android:id="@+id/txtContact"
@@ -649,7 +649,7 @@
                         android:paddingTop="8dp"
                         android:paddingBottom="8dp"
                         android:text="Связаться с Мельником"
-                        android:textColor="@color/purple_light"
+                        android:textColor="@color/nm_text_dim"
                         android:textSize="14sp"
                         android:textStyle="bold" />
                 </LinearLayout>
@@ -672,7 +672,7 @@
                         android:paddingTop="8dp"
                         android:paddingBottom="8dp"
                         android:text="Условия пользования"
-                        android:textColor="@color/purple_light"
+                        android:textColor="@color/nm_text_dim"
                         android:textSize="12sp" />
                     <View
                         android:layout_width="1dp"
@@ -691,7 +691,7 @@
                         android:paddingTop="8dp"
                         android:paddingBottom="8dp"
                         android:text="Политика конфиденциальности"
-                        android:textColor="@color/purple_light"
+                        android:textColor="@color/nm_text_dim"
                         android:textSize="12sp" />
                 </LinearLayout>
                 <TextView

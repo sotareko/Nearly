@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="nm_bg">#FF131417</color>
+    <color name="nm_surface">#FF1C1F24</color>
+    <color name="nm_stroke">#FF2C3038</color>
+    <color name="nm_text_dim">#FF9CA3AF</color>
+    <color name="nm_accent">#FFE2583E</color>
+    <color name="nm_graphite">#FF2A2E36</color>
+</resources>

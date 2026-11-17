@@ -1,5 +1,704 @@
 
 
+=== ./.webrtc-backup/Voice.kt ===
+package com.melnikgames.rave
+
+import android.content.Context
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import com.google.firebase.database.ChildEventListener
+import com.google.firebase.database.DataSnapshot
+import com.google.firebase.database.DatabaseError
+import com.google.firebase.database.DatabaseReference
+import com.google.firebase.database.ServerValue
+import com.google.firebase.database.ValueEventListener
+import org.webrtc.AudioSource
+import org.webrtc.AudioTrack
+import org.webrtc.DataChannel
+import org.webrtc.IceCandidate
+import org.webrtc.MediaConstraints
+import org.webrtc.MediaStream
+import org.webrtc.PeerConnection
+import org.webrtc.PeerConnectionFactory
+import org.webrtc.RTCStatsCollectorCallback
+import org.webrtc.RtpReceiver
+import org.webrtc.SdpObserver
+import org.webrtc.SessionDescription
+import org.webrtc.audio.JavaAudioDeviceModule
+import kotlin.math.max
+import kotlin.math.sqrt
+
+/** Все настройки голоса в одном месте. */
+object VoiceConfig {
+    const val MAX_USERS = 6                 // сетка «каждый с каждым»: до 6 человек в голосе
+    const val OPUS_BITRATE = 48000          // бит/с на собеседника, моно — это уже «студийная» речь
+    const val CONNECT_TIMEOUT_MS = 20000L
+    const val DISCONNECT_GRACE_MS = 6000L
+    const val SPEAK_LEVEL = 0.015
+    const val SPEAK_HOLD_MS = 450L
+
+    // Публичный бесплатный TURN. Для стабильности замени на свой (Metered, Cloudflare Calls, coturn).
+    const val TURN_USER = "openrelayproject"
+    const val TURN_PASS = "openrelayproject"
+
+    fun iceServers(): List<PeerConnection.IceServer> {
+        val l = ArrayList<PeerConnection.IceServer>()
+        l.add(
+            PeerConnection.IceServer.builder(
+                listOf(
+                    "stun:stun.l.google.com:19302",
+                    "stun:stun1.l.google.com:19302",
+                    "stun:stun.cloudflare.com:3478"
+                )
+            ).createIceServer()
+        )
+        l.add(
+            PeerConnection.IceServer.builder(
+                listOf(
+                    "turn:openrelay.metered.ca:80",
+                    "turn:openrelay.metered.ca:443",
+                    "turn:openrelay.metered.ca:443?transport=tcp",
+                    "turns:openrelay.metered.ca:443?transport=tcp"
+                )
+            ).setUsername(TURN_USER).setPassword(TURN_PASS).createIceServer()
+        )
+        return l
+    }
+}
+
+/**
+ * Голосовой чат комнаты. Звук идёт напрямую между телефонами (WebRTC, Opus),
+ * через Firebase проходит только крошечный сигналинг (SDP/ICE, пара КБ на соединение).
+ *
+ * Firebase:  rooms/{код}/voice/members/{uid} = {t, m}
+ *            rooms/{код}/voice/sig/{кому}/{push} = {f, s, t, d}
+ */
+object Voice {
+    class Peer(val uid: String) {
+        var pc: PeerConnection? = null
+        var gen = 0
+        var sid = ""
+        var remoteSet = false
+        val pendingIce = ArrayList<IceCandidate>()
+        var connected = false
+        var everConnected = false
+        var badSince = 0L
+        val created = SystemClock.elapsedRealtime()
+        var listed = false
+        var muted = false
+        var lastSpeak = 0L
+        var restarts = 0
+    }
+
+    open class Sdp : SdpObserver {
+        override fun onCreateSuccess(d: SessionDescription) {}
+        override fun onSetSuccess() {}
+        override fun onCreateFailure(e: String?) {}
+        override fun onSetFailure(e: String?) {}
+    }
+
+    private val main = Handler(Looper.getMainLooper())
+    private val listeners = ArrayList<() -> Unit>()
+    val peers = LinkedHashMap<String, Peer>()
+
+    var roomId: String? = null
+        private set
+    var joined = false
+        private set
+    var starting = false
+        private set
+    var muted = false
+        private set
+    var speaker = true
+        private set
+    @Volatile
+    private var lastMySpeak = 0L
+
+    private var app: Context? = null
+    private var me = ""
+    private var errCb: ((String) -> Unit)? = null
+    private var factory: PeerConnectionFactory? = null
+    private var adm: JavaAudioDeviceModule? = null
+    private var source: AudioSource? = null
+    private var track: AudioTrack? = null
+    private var membersRef: DatabaseReference? = null
+    private var sigRef: DatabaseReference? = null
+    private var connRef: DatabaseReference? = null
+    private var membersL: ChildEventListener? = null
+    private var sigL: ChildEventListener? = null
+    private var connL: ValueEventListener? = null
+    private var prevMode = AudioManager.MODE_NORMAL
+    private var prevSpeaker = false
+    private var joinToken = 0
+    private var fast = false
+    private var factoryReady = false
+
+    fun addListener(l: () -> Unit) {
+        if (!listeners.contains(l)) listeners.add(l)
+    }
+
+    fun removeListener(l: () -> Unit) {
+        listeners.remove(l)
+    }
+
+    private fun notifyChanged() {
+        for (l in ArrayList(listeners)) l()
+    }
+
+    fun isSpeaking(p: Peer): Boolean =
+        p.connected && !p.muted && SystemClock.elapsedRealtime() - p.lastSpeak < VoiceConfig.SPEAK_HOLD_MS
+
+    fun isMeSpeaking(): Boolean =
+        joined && !muted && SystemClock.elapsedRealtime() - lastMySpeak < VoiceConfig.SPEAK_HOLD_MS
+
+    /** Экран виден — опрашиваем уровни громкости чаще, чтобы подсвечивать говорящих. */
+    fun setUiActive(on: Boolean) {
+        fast = on
+        if (joined) {
+            main.removeCallbacks(tick)
+            main.post(tick)
+        }
+    }
+
+    // ───────────── вход / выход ─────────────
+
+    fun join(ctx: Context, room: String, uid: String, onError: (String) -> Unit) {
+        if (joined || starting) {
+            if (roomId == room) return
+            leave()
+        }
+        if (!Fb.isValidCode(room) || uid.isEmpty()) return
+        val appCtx = ctx.applicationContext
+        starting = true
+        val token = ++joinToken
+        Fb.room(room).child("voice").child("members").get()
+            .addOnSuccessListener { snap ->
+                if (token != joinToken || !starting) return@addOnSuccessListener
+                if (!snap.hasChild(uid) && snap.childrenCount >= VoiceConfig.MAX_USERS) {
+                    starting = false
+                    onError(appCtx.getString(R.string.voice_full, VoiceConfig.MAX_USERS))
+                    return@addOnSuccessListener
+                }
+                try {
+                    begin(appCtx, room, uid, onError)
+                } catch (e: Throwable) {
+                    errCb = onError
+                    fatal(appCtx.getString(R.string.voice_error, e.message ?: e.javaClass.simpleName))
+                }
+            }
+            .addOnFailureListener {
+                if (token != joinToken) return@addOnFailureListener
+                starting = false
+                onError(appCtx.getString(R.string.voice_denied_db))
+            }
+    }
+
+    private fun begin(appCtx: Context, room: String, uid: String, onError: (String) -> Unit) {
+        app = appCtx
+        me = uid
+        roomId = room
+        errCb = onError
+        muted = false
+
+        val am = appCtx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        prevMode = am.mode
+        @Suppress("DEPRECATION")
+        prevSpeaker = am.isSpeakerphoneOn
+        am.mode = AudioManager.MODE_IN_COMMUNICATION
+        speaker = !headsetConnected(am)
+        @Suppress("DEPRECATION")
+        am.isSpeakerphoneOn = speaker
+
+        if (!factoryReady) {
+            PeerConnectionFactory.initialize(
+                PeerConnectionFactory.InitializationOptions.builder(appCtx).createInitializationOptions()
+            )
+            factoryReady = true
+        }
+        val module = JavaAudioDeviceModule.builder(appCtx)
+            .setSamplesReadyCallback(JavaAudioDeviceModule.SamplesReadyCallback { s ->
+                val d = s.data
+                var sum = 0.0
+                var i = 0
+                val n = d.size / 2
+                while (i + 1 < d.size) {
+                    val v = (d[i + 1].toInt() shl 8) or (d[i].toInt() and 0xFF)
+                    sum += v.toDouble() * v
+                    i += 2
+                }
+                if (n > 0 && sqrt(sum / n) / 32768.0 > VoiceConfig.SPEAK_LEVEL) {
+                    lastMySpeak = SystemClock.elapsedRealtime()
+                }
+            })
+            .createAudioDeviceModule()
+        adm = module
+        val f = PeerConnectionFactory.builder().setAudioDeviceModule(module).createPeerConnectionFactory()
+        factory = f
+
+        val c = MediaConstraints()
+        c.optional.add(MediaConstraints.KeyValuePair("googEchoCancellation", "true"))
+        c.optional.add(MediaConstraints.KeyValuePair("googNoiseSuppression", "true"))
+        c.optional.add(MediaConstraints.KeyValuePair("googAutoGainControl", "true"))
+        c.optional.add(MediaConstraints.KeyValuePair("googHighpassFilter", "true"))
+        val src = f.createAudioSource(c)
+        source = src
+        val t = f.createAudioTrack("mic0", src)
+        t.setEnabled(true)
+        track = t
+
+        val voice = Fb.room(room).child("voice")
+        membersRef = voice.child("members")
+        sigRef = voice.child("sig").child(uid)
+        connRef = Fb.db.getReference(".info/connected")
+
+        joined = true
+        starting = false
+        VoiceService.start(appCtx)
+        main.removeCallbacks(tick)
+        main.post(tick)
+        notifyChanged()
+
+        val token = joinToken
+        // Сначала чистим свой «почтовый ящик» от старых сообщений, потом слушаем.
+        sigRef?.removeValue()?.addOnCompleteListener {
+            if (joined && token == joinToken) attach()
+        }
+    }
+
+    private fun attach() {
+        val members = membersRef ?: return
+        val sig = sigRef ?: return
+        val conn = connRef ?: return
+
+        sigL = object : ChildEventListener {
+            override fun onChildAdded(s: DataSnapshot, prev: String?) {
+                try {
+                    onSignal(s)
+                } finally {
+                    s.ref.removeValue()
+                }
+            }
+            override fun onChildChanged(s: DataSnapshot, prev: String?) {}
+            override fun onChildRemoved(s: DataSnapshot) {}
+            override fun onChildMoved(s: DataSnapshot, prev: String?) {}
+            override fun onCancelled(e: DatabaseError) {
+                fatal(app?.getString(R.string.voice_denied_db) ?: "denied")
+            }
+        }
+        sig.addChildEventListener(sigL!!)
+
+        membersL = object : ChildEventListener {
+            override fun onChildAdded(s: DataSnapshot, prev: String?) {
+                val uid = s.key ?: return
+                if (uid == me) return
+                val p = peers.getOrPut(uid) { Peer(uid) }
+                p.listed = true
+                p.muted = s.child("m").getValue(Boolean::class.java) == true
+                if (p.pc == null && me > uid) startOffer(p)
+                notifyChanged()
+            }
+            override fun onChildChanged(s: DataSnapshot, prev: String?) {
+                val uid = s.key ?: return
+                if (uid == me) return
+                peers[uid]?.muted = s.child("m").getValue(Boolean::class.java) == true
+                notifyChanged()
+            }
+            override fun onChildRemoved(s: DataSnapshot) {
+                val uid = s.key ?: return
+                if (uid == me) return
+                peers.remove(uid)?.let { closePc(it) }
+                notifyChanged()
+            }
+            override fun onChildMoved(s: DataSnapshot, prev: String?) {}
+            override fun onCancelled(e: DatabaseError) {
+                fatal(app?.getString(R.string.voice_denied_db) ?: "denied")
+            }
+        }
+        members.addChildEventListener(membersL!!)
+
+        connL = object : ValueEventListener {
+            override fun onDataChange(s: DataSnapshot) {
+                if (s.getValue(Boolean::class.java) == true) publishMe()
+            }
+            override fun onCancelled(e: DatabaseError) {}
+        }
+        conn.addValueEventListener(connL!!)
+    }
+
+    private fun publishMe() {
+        val mine = membersRef?.child(me) ?: return
+        mine.onDisconnect().removeValue()
+        mine.setValue(hashMapOf<String, Any>("t" to ServerValue.TIMESTAMP, "m" to muted))
+            .addOnFailureListener {
+                fatal(app?.getString(R.string.voice_denied_db) ?: "denied")
+            }
+    }
+
+    fun leave() {
+        starting = false
+        joinToken++
+        if (!joined && roomId == null) return
+        joined = false
+        main.removeCallbacks(tick)
+        try { membersL?.let { membersRef?.removeEventListener(it) } } catch (e: Throwable) {}
+        try { sigL?.let { sigRef?.removeEventListener(it) } } catch (e: Throwable) {}
+        try { connL?.let { connRef?.removeEventListener(it) } } catch (e: Throwable) {}
+        membersL = null; sigL = null; connL = null
+        try {
+            membersRef?.child(me)?.onDisconnect()?.cancel()
+            membersRef?.child(me)?.removeValue()
+            sigRef?.removeValue()
+        } catch (e: Throwable) {}
+        for (p in ArrayList(peers.values)) closePc(p)
+        peers.clear()
+        try { track?.setEnabled(false) } catch (e: Throwable) {}
+        try { track?.dispose() } catch (e: Throwable) {}
+        try { source?.dispose() } catch (e: Throwable) {}
+        try { factory?.dispose() } catch (e: Throwable) {}
+        try { adm?.release() } catch (e: Throwable) {}
+        track = null; source = null; factory = null; adm = null
+        val ctx = app
+        if (ctx != null) {
+            try {
+                val am = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                @Suppress("DEPRECATION")
+                am.isSpeakerphoneOn = prevSpeaker
+                am.mode = prevMode
+            } catch (e: Throwable) {}
+            VoiceService.stop(ctx)
+        }
+        roomId = null
+        membersRef = null; sigRef = null; connRef = null
+        notifyChanged()
+    }
+
+    private fun fatal(msg: String) {
+        val cb = errCb
+        leave()
+        cb?.invoke(msg)
+    }
+
+    // ───────────── управление ─────────────
+
+    fun setMuted(m: Boolean) {
+        muted = m
+        track?.setEnabled(!m)
+        membersRef?.child(me)?.child("m")?.setValue(m)
+        notifyChanged()
+    }
+
+    fun setSpeaker(on: Boolean) {
+        speaker = on
+        val ctx = app ?: return
+        try {
+            val am = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            @Suppress("DEPRECATION")
+            am.isSpeakerphoneOn = on
+        } catch (e: Throwable) {}
+        notifyChanged()
+    }
+
+    private fun headsetConnected(am: AudioManager): Boolean {
+        return try {
+            for (d in am.getDevices(AudioManager.GET_DEVICES_OUTPUTS)) {
+                when (d.type) {
+                    AudioDeviceInfo.TYPE_WIRED_HEADSET,
+                    AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
+                    AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
+                    AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
+                    22, // TYPE_USB_HEADSET
+                    26 -> return true // TYPE_BLE_HEADSET
+                }
+            }
+            false
+        } catch (e: Throwable) {
+            false
+        }
+    }
+
+    // ───────────── сигналинг ─────────────
+
+    private fun send(to: String, type: String, sid: String, data: String) {
+        val room = roomId ?: return
+        val r = Fb.room(room).child("voice").child("sig").child(to).push()
+        r.setValue(hashMapOf<String, Any>("f" to me, "s" to sid, "t" to type, "d" to data))
+    }
+
+    private fun onSignal(s: DataSnapshot) {
+        if (!joined) return
+        val from = s.child("f").getValue(String::class.java) ?: return
+        val type = s.child("t").getValue(String::class.java) ?: return
+        val sid = s.child("s").getValue(String::class.java) ?: ""
+        val d = s.child("d").getValue(String::class.java) ?: ""
+        if (from == me) return
+        val p = peers.getOrPut(from) { Peer(from) }
+        when (type) {
+            "offer" -> onOffer(p, sid, d)
+            "answer" -> onAnswer(p, sid, d)
+            "ice" -> onIce(p, sid, d)
+            "restart" -> {
+                if (me > from && p.sid == sid && p.pc != null) {
+                    closePc(p)
+                    main.postDelayed({
+                        if (joined && peers[from] === p && p.pc == null) startOffer(p)
+                    }, 300)
+                }
+            }
+        }
+    }
+
+    private fun obs(p: Peer, token: Int): PeerConnection.Observer = object : PeerConnection.Observer {
+        override fun onSignalingChange(s: PeerConnection.SignalingState?) {}
+        override fun onIceConnectionChange(s: PeerConnection.IceConnectionState?) {
+            main.post {
+                if (token != p.gen) return@post
+                when (s) {
+                    PeerConnection.IceConnectionState.CONNECTED,
+                    PeerConnection.IceConnectionState.COMPLETED -> {
+                        p.connected = true
+                        p.everConnected = true
+                        p.restarts = 0
+                    }
+                    PeerConnection.IceConnectionState.DISCONNECTED -> {
+                        p.connected = false
+                        p.badSince = SystemClock.elapsedRealtime()
+                    }
+                    PeerConnection.IceConnectionState.FAILED -> {
+                        p.connected = false
+                        restart(p)
+                    }
+                    else -> {}
+                }
+                notifyChanged()
+            }
+        }
+        override fun onIceConnectionReceivingChange(b: Boolean) {}
+        override fun onIceGatheringChange(s: PeerConnection.IceGatheringState?) {}
+        override fun onIceCandidate(c: IceCandidate?) {
+            if (c == null) return
+            main.post {
+                if (token == p.gen && p.pc != null) {
+                    send(p.uid, "ice", p.sid, "${c.sdpMid}\n${c.sdpMLineIndex}\n${c.sdp}")
+                }
+            }
+        }
+        override fun onIceCandidatesRemoved(c: Array<out IceCandidate>?) {}
+        override fun onAddStream(s: MediaStream?) {}
+        override fun onRemoveStream(s: MediaStream?) {}
+        override fun onDataChannel(d: DataChannel?) {}
+        override fun onRenegotiationNeeded() {}
+        override fun onAddTrack(r: RtpReceiver?, s: Array<out MediaStream>?) {}
+    }
+
+    private fun createPc(p: Peer): PeerConnection? {
+        val f = factory ?: return null
+        val cfg = PeerConnection.RTCConfiguration(VoiceConfig.iceServers())
+        cfg.sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN
+        cfg.bundlePolicy = PeerConnection.BundlePolicy.MAXBUNDLE
+        cfg.rtcpMuxPolicy = PeerConnection.RtcpMuxPolicy.REQUIRE
+        cfg.continualGatheringPolicy = PeerConnection.ContinualGatheringPolicy.GATHER_CONTINUALLY
+        val pc = f.createPeerConnection(cfg, obs(p, p.gen)) ?: return null
+        track?.let { pc.addTrack(it, listOf("voice")) }
+        p.pc = pc
+        p.remoteSet = false
+        p.connected = false
+        p.badSince = SystemClock.elapsedRealtime()
+        p.pendingIce.clear()
+        return pc
+    }
+
+    private fun closePc(p: Peer) {
+        p.gen++
+        val pc = p.pc
+        p.pc = null
+        p.remoteSet = false
+        p.connected = false
+        p.pendingIce.clear()
+        if (pc != null) {
+            try { pc.close() } catch (e: Throwable) {}
+            try { pc.dispose() } catch (e: Throwable) {}
+        }
+    }
+
+    private fun startOffer(p: Peer) {
+        if (!joined) return
+        closePc(p)
+        p.sid = System.currentTimeMillis().toString(36) + (Math.random() * 1000).toInt()
+        val pc = createPc(p) ?: return
+        pc.createOffer(object : Sdp() {
+            override fun onCreateSuccess(d: SessionDescription) {
+                val tuned = SessionDescription(d.type, tuneOpus(d.description))
+                pc.setLocalDescription(object : Sdp() {
+                    override fun onSetSuccess() {
+                        main.post { if (p.pc === pc) send(p.uid, "offer", p.sid, tuned.description) }
+                    }
+                    override fun onSetFailure(e: String?) {
+                        main.post { if (p.pc === pc) restart(p) }
+                    }
+                }, tuned)
+            }
+            override fun onCreateFailure(e: String?) {
+                main.post { if (p.pc === pc) restart(p) }
+            }
+        }, MediaConstraints())
+    }
+
+    private fun onOffer(p: Peer, sid: String, sdp: String) {
+        closePc(p)
+        p.sid = sid
+        val pc = createPc(p) ?: return
+        pc.setRemoteDescription(object : Sdp() {
+            override fun onSetSuccess() {
+                main.post {
+                    if (p.pc !== pc) return@post
+                    p.remoteSet = true
+                    drainIce(p)
+                    pc.createAnswer(object : Sdp() {
+                        override fun onCreateSuccess(d: SessionDescription) {
+                            val tuned = SessionDescription(d.type, tuneOpus(d.description))
+                            pc.setLocalDescription(object : Sdp() {
+                                override fun onSetSuccess() {
+                                    main.post { if (p.pc === pc) send(p.uid, "answer", sid, tuned.description) }
+                                }
+                                override fun onSetFailure(e: String?) {
+                                    main.post { if (p.pc === pc) restart(p) }
+                                }
+                            }, tuned)
+                        }
+                        override fun onCreateFailure(e: String?) {
+                            main.post { if (p.pc === pc) restart(p) }
+                        }
+                    }, MediaConstraints())
+                }
+            }
+            override fun onSetFailure(e: String?) {
+                main.post { if (p.pc === pc) restart(p) }
+            }
+        }, SessionDescription(SessionDescription.Type.OFFER, sdp))
+    }
+
+    private fun onAnswer(p: Peer, sid: String, sdp: String) {
+        val pc = p.pc ?: return
+        if (p.sid != sid || p.remoteSet) return
+        pc.setRemoteDescription(object : Sdp() {
+            override fun onSetSuccess() {
+                main.post {
+                    if (p.pc !== pc) return@post
+                    p.remoteSet = true
+                    drainIce(p)
+                }
+            }
+            override fun onSetFailure(e: String?) {
+                main.post { if (p.pc === pc) restart(p) }
+            }
+        }, SessionDescription(SessionDescription.Type.ANSWER, sdp))
+    }
+
+    private fun onIce(p: Peer, sid: String, data: String) {
+        val pc = p.pc ?: return
+        if (p.sid != sid) return
+        val parts = data.split("\n", limit = 3)
+        if (parts.size < 3) return
+        val c = IceCandidate(parts[0], parts[1].toIntOrNull() ?: 0, parts[2])
+        if (p.remoteSet) pc.addIceCandidate(c) else p.pendingIce.add(c)
+    }
+
+    private fun drainIce(p: Peer) {
+        val pc = p.pc ?: return
+        for (c in ArrayList(p.pendingIce)) pc.addIceCandidate(c)
+        p.pendingIce.clear()
+    }
+
+    private fun restart(p: Peer) {
+        if (!joined) return
+        val oldSid = p.sid
+        closePc(p)
+        if (p.restarts++ > 6) return
+        if (me > p.uid) {
+            main.postDelayed({
+                if (joined && peers[p.uid] === p && p.pc == null) startOffer(p)
+            }, 700)
+        } else {
+            send(p.uid, "restart", oldSid, "")
+        }
+    }
+
+    /** Opus: 48 кГц, моно, FEC (восстановление потерь), заданный битрейт. */
+    private fun tuneOpus(sdp: String): String {
+        val lines = sdp.split("\r\n").toMutableList()
+        var pt: String? = null
+        for (l in lines) {
+            if (l.startsWith("a=rtpmap:") && l.contains("opus/48000")) {
+                pt = l.substring(9).substringBefore(' ')
+                break
+            }
+        }
+        if (pt == null) return sdp
+        val params = "minptime=10;useinbandfec=1;usedtx=0;stereo=0;sprop-stereo=0;" +
+            "maxaveragebitrate=${VoiceConfig.OPUS_BITRATE};maxplaybackrate=48000;cbr=0"
+        val idx = lines.indexOfFirst { it.startsWith("a=fmtp:$pt ") }
+        if (idx >= 0) {
+            lines[idx] = "a=fmtp:$pt $params"
+        } else {
+            val r = lines.indexOfFirst { it.startsWith("a=rtpmap:$pt ") }
+            if (r >= 0) lines.add(r + 1, "a=fmtp:$pt $params")
+        }
+        return lines.joinToString("\r\n")
+    }
+
+    // ───────────── сторожок и уровни громкости ─────────────
+
+    private val tick = object : Runnable {
+        override fun run() {
+            if (!joined) return
+            val now = SystemClock.elapsedRealtime()
+            for (p in ArrayList(peers.values)) {
+                if (!p.listed && now - p.created > 8000L && !p.connected) {
+                    peers.remove(p.uid)
+                    closePc(p)
+                    continue
+                }
+                if (p.pc != null && !p.connected) {
+                    val limit = if (p.everConnected) VoiceConfig.DISCONNECT_GRACE_MS else VoiceConfig.CONNECT_TIMEOUT_MS
+                    if (now - p.badSince > limit) restart(p)
+                }
+            }
+            if (fast) {
+                pollLevels(now)
+                notifyChanged()
+            }
+            main.postDelayed(this, if (fast) 300L else 3000L)
+        }
+    }
+
+    private fun pollLevels(now: Long) {
+        for (p in peers.values) {
+            val pc = p.pc ?: continue
+            if (!p.connected) continue
+            val gen = p.gen
+            try {
+                pc.getStats(RTCStatsCollectorCallback { report ->
+                    var lvl = 0.0
+                    for (st in report.statsMap.values) {
+                        val m = st.members
+                        val v = m["audioLevel"] as? Number ?: continue
+                        val remote = st.type == "inbound-rtp" || (st.type == "track" && m["remoteSource"] == true)
+                        if (remote) lvl = max(lvl, v.toDouble())
+                    }
+                    if (lvl > VoiceConfig.SPEAK_LEVEL) {
+                        main.post { if (p.gen == gen) p.lastSpeak = SystemClock.elapsedRealtime() }
+                    }
+                })
+            } catch (e: Throwable) {
+            }
+        }
+    }
+}
+
+
 === ./RaveChat/app/build.gradle ===
 apply plugin: 'com.android.application'
 apply plugin: 'kotlin-android'
@@ -1872,7 +2571,7 @@ dependencies {
     implementation 'androidx.constraintlayout:constraintlayout:2.1.4'
     implementation 'androidx.recyclerview:recyclerview:1.3.0'
     implementation 'androidx.core:core:1.9.0'
-    implementation 'org.webrtc:google-webrtc:1.0.32006'
+    // implementation 'org.webrtc:google-webrtc:1.0.32006'
     implementation 'androidx.exifinterface:exifinterface:1.3.6'
     implementation 'androidx.media3:media3-exoplayer:1.0.2'
     implementation 'androidx.media3:media3-ui:1.0.2'
@@ -2181,12 +2880,7 @@ import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.database.DataSnapshot
 import com.google.firebase.database.ServerValue
-import org.json.JSONObject
-import java.net.HttpURLConnection
-import java.net.URL
-import java.net.URLEncoder
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -2199,31 +2893,8 @@ class AdminActivity : BaseActivity() {
     companion object {
         val ADMIN_UID: String = BuildConfig.ADMIN_UID
     }
-    private class Acc(
-        val uid: String,
-        var name: String = "",
-        var email: String = "",
-        var totalMs: Long = 0L,
-        var updatedAt: Long = 0L,
-        var streaks: List<StreakStore.Streak> = emptyList(),
-        var statKeys: Set<String> = emptySet(),
-        var device: String = "",
-        var model: String = "",
-        var sessDevice: String = "",
-        var sessModel: String = "",
-        var sessTs: Long = 0L,
-        var lastSeen: Long = 0L,
-        var partners: Int = 0,
-        var pending: List<String> = emptyList()
-    )
-    private val roomOnline = HashSet<String>()
-    private var sessionsOk = true
-    private var onlineOk = true
-    private var duoOk = true
-    private var idxOk = true
-    private val accounts = LinkedHashMap<String, Acc>()
-    private val profileKeys = HashSet<String>()
-    private val blockedDevices = HashSet<String>()
+    private val repo = AdminRepository()
+    private var data = AdminData()
     private lateinit var listBox: LinearLayout
     private lateinit var txtCount: TextView
     private lateinit var txtState: TextView
@@ -2257,7 +2928,7 @@ class AdminActivity : BaseActivity() {
     private fun col(res: Int) = ContextCompat.getColor(this, res)
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
     private fun say(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()
-    private fun isBlocked(a: Acc) = a.device.isNotEmpty() && a.device in blockedDevices
+    private fun isBlocked(a: AdminAccount) = data.isBlocked(a)
     private fun rounded(fill: Int, stroke: Int, r: Int) = GradientDrawable().apply {
         cornerRadius = dp(r).toFloat()
         setColor(fill)
@@ -2492,8 +3163,8 @@ class AdminActivity : BaseActivity() {
     }
     private fun load() {
         val id = ++loadId
-        accounts.clear(); profileKeys.clear(); blockedDevices.clear()
-        roomOnline.clear(); sessionsOk = true; onlineOk = true; duoOk = true; idxOk = true
+        val fresh = AdminData()
+        data = fresh
         loading = true
         refreshIcon?.setSpinning(true)
         animateCards = false
@@ -2503,218 +3174,21 @@ class AdminActivity : BaseActivity() {
         loadBox.animate().cancel(); loadBox.alpha = 1f
         loadBox.visibility = View.VISIBLE
         showSkeleton()
-        setProg(3, "Подключение…")
-        val user = FirebaseAuth.getInstance().currentUser
-        if (user == null) { fail("Нет входа"); return }
-        val base = Fb.db.reference.toString()
-        user.getIdToken(false)
-            .addOnSuccessListener { r ->
-                val token = r.token
-                if (token == null) { fail("Не удалось получить токен"); return@addOnSuccessListener }
-                setProg(8, "Список профилей…")
-                Thread {
-                    val keys = try { fetchProfileKeys(base, token) } catch (e: Exception) { null }
-                    runOnUiThread {
-                        if (id != loadId || isDestroyed) return@runOnUiThread
-                        if (keys == null) {
-                            fail("Не удалось получить список профилей.\nПроверь, что правила базы обновлены (database.rules.json).")
-                        } else loadDetails(id, keys)
-                    }
-                }.start()
-            }
-            .addOnFailureListener { fail("Не удалось получить токен") }
+        repo.load(fresh, { id == loadId && !isDestroyed }, object : AdminRepository.Callback {
+            override fun onProgress(percent: Int, label: String) = setProg(percent, label)
+            override fun onFailed(message: String) = fail(message)
+            override fun onLoaded() = finishLoad()
+        })
     }
-    private fun fetchProfileKeys(base: String, token: String): List<String>? {
-        val url = URL(base.trimEnd('/') + "/profiles.json?shallow=true&auth=" + URLEncoder.encode(token, "UTF-8"))
-        val c = url.openConnection() as HttpURLConnection
-        c.connectTimeout = 15000
-        c.readTimeout = 20000
-        try {
-            if (c.responseCode != 200) return null
-            val text = c.inputStream.bufferedReader().use { it.readText() }
-            if (text.trim() == "null") return emptyList()
-            val o = JSONObject(text)
-            val out = ArrayList<String>()
-            val it = o.keys()
-            while (it.hasNext()) out.add(it.next())
-            return out
-        } finally { c.disconnect() }
-    }
-    private fun loadDetails(id: Int, keys: List<String>) {
-        if (id != loadId || isDestroyed) return
-        setProg(15, "Почты…")
-        profileKeys.addAll(keys)
-        for (k in keys) accounts[k] = Acc(k)
-        Fb.db.getReference("emails").addListenerForSingleValueEvent(
-            valueListener(onError = { _ -> loadDevices(id) }) { snap ->
-                for (c in snap.children) {
-                    val k = c.key ?: continue
-                    val v = c.getValue(String::class.java) ?: continue
-                    accounts.getOrPut(k) { Acc(k) }.email = v
-                }
-                loadDevices(id)
-            }
-        )
-    }
-    private fun loadDevices(id: Int) {
-        if (id != loadId || isDestroyed) return
-        setProg(28, "Устройства…")
-        Fb.db.getReference("accountDevices").addListenerForSingleValueEvent(
-            valueListener(onError = { _ -> loadBlocked(id) }) { snap ->
-                for (c in snap.children) {
-                    val k = c.key ?: continue
-                    val acc = accounts.getOrPut(k) { Acc(k) }
-                    acc.device = c.str("device")
-                    acc.model = c.str("model")
-                }
-                loadBlocked(id)
-            }
-        )
-    }
-    private fun loadBlocked(id: Int) {
-        if (id != loadId || isDestroyed) return
-        setProg(40, "Блокировки…")
-        Fb.db.getReference("blocked").addListenerForSingleValueEvent(
-            valueListener(onError = { _ -> loadSessions(id) }) { snap ->
-                for (c in snap.children) {
-                    val k = c.key ?: continue
-                    blockedDevices.add(k)
-                }
-                loadSessions(id)
-            }
-        )
-    }
-    private fun loadSessions(id: Int) {
-        if (id != loadId || isDestroyed) return
-        setProg(46, "Сессии…")
-        Fb.db.getReference("activeSession").addListenerForSingleValueEvent(
-            valueListener(onError = { _ -> sessionsOk = false; loadOnline(id) }) { snap ->
-                for (c in snap.children) {
-                    val k = c.key ?: continue
-                    val acc = accounts.getOrPut(k) { Acc(k) }
-                    acc.sessDevice = c.str("device")
-                    acc.sessModel = c.str("model")
-                    acc.sessTs = c.lng("ts")
-                }
-                loadOnline(id)
-            }
-        )
-    }
-    private fun loadOnline(id: Int) {
-        if (id != loadId || isDestroyed) return
-        setProg(49, "Кто онлайн…")
-        Fb.db.getReference("roomOnline").addListenerForSingleValueEvent(
-            valueListener(onError = { _ -> onlineOk = false; loadStreaks(id) }) { snap ->
-                for (c in snap.children) {
-                    val k = c.key ?: continue
-                    roomOnline.add(k)
-                }
-                loadStreaks(id)
-            }
-        )
-    }
-    private fun loadStreaks(id: Int) {
-        if (id != loadId || isDestroyed) return
-        setProg(52, "Огоньки…")
-        Fb.db.getReference("duoPairs").addListenerForSingleValueEvent(
-            valueListener(onError = { _ -> duoOk = false; loadProfiles(id) }) { pSnap ->
-                Fb.db.getReference("duoIdx").addListenerForSingleValueEvent(
-                    valueListener(onError = { _ -> idxOk = false; applyDuo(id, pSnap, null) }) { iSnap ->
-                        applyDuo(id, pSnap, iSnap)
-                    }
-                )
-            }
-        )
-    }
-    private fun applyDuo(id: Int, pSnap: DataSnapshot, iSnap: DataSnapshot?) {
-        if (id != loadId || isDestroyed) return
-        val lists = HashMap<String, ArrayList<StreakStore.Streak>>()
-        val pairIds = HashSet<String>()
-        for (p in pSnap.children) {
-            val pid = p.key ?: continue
-            pairIds.add(pid)
-            var a = p.str("a")
-            var b = p.str("b")
-            if (a.isEmpty() || b.isEmpty()) {
-                val parts = pid.split("_")
-                if (parts.size != 2) continue
-                a = parts[0]
-                b = parts[1]
-            }
-            val days = p.lng("days").toInt()
-            val start = p.lng("start")
-            val last = p.lng("last")
-            val best = p.lng("best").toInt()
-            val total = p.lng("total").toInt()
-            for ((owner, friend) in listOf(a to b, b to a)) {
-                val nm = iSnap?.child(owner)?.child(friend)?.child("name")
-                    ?.getValue(String::class.java) ?: ""
-                lists.getOrPut(owner) { ArrayList() }
-                    .add(StreakStore.Streak(friend, nm, days, start, last, best, total))
-            }
-        }
-        for ((k, l) in lists) accounts[k]?.streaks = l
-        if (iSnap != null) {
-            val pend = HashMap<String, ArrayList<String>>()
-            for (o in iSnap.children) {
-                val owner = o.key ?: continue
-                for (f in o.children) {
-                    val friend = f.key ?: continue
-                    if (StreakStore.pairId(owner, friend) in pairIds) continue
-                    val nm = f.str("name")
-                    pend.getOrPut(owner) { ArrayList() }.add(if (nm.isEmpty()) friend else nm)
-                }
-            }
-            for ((k, l) in pend) accounts[k]?.pending = l
-        }
-        loadProfiles(id)
-    }
-    private fun loadProfiles(id: Int) {
-        if (id != loadId || isDestroyed) return
-        val uids = accounts.keys.toList()
-        if (uids.isEmpty()) { finishLoad(id); return }
-        val total = uids.size * 4
-        var left = total
-        fun tick() {
-            if (id != loadId) return
-            left--
-            val done = total - left
-            setProg(55 + 45 * done / total, "Профили: " + (done / 4) + " из " + uids.size)
-            if (left <= 0) finishLoad(id)
-        }
-        for (u in uids) {
-            val ref = Fb.db.getReference("profiles").child(u)
-            ref.child("name").addListenerForSingleValueEvent(valueListener(onError = { _ -> tick() }) { s ->
-                accounts[u]?.name = s.getValue(String::class.java) ?: ""; tick()
-            })
-            ref.child("totalMs").addListenerForSingleValueEvent(valueListener(onError = { _ -> tick() }) { s ->
-                accounts[u]?.totalMs = (s.value as? Number)?.toLong() ?: 0L; tick()
-            })
-            ref.child("updatedAt").addListenerForSingleValueEvent(valueListener(onError = { _ -> tick() }) { s ->
-                accounts[u]?.updatedAt = (s.value as? Number)?.toLong() ?: 0L; tick()
-            })
-            ref.child("stats").addListenerForSingleValueEvent(valueListener(onError = { _ -> tick() }) { s ->
-                accounts[u]?.let { ac ->
-                    ac.statKeys = s.children.mapNotNull { it.key }.toSet()
-                    ac.lastSeen = s.children.maxOfOrNull { it.lng("last") } ?: 0L
-                    ac.partners = s.childrenCount.toInt()
-                }
-                tick()
-            })
-        }
-    }
-    private fun finishLoad(id: Int) {
-        if (id != loadId || isDestroyed) return
-        setProg(100, "Готово")
+    private fun finishLoad() {
         loading = false
         refreshIcon?.setSpinning(false)
         stopSkeleton()
         loadBox.animate().alpha(0f).setStartDelay(250).setDuration(300).withEndAction {
             loadBox.visibility = View.GONE; loadBox.alpha = 1f
         }.start()
-        txtState.visibility = if (accounts.isEmpty()) View.VISIBLE else View.GONE
-        if (accounts.isEmpty()) txtState.text = "Аккаунтов пока нет"
-        resolveStreakNames()
+        txtState.visibility = if (data.accounts.isEmpty()) View.VISIBLE else View.GONE
+        if (data.accounts.isEmpty()) txtState.text = "Аккаунтов пока нет"
         animateCards = true
         render()
     }
@@ -2722,11 +3196,11 @@ class AdminActivity : BaseActivity() {
         if (loading) return
         listBox.removeAllViews()
         val q = query.trim().lowercase()
-        val list = accounts.values.filter {
+        val list = data.accounts.values.filter {
             q.isEmpty() || it.name.lowercase().contains(q) ||
                     it.email.lowercase().contains(q) || it.uid.lowercase().contains(q)
         }.sortedByDescending { it.totalMs }
-        val cnt = if (q.isEmpty()) accounts.size.toString() else "${list.size}/${accounts.size}"
+        val cnt = if (q.isEmpty()) data.accounts.size.toString() else "${list.size}/${data.accounts.size}"
         txtCount.textSize = if (cnt.length > 3) 10f else 13f
         txtCount.text = cnt
         for ((i, a) in list.withIndex()) {
@@ -2763,11 +3237,11 @@ class AdminActivity : BaseActivity() {
         val b = color and 0x00FFFFFF
         background = rounded(b or 0x22000000, b or 0x44000000, 12)
     }
-    private fun row(a: Acc): View {
+    private fun row(a: AdminAccount): View {
         val t = StreakStore.today()
         val alive = a.streaks.count { it.alive(t) }
         val blocked = isBlocked(a)
-        val online = a.uid in roomOnline
+        val online = a.uid in data.roomOnline
         val color = PALETTE[(a.uid.hashCode() and 0x7fffffff) % PALETTE.size]
         val tint = color and 0x00FFFFFF
         val card = LinearLayout(this).apply {
@@ -2819,7 +3293,7 @@ class AdminActivity : BaseActivity() {
         info.addView(small(a.uid, 10f, SOFT).apply { typeface = Typeface.MONOSPACE })
         top.addView(info, lp(0, WRAP).also { it.weight = 1f })
         card.addView(top, lp(MATCH, WRAP))
-        val maxMs = maxOf(1L, accounts.values.maxOfOrNull { it.totalMs } ?: 1L)
+        val maxMs = maxOf(1L, data.accounts.values.maxOfOrNull { it.totalMs } ?: 1L)
         var w = 100f * a.totalMs / maxMs
         if (w < 3f) w = 3f
         val bar = LinearLayout(this).apply {
@@ -2922,7 +3396,7 @@ class AdminActivity : BaseActivity() {
         setOnClickListener { onClick() }
         pressable(this)
     }
-    private fun showDetail(a: Acc) {
+    private fun showDetail(a: AdminAccount) {
         val t = StreakStore.today()
         val color = PALETTE[(a.uid.hashCode() and 0x7fffffff) % PALETTE.size]
         val alive = a.streaks.count { it.alive(t) }
@@ -2930,7 +3404,7 @@ class AdminActivity : BaseActivity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(16), dp(16), dp(4))
         }
-        val heroOnline = a.uid in roomOnline
+        val heroOnline = a.uid in data.roomOnline
         val heroTint = color and 0x00FFFFFF
         val hero = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -3097,8 +3571,8 @@ class AdminActivity : BaseActivity() {
             else -> (d / 86400L).toString() + " дн назад"
         }
     }
-    private fun fireText(a: Acc, t: Long): String {
-        if (!duoOk) return "🔥 ?"
+    private fun fireText(a: AdminAccount, t: Long): String {
+        if (!data.duoOk) return "🔥 ?"
         if (a.streaks.isEmpty()) {
             return if (a.pending.isEmpty()) "🔥 нет" else "⏳ ждут: " + a.pending.size
         }
@@ -3110,27 +3584,19 @@ class AdminActivity : BaseActivity() {
             "🕯 погасли (" + a.streaks.size + ")"
         }
     }
-    private fun sessionText(a: Acc): String {
-        if (a.uid in roomOnline) return "🟢 в комнате"
+    private fun sessionText(a: AdminAccount): String {
+        if (a.uid in data.roomOnline) return "🟢 в комнате"
         val ts = maxOf(a.lastSeen, a.updatedAt)
         return if (ts > 0L) "⚪ " + agoText(ts) else "⚪ нет данных"
     }
-    private fun resolveStreakNames() {
-        for (a in accounts.values) {
-            if (a.streaks.none { it.name.isEmpty() }) continue
-            a.streaks = a.streaks.map { s ->
-                if (s.name.isNotEmpty()) s else s.copy(name = accounts[s.uid]?.name ?: "")
-            }
-        }
-    }
-    private fun addSessionSection(box: LinearLayout, a: Acc) {
+    private fun addSessionSection(box: LinearLayout, a: AdminAccount) {
         section(box, "Сессия")
         val c = card()
-        val online = a.uid in roomOnline
+        val online = a.uid in data.roomOnline
         infoRow(c, "Статус",
-            if (!onlineOk) "нет доступа к онлайну (проверь правила roomOnline)"
+            if (!data.onlineOk) "нет доступа к онлайну (проверь правила roomOnline)"
             else if (online) "🟢 сейчас в комнате" else "⚪ не в комнате")
-        if (!sessionsOk) {
+        if (!data.sessionsOk) {
             infoRow(c, "Активная сессия", "нет доступа к activeSession (проверь правила базы)")
         } else if (a.sessTs <= 0L && a.sessDevice.isEmpty()) {
             infoRow(c, "Активная сессия",
@@ -3154,7 +3620,7 @@ class AdminActivity : BaseActivity() {
         infoRow(c, "Блокировка", if (isBlocked(a)) "🚫 устройство заблокировано" else "нет")
         box.addView(c, lp(MATCH, WRAP))
     }
-    private fun addRoomsSection(box: LinearLayout, a: Acc) {
+    private fun addRoomsSection(box: LinearLayout, a: AdminAccount) {
         section(box, "Комнаты")
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         list.addView(small("Загрузка…", 13f, SOFT), lp(MATCH, WRAP).also { it.leftMargin = dp(4) })
@@ -3204,9 +3670,9 @@ class AdminActivity : BaseActivity() {
             }
         )
     }
-    private fun addStreakSection(box: LinearLayout, a: Acc, t: Long) {
+    private fun addStreakSection(box: LinearLayout, a: AdminAccount, t: Long) {
         section(box, "Огоньки (" + a.streaks.size + ")")
-        if (!duoOk) {
+        if (!data.duoOk) {
             box.addView(small("Нет доступа к duoPairs: проверь правила базы", 13f, RED),
                 lp(MATCH, WRAP).also { it.leftMargin = dp(4) })
             return
@@ -3259,7 +3725,7 @@ class AdminActivity : BaseActivity() {
                 lp(MATCH, WRAP).also { it.leftMargin = dp(4); it.topMargin = dp(4) })
         }
     }
-    private fun showActions(a: Acc) {
+    private fun showActions(a: AdminAccount) {
         val blockedNow = isBlocked(a)
         val items = arrayOf(
             "🆔 Изменить ID (uid)",
@@ -3438,7 +3904,7 @@ class AdminActivity : BaseActivity() {
             .setPositiveButton("Сохранить") { _, _ -> onOk(input.text.toString()) }
             .setNegativeButton("Отмена", null).show()
     }
-    private fun editUid(a: Acc) {
+    private fun editUid(a: AdminAccount) {
         if (a.uid == ADMIN_UID) { say("ID админа менять нельзя"); return }
         if (a.streaks.isNotEmpty()) { say("Сначала удали огоньки пользователя"); return }
         inputDialog("Изменить ID (uid)",
@@ -3448,7 +3914,7 @@ class AdminActivity : BaseActivity() {
             when {
                 n == a.uid -> say("ID не изменился")
                 !Regex("[A-Za-z0-9_-]{6,128}").matches(n) -> say("Недопустимый ID")
-                n in accounts || n == ADMIN_UID -> say("Такой ID уже занят")
+                n in data.accounts || n == ADMIN_UID -> say("Такой ID уже занят")
                 else -> confirm("Перенести на новый ID?",
                     "Профиль, почта, устройство, огоньки и ссылки у других будут переписаны с\n" + a.uid +
                             "\nна\n" + n +
@@ -3456,18 +3922,18 @@ class AdminActivity : BaseActivity() {
             }
         }
     }
-    private fun changeUid(a: Acc, newUid: String) {
+    private fun changeUid(a: AdminAccount, newUid: String) {
         val old = a.uid
         val moves = ArrayList<Pair<String, String>>()
         moves.add("profiles/$old" to "profiles/$newUid")
         moves.add("emails/$old" to "emails/$newUid")
         moves.add("accountDevices/$old" to "accountDevices/$newUid")
-        for (o in accounts.values) {
+        for (o in data.accounts.values) {
             if (o.uid == old) continue
             if (old in o.statKeys) moves.add("profiles/${o.uid}/stats/$old" to "profiles/${o.uid}/stats/$newUid")
         }
         val upd = HashMap<String, Any?>()
-        if (a.device.isNotEmpty() && a.device in blockedDevices) upd["blocked/${a.device}/uid"] = newUid
+        if (a.device.isNotEmpty() && a.device in data.blockedDevices) upd["blocked/${a.device}/uid"] = newUid
         var left = moves.size
         var failed = false
         say("Перенос…")
@@ -3488,24 +3954,24 @@ class AdminActivity : BaseActivity() {
             })
         }
     }
-    private fun setBlocked(a: Acc, block: Boolean) {
+    private fun setBlocked(a: AdminAccount, block: Boolean) {
         if (a.uid == ADMIN_UID) { say("Нельзя блокировать свой аккаунт"); return }
         if (a.device.isEmpty()) { say("Устройство неизвестно: пользователь должен открыть обновлённое приложение"); return }
-        if (block && a.device == accounts[ADMIN_UID]?.device) { say("Это твоё устройство, блокировка отменена"); return }
+        if (block && a.device == data.accounts[ADMIN_UID]?.device) { say("Это твоё устройство, блокировка отменена"); return }
         val ref = Fb.db.getReference("blocked").child(a.device)
         if (block) {
             val m = HashMap<String, Any>()
             m["ts"] = ServerValue.TIMESTAMP; m["uid"] = a.uid; m["name"] = a.name.take(60)
             ref.setValue(m)
-                .addOnSuccessListener { blockedDevices.add(a.device); render(); say("Устройство заблокировано") }
+                .addOnSuccessListener { data.blockedDevices.add(a.device); render(); say("Устройство заблокировано") }
                 .addOnFailureListener { noRights() }
         } else {
             ref.removeValue()
-                .addOnSuccessListener { blockedDevices.remove(a.device); render(); say("Устройство разблокировано") }
+                .addOnSuccessListener { data.blockedDevices.remove(a.device); render(); say("Устройство разблокировано") }
                 .addOnFailureListener { noRights() }
         }
     }
-    private fun deleteStreaks(a: Acc) {
+    private fun deleteStreaks(a: AdminAccount) {
         val upd = HashMap<String, Any?>()
         for (s in a.streaks) {
             upd["duoPairs/${StreakStore.pairId(a.uid, s.uid)}"] = null
@@ -3519,18 +3985,18 @@ class AdminActivity : BaseActivity() {
             .addOnSuccessListener { say("Огоньки удалены"); load() }
             .addOnFailureListener { noRights() }
     }
-    private fun resetTotal(a: Acc) {
+    private fun resetTotal(a: AdminAccount) {
         Fb.db.getReference("profiles").child(a.uid).child("totalMs").setValue(0L)
             .addOnSuccessListener { a.totalMs = 0L; render(); say("Время сброшено") }
             .addOnFailureListener { noRights() }
     }
     private fun findDead(): Set<String> {
         val refs = HashSet<String>()
-        for (a in accounts.values) {
+        for (a in data.accounts.values) {
             refs.addAll(a.statKeys)
             for (s in a.streaks) refs.add(s.uid)
         }
-        refs.removeAll(profileKeys)
+        refs.removeAll(data.profileKeys)
         return refs
     }
     private fun cleanDead() {
@@ -3550,7 +4016,7 @@ class AdminActivity : BaseActivity() {
             upd["accountDevices/$d"] = null
             upd["deleted/$d"] = true
         }
-        for (a in accounts.values) {
+        for (a in data.accounts.values) {
             if (a.uid in dead) continue
             for (d in dead) {
                 if (d in a.statKeys) upd["profiles/${a.uid}/stats/$d"] = null
@@ -3568,6 +4034,8 @@ class AdminActivity : BaseActivity() {
             .addOnFailureListener { noRights() }
     }
 }
+
+
 
 
 === ./app/src/main/java/com/melnikgames/rave/AdminCrown.kt ===
@@ -4525,6 +4993,286 @@ class ParticleBackground(ctx: Context) : View(ctx) {
             dot.color = ((fa * 255f).toInt() shl 24) or 0xFFFFFF
             c.drawCircle(ssx, ssy, dens * 1.8f, dot)
         }
+    }
+}
+
+
+=== ./app/src/main/java/com/melnikgames/rave/AdminRepository.kt ===
+package com.melnikgames.rave
+
+import android.os.Handler
+import android.os.Looper
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.database.DataSnapshot
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+
+/** Всё, что админка знает об одном аккаунте. */
+internal class AdminAccount(
+    val uid: String,
+    var name: String = "",
+    var email: String = "",
+    var totalMs: Long = 0L,
+    var updatedAt: Long = 0L,
+    var streaks: List<StreakStore.Streak> = emptyList(),
+    var statKeys: Set<String> = emptySet(),
+    var device: String = "",
+    var model: String = "",
+    var sessDevice: String = "",
+    var sessModel: String = "",
+    var sessTs: Long = 0L,
+    var lastSeen: Long = 0L,
+    var partners: Int = 0,
+    var pending: List<String> = emptyList()
+)
+
+/**
+ * Снимок данных админки. Заполняется [AdminRepository] по мере загрузки.
+ * Флаги `*Ok` показывают, что соответствующий узел базы удалось прочитать
+ * (иначе UI пишет «нет доступа», а не «пусто»).
+ */
+internal class AdminData {
+    val accounts = LinkedHashMap<String, AdminAccount>()
+    val profileKeys = HashSet<String>()
+    val blockedDevices = HashSet<String>()
+    val roomOnline = HashSet<String>()
+    var sessionsOk = true
+    var onlineOk = true
+    var duoOk = true
+    var idxOk = true
+
+    fun account(uid: String): AdminAccount = accounts.getOrPut(uid) { AdminAccount(uid) }
+
+    fun isBlocked(a: AdminAccount) = a.device.isNotEmpty() && a.device in blockedDevices
+
+    /** Подставляет имена в огоньки, у которых имя друга в индексе не нашлось. */
+    fun resolveStreakNames() {
+        for (a in accounts.values) {
+            if (a.streaks.none { it.name.isEmpty() }) continue
+            a.streaks = a.streaks.map { s ->
+                if (s.name.isNotEmpty()) s else s.copy(name = accounts[s.uid]?.name ?: "")
+            }
+        }
+    }
+}
+
+/**
+ * Загружает [AdminData] из Firebase. Не знает ничего про View.
+ *
+ * Загрузка — это список [Stage], выполняемых строго по очереди; ошибка
+ * чтения одного узла не обрывает остальные (см. `onFail`). Перед каждым шагом
+ * проверяется [isActive], так что устаревшая загрузка молча затухает.
+ */
+internal class AdminRepository {
+
+    interface Callback {
+        fun onProgress(percent: Int, label: String)
+        fun onLoaded()
+        fun onFailed(message: String)
+    }
+
+    private class Stage(
+        val percent: Int,
+        val label: String,
+        val run: (data: AdminData, next: () -> Unit) -> Unit
+    )
+
+    private val db get() = Fb.db
+    private val main = Handler(Looper.getMainLooper())
+
+    fun load(target: AdminData, isActive: () -> Boolean, cb: Callback) {
+        cb.onProgress(3, "Подключение…")
+        val user = FirebaseAuth.getInstance().currentUser
+        if (user == null) { cb.onFailed("Нет входа"); return }
+        val base = db.reference.toString()
+        user.getIdToken(false)
+            .addOnSuccessListener { r ->
+                val token = r.token
+                if (token == null) { if (isActive()) cb.onFailed("Не удалось получить токен"); return@addOnSuccessListener }
+                if (!isActive()) return@addOnSuccessListener
+                cb.onProgress(8, "Список профилей…")
+                Thread {
+                    val keys = try { fetchProfileKeys(base, token) } catch (e: Exception) { null }
+                    main.post {
+                        if (!isActive()) return@post
+                        if (keys == null) {
+                            cb.onFailed("Не удалось получить список профилей.\nПроверь, что правила базы обновлены (database.rules.json).")
+                        } else {
+                            target.profileKeys.addAll(keys)
+                            for (k in keys) target.account(k)
+                            runStages(target, isActive, cb)
+                        }
+                    }
+                }.start()
+            }
+            .addOnFailureListener { if (isActive()) cb.onFailed("Не удалось получить токен") }
+    }
+
+    /** Список uid-ключей профилей через REST `?shallow=true` — SDK столько бы не отдал за один запрос. */
+    private fun fetchProfileKeys(base: String, token: String): List<String>? {
+        val url = URL(base.trimEnd('/') + "/profiles.json?shallow=true&auth=" + URLEncoder.encode(token, "UTF-8"))
+        val c = url.openConnection() as HttpURLConnection
+        c.connectTimeout = 15000
+        c.readTimeout = 20000
+        try {
+            if (c.responseCode != 200) return null
+            val text = c.inputStream.bufferedReader().use { it.readText() }
+            if (text.trim() == "null") return emptyList()
+            return JSONObject(text).keys().asSequence().toList()
+        } finally { c.disconnect() }
+    }
+
+    // ───────────────────────── pipeline ─────────────────────────
+
+    private val stages: List<Stage> = listOf(
+        snapshotStage(15, "Почты…", "emails") { data, snap ->
+            for (c in snap.children) {
+                val k = c.key ?: continue
+                val v = c.getValue(String::class.java) ?: continue
+                data.account(k).email = v
+            }
+        },
+        snapshotStage(28, "Устройства…", "accountDevices") { data, snap ->
+            for (c in snap.children) {
+                val acc = data.account(c.key ?: continue)
+                acc.device = c.str("device")
+                acc.model = c.str("model")
+            }
+        },
+        snapshotStage(40, "Блокировки…", "blocked") { data, snap ->
+            for (c in snap.children) data.blockedDevices.add(c.key ?: continue)
+        },
+        snapshotStage(46, "Сессии…", "activeSession", onFail = { it.sessionsOk = false }) { data, snap ->
+            for (c in snap.children) {
+                val acc = data.account(c.key ?: continue)
+                acc.sessDevice = c.str("device")
+                acc.sessModel = c.str("model")
+                acc.sessTs = c.lng("ts")
+            }
+        },
+        snapshotStage(49, "Кто онлайн…", "roomOnline", onFail = { it.onlineOk = false }) { data, snap ->
+            for (c in snap.children) data.roomOnline.add(c.key ?: continue)
+        },
+        Stage(52, "Огоньки…") { data, next ->
+            db.getReference("duoPairs").addListenerForSingleValueEvent(
+                valueListener(onError = { data.duoOk = false; next() }) { pairs ->
+                    db.getReference("duoIdx").addListenerForSingleValueEvent(
+                        valueListener(onError = { data.idxOk = false; applyDuo(data, pairs, null); next() }) { idx ->
+                            applyDuo(data, pairs, idx); next()
+                        }
+                    )
+                }
+            )
+        }
+    )
+
+    private fun runStages(data: AdminData, isActive: () -> Boolean, cb: Callback) {
+        fun step(i: Int) {
+            if (!isActive()) return
+            if (i == stages.size) { loadProfiles(data, isActive, cb); return }
+            val st = stages[i]
+            cb.onProgress(st.percent, st.label)
+            st.run(data) { step(i + 1) }
+        }
+        step(0)
+    }
+
+    /** Один одиночный `get` узла [path]; при ошибке чтения вызывает [onFail] и всё равно идёт дальше. */
+    private fun snapshotStage(
+        percent: Int,
+        label: String,
+        path: String,
+        onFail: (AdminData) -> Unit = {},
+        apply: (AdminData, DataSnapshot) -> Unit
+    ) = Stage(percent, label) { data, next ->
+        db.getReference(path).addListenerForSingleValueEvent(
+            valueListener(onError = { onFail(data); next() }) { snap -> apply(data, snap); next() }
+        )
+    }
+
+    private fun applyDuo(data: AdminData, pairs: DataSnapshot, idx: DataSnapshot?) {
+        val lists = HashMap<String, ArrayList<StreakStore.Streak>>()
+        val pairIds = HashSet<String>()
+        for (p in pairs.children) {
+            val pid = p.key ?: continue
+            pairIds.add(pid)
+            var a = p.str("a")
+            var b = p.str("b")
+            if (a.isEmpty() || b.isEmpty()) {
+                val parts = pid.split("_")
+                if (parts.size != 2) continue
+                a = parts[0]
+                b = parts[1]
+            }
+            val days = p.lng("days").toInt()
+            val start = p.lng("start")
+            val last = p.lng("last")
+            val best = p.lng("best").toInt()
+            val total = p.lng("total").toInt()
+            for ((owner, friend) in listOf(a to b, b to a)) {
+                val name = idx?.child(owner)?.child(friend)?.child("name")
+                    ?.getValue(String::class.java) ?: ""
+                lists.getOrPut(owner) { ArrayList() }
+                    .add(StreakStore.Streak(friend, name, days, start, last, best, total))
+            }
+        }
+        for ((k, l) in lists) data.accounts[k]?.streaks = l
+        if (idx == null) return
+        val pending = HashMap<String, ArrayList<String>>()
+        for (o in idx.children) {
+            val owner = o.key ?: continue
+            for (f in o.children) {
+                val friend = f.key ?: continue
+                if (StreakStore.pairId(owner, friend) in pairIds) continue
+                val name = f.str("name")
+                pending.getOrPut(owner) { ArrayList() }.add(if (name.isEmpty()) friend else name)
+            }
+        }
+        for ((k, l) in pending) data.accounts[k]?.pending = l
+    }
+
+    // ───────────────────────── профили ─────────────────────────
+
+    private fun loadProfiles(data: AdminData, isActive: () -> Boolean, cb: Callback) {
+        val uids = data.accounts.keys.toList()
+        if (uids.isEmpty()) { finish(data, isActive, cb); return }
+        val reads = 4
+        val total = uids.size * reads
+        var left = total
+        fun tick() {
+            if (!isActive()) return
+            left--
+            val done = total - left
+            cb.onProgress(55 + 45 * done / total, "Профили: ${done / reads} из ${uids.size}")
+            if (left <= 0) finish(data, isActive, cb)
+        }
+        for (uid in uids) {
+            val ref = db.getReference("profiles").child(uid)
+            fun read(child: String, apply: (AdminAccount, DataSnapshot) -> Unit) =
+                ref.child(child).addListenerForSingleValueEvent(
+                    valueListener(onError = { tick() }) { snap ->
+                        data.accounts[uid]?.let { apply(it, snap) }
+                        tick()
+                    }
+                )
+            read("name") { a, s -> a.name = s.getValue(String::class.java) ?: "" }
+            read("totalMs") { a, s -> a.totalMs = (s.value as? Number)?.toLong() ?: 0L }
+            read("updatedAt") { a, s -> a.updatedAt = (s.value as? Number)?.toLong() ?: 0L }
+            read("stats") { a, s ->
+                a.statKeys = s.children.mapNotNull { it.key }.toSet()
+                a.lastSeen = s.children.maxOfOrNull { it.lng("last") } ?: 0L
+                a.partners = s.childrenCount.toInt()
+            }
+        }
+    }
+
+    private fun finish(data: AdminData, isActive: () -> Boolean, cb: Callback) {
+        if (!isActive()) return
+        data.resolveStreakNames()
+        cb.onProgress(100, "Готово")
+        cb.onLoaded()
     }
 }
 
@@ -26117,698 +26865,39 @@ object VideoTransfer {
 package com.melnikgames.rave
 
 import android.content.Context
-import android.media.AudioDeviceInfo
-import android.media.AudioManager
-import android.os.Handler
-import android.os.Looper
-import android.os.SystemClock
-import com.google.firebase.database.ChildEventListener
-import com.google.firebase.database.DataSnapshot
-import com.google.firebase.database.DatabaseError
-import com.google.firebase.database.DatabaseReference
-import com.google.firebase.database.ServerValue
-import com.google.firebase.database.ValueEventListener
-import org.webrtc.AudioSource
-import org.webrtc.AudioTrack
-import org.webrtc.DataChannel
-import org.webrtc.IceCandidate
-import org.webrtc.MediaConstraints
-import org.webrtc.MediaStream
-import org.webrtc.PeerConnection
-import org.webrtc.PeerConnectionFactory
-import org.webrtc.RTCStatsCollectorCallback
-import org.webrtc.RtpReceiver
-import org.webrtc.SdpObserver
-import org.webrtc.SessionDescription
-import org.webrtc.audio.JavaAudioDeviceModule
-import kotlin.math.max
-import kotlin.math.sqrt
 
-/** Все настройки голоса в одном месте. */
+/** Голосовой чат временно отключён. Вернуть: bash disable_voice.sh --restore */
 object VoiceConfig {
-    const val MAX_USERS = 6                 // сетка «каждый с каждым»: до 6 человек в голосе
-    const val OPUS_BITRATE = 48000          // бит/с на собеседника, моно — это уже «студийная» речь
-    const val CONNECT_TIMEOUT_MS = 20000L
-    const val DISCONNECT_GRACE_MS = 6000L
-    const val SPEAK_LEVEL = 0.015
-    const val SPEAK_HOLD_MS = 450L
-
-    // Публичный бесплатный TURN. Для стабильности замени на свой (Metered, Cloudflare Calls, coturn).
-    const val TURN_USER = "openrelayproject"
-    const val TURN_PASS = "openrelayproject"
-
-    fun iceServers(): List<PeerConnection.IceServer> {
-        val l = ArrayList<PeerConnection.IceServer>()
-        l.add(
-            PeerConnection.IceServer.builder(
-                listOf(
-                    "stun:stun.l.google.com:19302",
-                    "stun:stun1.l.google.com:19302",
-                    "stun:stun.cloudflare.com:3478"
-                )
-            ).createIceServer()
-        )
-        l.add(
-            PeerConnection.IceServer.builder(
-                listOf(
-                    "turn:openrelay.metered.ca:80",
-                    "turn:openrelay.metered.ca:443",
-                    "turn:openrelay.metered.ca:443?transport=tcp",
-                    "turns:openrelay.metered.ca:443?transport=tcp"
-                )
-            ).setUsername(TURN_USER).setPassword(TURN_PASS).createIceServer()
-        )
-        return l
-    }
+    const val ENABLED = false
+    const val MAX_USERS = 6
 }
 
-/**
- * Голосовой чат комнаты. Звук идёт напрямую между телефонами (WebRTC, Opus),
- * через Firebase проходит только крошечный сигналинг (SDP/ICE, пара КБ на соединение).
- *
- * Firebase:  rooms/{код}/voice/members/{uid} = {t, m}
- *            rooms/{код}/voice/sig/{кому}/{push} = {f, s, t, d}
- */
 object Voice {
     class Peer(val uid: String) {
-        var pc: PeerConnection? = null
-        var gen = 0
-        var sid = ""
-        var remoteSet = false
-        val pendingIce = ArrayList<IceCandidate>()
-        var connected = false
-        var everConnected = false
-        var badSince = 0L
-        val created = SystemClock.elapsedRealtime()
-        var listed = false
         var muted = false
-        var lastSpeak = 0L
-        var restarts = 0
+        var connected = false
     }
 
-    open class Sdp : SdpObserver {
-        override fun onCreateSuccess(d: SessionDescription) {}
-        override fun onSetSuccess() {}
-        override fun onCreateFailure(e: String?) {}
-        override fun onSetFailure(e: String?) {}
-    }
-
-    private val main = Handler(Looper.getMainLooper())
-    private val listeners = ArrayList<() -> Unit>()
     val peers = LinkedHashMap<String, Peer>()
-
     var roomId: String? = null
-        private set
     var joined = false
-        private set
     var starting = false
-        private set
     var muted = false
         private set
     var speaker = true
         private set
-    @Volatile
-    private var lastMySpeak = 0L
 
-    private var app: Context? = null
-    private var me = ""
-    private var errCb: ((String) -> Unit)? = null
-    private var factory: PeerConnectionFactory? = null
-    private var adm: JavaAudioDeviceModule? = null
-    private var source: AudioSource? = null
-    private var track: AudioTrack? = null
-    private var membersRef: DatabaseReference? = null
-    private var sigRef: DatabaseReference? = null
-    private var connRef: DatabaseReference? = null
-    private var membersL: ChildEventListener? = null
-    private var sigL: ChildEventListener? = null
-    private var connL: ValueEventListener? = null
-    private var prevMode = AudioManager.MODE_NORMAL
-    private var prevSpeaker = false
-    private var joinToken = 0
-    private var fast = false
-    private var factoryReady = false
-
-    fun addListener(l: () -> Unit) {
-        if (!listeners.contains(l)) listeners.add(l)
-    }
-
-    fun removeListener(l: () -> Unit) {
-        listeners.remove(l)
-    }
-
-    private fun notifyChanged() {
-        for (l in ArrayList(listeners)) l()
-    }
-
-    fun isSpeaking(p: Peer): Boolean =
-        p.connected && !p.muted && SystemClock.elapsedRealtime() - p.lastSpeak < VoiceConfig.SPEAK_HOLD_MS
-
-    fun isMeSpeaking(): Boolean =
-        joined && !muted && SystemClock.elapsedRealtime() - lastMySpeak < VoiceConfig.SPEAK_HOLD_MS
-
-    /** Экран виден — опрашиваем уровни громкости чаще, чтобы подсвечивать говорящих. */
-    fun setUiActive(on: Boolean) {
-        fast = on
-        if (joined) {
-            main.removeCallbacks(tick)
-            main.post(tick)
-        }
-    }
-
-    // ───────────── вход / выход ─────────────
-
+    fun addListener(l: () -> Unit) {}
+    fun removeListener(l: () -> Unit) {}
+    fun isSpeaking(p: Peer): Boolean = false
+    fun isMeSpeaking(): Boolean = false
+    fun setUiActive(on: Boolean) {}
     fun join(ctx: Context, room: String, uid: String, onError: (String) -> Unit) {
-        if (joined || starting) {
-            if (roomId == room) return
-            leave()
-        }
-        if (!Fb.isValidCode(room) || uid.isEmpty()) return
-        val appCtx = ctx.applicationContext
-        starting = true
-        val token = ++joinToken
-        Fb.room(room).child("voice").child("members").get()
-            .addOnSuccessListener { snap ->
-                if (token != joinToken || !starting) return@addOnSuccessListener
-                if (!snap.hasChild(uid) && snap.childrenCount >= VoiceConfig.MAX_USERS) {
-                    starting = false
-                    onError(appCtx.getString(R.string.voice_full, VoiceConfig.MAX_USERS))
-                    return@addOnSuccessListener
-                }
-                try {
-                    begin(appCtx, room, uid, onError)
-                } catch (e: Throwable) {
-                    errCb = onError
-                    fatal(appCtx.getString(R.string.voice_error, e.message ?: e.javaClass.simpleName))
-                }
-            }
-            .addOnFailureListener {
-                if (token != joinToken) return@addOnFailureListener
-                starting = false
-                onError(appCtx.getString(R.string.voice_denied_db))
-            }
+        onError("Голосовой чат временно отключён")
     }
-
-    private fun begin(appCtx: Context, room: String, uid: String, onError: (String) -> Unit) {
-        app = appCtx
-        me = uid
-        roomId = room
-        errCb = onError
-        muted = false
-
-        val am = appCtx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-        prevMode = am.mode
-        @Suppress("DEPRECATION")
-        prevSpeaker = am.isSpeakerphoneOn
-        am.mode = AudioManager.MODE_IN_COMMUNICATION
-        speaker = !headsetConnected(am)
-        @Suppress("DEPRECATION")
-        am.isSpeakerphoneOn = speaker
-
-        if (!factoryReady) {
-            PeerConnectionFactory.initialize(
-                PeerConnectionFactory.InitializationOptions.builder(appCtx).createInitializationOptions()
-            )
-            factoryReady = true
-        }
-        val module = JavaAudioDeviceModule.builder(appCtx)
-            .setSamplesReadyCallback(JavaAudioDeviceModule.SamplesReadyCallback { s ->
-                val d = s.data
-                var sum = 0.0
-                var i = 0
-                val n = d.size / 2
-                while (i + 1 < d.size) {
-                    val v = (d[i + 1].toInt() shl 8) or (d[i].toInt() and 0xFF)
-                    sum += v.toDouble() * v
-                    i += 2
-                }
-                if (n > 0 && sqrt(sum / n) / 32768.0 > VoiceConfig.SPEAK_LEVEL) {
-                    lastMySpeak = SystemClock.elapsedRealtime()
-                }
-            })
-            .createAudioDeviceModule()
-        adm = module
-        val f = PeerConnectionFactory.builder().setAudioDeviceModule(module).createPeerConnectionFactory()
-        factory = f
-
-        val c = MediaConstraints()
-        c.optional.add(MediaConstraints.KeyValuePair("googEchoCancellation", "true"))
-        c.optional.add(MediaConstraints.KeyValuePair("googNoiseSuppression", "true"))
-        c.optional.add(MediaConstraints.KeyValuePair("googAutoGainControl", "true"))
-        c.optional.add(MediaConstraints.KeyValuePair("googHighpassFilter", "true"))
-        val src = f.createAudioSource(c)
-        source = src
-        val t = f.createAudioTrack("mic0", src)
-        t.setEnabled(true)
-        track = t
-
-        val voice = Fb.room(room).child("voice")
-        membersRef = voice.child("members")
-        sigRef = voice.child("sig").child(uid)
-        connRef = Fb.db.getReference(".info/connected")
-
-        joined = true
-        starting = false
-        VoiceService.start(appCtx)
-        main.removeCallbacks(tick)
-        main.post(tick)
-        notifyChanged()
-
-        val token = joinToken
-        // Сначала чистим свой «почтовый ящик» от старых сообщений, потом слушаем.
-        sigRef?.removeValue()?.addOnCompleteListener {
-            if (joined && token == joinToken) attach()
-        }
-    }
-
-    private fun attach() {
-        val members = membersRef ?: return
-        val sig = sigRef ?: return
-        val conn = connRef ?: return
-
-        sigL = object : ChildEventListener {
-            override fun onChildAdded(s: DataSnapshot, prev: String?) {
-                try {
-                    onSignal(s)
-                } finally {
-                    s.ref.removeValue()
-                }
-            }
-            override fun onChildChanged(s: DataSnapshot, prev: String?) {}
-            override fun onChildRemoved(s: DataSnapshot) {}
-            override fun onChildMoved(s: DataSnapshot, prev: String?) {}
-            override fun onCancelled(e: DatabaseError) {
-                fatal(app?.getString(R.string.voice_denied_db) ?: "denied")
-            }
-        }
-        sig.addChildEventListener(sigL!!)
-
-        membersL = object : ChildEventListener {
-            override fun onChildAdded(s: DataSnapshot, prev: String?) {
-                val uid = s.key ?: return
-                if (uid == me) return
-                val p = peers.getOrPut(uid) { Peer(uid) }
-                p.listed = true
-                p.muted = s.child("m").getValue(Boolean::class.java) == true
-                if (p.pc == null && me > uid) startOffer(p)
-                notifyChanged()
-            }
-            override fun onChildChanged(s: DataSnapshot, prev: String?) {
-                val uid = s.key ?: return
-                if (uid == me) return
-                peers[uid]?.muted = s.child("m").getValue(Boolean::class.java) == true
-                notifyChanged()
-            }
-            override fun onChildRemoved(s: DataSnapshot) {
-                val uid = s.key ?: return
-                if (uid == me) return
-                peers.remove(uid)?.let { closePc(it) }
-                notifyChanged()
-            }
-            override fun onChildMoved(s: DataSnapshot, prev: String?) {}
-            override fun onCancelled(e: DatabaseError) {
-                fatal(app?.getString(R.string.voice_denied_db) ?: "denied")
-            }
-        }
-        members.addChildEventListener(membersL!!)
-
-        connL = object : ValueEventListener {
-            override fun onDataChange(s: DataSnapshot) {
-                if (s.getValue(Boolean::class.java) == true) publishMe()
-            }
-            override fun onCancelled(e: DatabaseError) {}
-        }
-        conn.addValueEventListener(connL!!)
-    }
-
-    private fun publishMe() {
-        val mine = membersRef?.child(me) ?: return
-        mine.onDisconnect().removeValue()
-        mine.setValue(hashMapOf<String, Any>("t" to ServerValue.TIMESTAMP, "m" to muted))
-            .addOnFailureListener {
-                fatal(app?.getString(R.string.voice_denied_db) ?: "denied")
-            }
-    }
-
-    fun leave() {
-        starting = false
-        joinToken++
-        if (!joined && roomId == null) return
-        joined = false
-        main.removeCallbacks(tick)
-        try { membersL?.let { membersRef?.removeEventListener(it) } } catch (e: Throwable) {}
-        try { sigL?.let { sigRef?.removeEventListener(it) } } catch (e: Throwable) {}
-        try { connL?.let { connRef?.removeEventListener(it) } } catch (e: Throwable) {}
-        membersL = null; sigL = null; connL = null
-        try {
-            membersRef?.child(me)?.onDisconnect()?.cancel()
-            membersRef?.child(me)?.removeValue()
-            sigRef?.removeValue()
-        } catch (e: Throwable) {}
-        for (p in ArrayList(peers.values)) closePc(p)
-        peers.clear()
-        try { track?.setEnabled(false) } catch (e: Throwable) {}
-        try { track?.dispose() } catch (e: Throwable) {}
-        try { source?.dispose() } catch (e: Throwable) {}
-        try { factory?.dispose() } catch (e: Throwable) {}
-        try { adm?.release() } catch (e: Throwable) {}
-        track = null; source = null; factory = null; adm = null
-        val ctx = app
-        if (ctx != null) {
-            try {
-                val am = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-                @Suppress("DEPRECATION")
-                am.isSpeakerphoneOn = prevSpeaker
-                am.mode = prevMode
-            } catch (e: Throwable) {}
-            VoiceService.stop(ctx)
-        }
-        roomId = null
-        membersRef = null; sigRef = null; connRef = null
-        notifyChanged()
-    }
-
-    private fun fatal(msg: String) {
-        val cb = errCb
-        leave()
-        cb?.invoke(msg)
-    }
-
-    // ───────────── управление ─────────────
-
-    fun setMuted(m: Boolean) {
-        muted = m
-        track?.setEnabled(!m)
-        membersRef?.child(me)?.child("m")?.setValue(m)
-        notifyChanged()
-    }
-
-    fun setSpeaker(on: Boolean) {
-        speaker = on
-        val ctx = app ?: return
-        try {
-            val am = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-            @Suppress("DEPRECATION")
-            am.isSpeakerphoneOn = on
-        } catch (e: Throwable) {}
-        notifyChanged()
-    }
-
-    private fun headsetConnected(am: AudioManager): Boolean {
-        return try {
-            for (d in am.getDevices(AudioManager.GET_DEVICES_OUTPUTS)) {
-                when (d.type) {
-                    AudioDeviceInfo.TYPE_WIRED_HEADSET,
-                    AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
-                    AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
-                    AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
-                    22, // TYPE_USB_HEADSET
-                    26 -> return true // TYPE_BLE_HEADSET
-                }
-            }
-            false
-        } catch (e: Throwable) {
-            false
-        }
-    }
-
-    // ───────────── сигналинг ─────────────
-
-    private fun send(to: String, type: String, sid: String, data: String) {
-        val room = roomId ?: return
-        val r = Fb.room(room).child("voice").child("sig").child(to).push()
-        r.setValue(hashMapOf<String, Any>("f" to me, "s" to sid, "t" to type, "d" to data))
-    }
-
-    private fun onSignal(s: DataSnapshot) {
-        if (!joined) return
-        val from = s.child("f").getValue(String::class.java) ?: return
-        val type = s.child("t").getValue(String::class.java) ?: return
-        val sid = s.child("s").getValue(String::class.java) ?: ""
-        val d = s.child("d").getValue(String::class.java) ?: ""
-        if (from == me) return
-        val p = peers.getOrPut(from) { Peer(from) }
-        when (type) {
-            "offer" -> onOffer(p, sid, d)
-            "answer" -> onAnswer(p, sid, d)
-            "ice" -> onIce(p, sid, d)
-            "restart" -> {
-                if (me > from && p.sid == sid && p.pc != null) {
-                    closePc(p)
-                    main.postDelayed({
-                        if (joined && peers[from] === p && p.pc == null) startOffer(p)
-                    }, 300)
-                }
-            }
-        }
-    }
-
-    private fun obs(p: Peer, token: Int): PeerConnection.Observer = object : PeerConnection.Observer {
-        override fun onSignalingChange(s: PeerConnection.SignalingState?) {}
-        override fun onIceConnectionChange(s: PeerConnection.IceConnectionState?) {
-            main.post {
-                if (token != p.gen) return@post
-                when (s) {
-                    PeerConnection.IceConnectionState.CONNECTED,
-                    PeerConnection.IceConnectionState.COMPLETED -> {
-                        p.connected = true
-                        p.everConnected = true
-                        p.restarts = 0
-                    }
-                    PeerConnection.IceConnectionState.DISCONNECTED -> {
-                        p.connected = false
-                        p.badSince = SystemClock.elapsedRealtime()
-                    }
-                    PeerConnection.IceConnectionState.FAILED -> {
-                        p.connected = false
-                        restart(p)
-                    }
-                    else -> {}
-                }
-                notifyChanged()
-            }
-        }
-        override fun onIceConnectionReceivingChange(b: Boolean) {}
-        override fun onIceGatheringChange(s: PeerConnection.IceGatheringState?) {}
-        override fun onIceCandidate(c: IceCandidate?) {
-            if (c == null) return
-            main.post {
-                if (token == p.gen && p.pc != null) {
-                    send(p.uid, "ice", p.sid, "${c.sdpMid}\n${c.sdpMLineIndex}\n${c.sdp}")
-                }
-            }
-        }
-        override fun onIceCandidatesRemoved(c: Array<out IceCandidate>?) {}
-        override fun onAddStream(s: MediaStream?) {}
-        override fun onRemoveStream(s: MediaStream?) {}
-        override fun onDataChannel(d: DataChannel?) {}
-        override fun onRenegotiationNeeded() {}
-        override fun onAddTrack(r: RtpReceiver?, s: Array<out MediaStream>?) {}
-    }
-
-    private fun createPc(p: Peer): PeerConnection? {
-        val f = factory ?: return null
-        val cfg = PeerConnection.RTCConfiguration(VoiceConfig.iceServers())
-        cfg.sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN
-        cfg.bundlePolicy = PeerConnection.BundlePolicy.MAXBUNDLE
-        cfg.rtcpMuxPolicy = PeerConnection.RtcpMuxPolicy.REQUIRE
-        cfg.continualGatheringPolicy = PeerConnection.ContinualGatheringPolicy.GATHER_CONTINUALLY
-        val pc = f.createPeerConnection(cfg, obs(p, p.gen)) ?: return null
-        track?.let { pc.addTrack(it, listOf("voice")) }
-        p.pc = pc
-        p.remoteSet = false
-        p.connected = false
-        p.badSince = SystemClock.elapsedRealtime()
-        p.pendingIce.clear()
-        return pc
-    }
-
-    private fun closePc(p: Peer) {
-        p.gen++
-        val pc = p.pc
-        p.pc = null
-        p.remoteSet = false
-        p.connected = false
-        p.pendingIce.clear()
-        if (pc != null) {
-            try { pc.close() } catch (e: Throwable) {}
-            try { pc.dispose() } catch (e: Throwable) {}
-        }
-    }
-
-    private fun startOffer(p: Peer) {
-        if (!joined) return
-        closePc(p)
-        p.sid = System.currentTimeMillis().toString(36) + (Math.random() * 1000).toInt()
-        val pc = createPc(p) ?: return
-        pc.createOffer(object : Sdp() {
-            override fun onCreateSuccess(d: SessionDescription) {
-                val tuned = SessionDescription(d.type, tuneOpus(d.description))
-                pc.setLocalDescription(object : Sdp() {
-                    override fun onSetSuccess() {
-                        main.post { if (p.pc === pc) send(p.uid, "offer", p.sid, tuned.description) }
-                    }
-                    override fun onSetFailure(e: String?) {
-                        main.post { if (p.pc === pc) restart(p) }
-                    }
-                }, tuned)
-            }
-            override fun onCreateFailure(e: String?) {
-                main.post { if (p.pc === pc) restart(p) }
-            }
-        }, MediaConstraints())
-    }
-
-    private fun onOffer(p: Peer, sid: String, sdp: String) {
-        closePc(p)
-        p.sid = sid
-        val pc = createPc(p) ?: return
-        pc.setRemoteDescription(object : Sdp() {
-            override fun onSetSuccess() {
-                main.post {
-                    if (p.pc !== pc) return@post
-                    p.remoteSet = true
-                    drainIce(p)
-                    pc.createAnswer(object : Sdp() {
-                        override fun onCreateSuccess(d: SessionDescription) {
-                            val tuned = SessionDescription(d.type, tuneOpus(d.description))
-                            pc.setLocalDescription(object : Sdp() {
-                                override fun onSetSuccess() {
-                                    main.post { if (p.pc === pc) send(p.uid, "answer", sid, tuned.description) }
-                                }
-                                override fun onSetFailure(e: String?) {
-                                    main.post { if (p.pc === pc) restart(p) }
-                                }
-                            }, tuned)
-                        }
-                        override fun onCreateFailure(e: String?) {
-                            main.post { if (p.pc === pc) restart(p) }
-                        }
-                    }, MediaConstraints())
-                }
-            }
-            override fun onSetFailure(e: String?) {
-                main.post { if (p.pc === pc) restart(p) }
-            }
-        }, SessionDescription(SessionDescription.Type.OFFER, sdp))
-    }
-
-    private fun onAnswer(p: Peer, sid: String, sdp: String) {
-        val pc = p.pc ?: return
-        if (p.sid != sid || p.remoteSet) return
-        pc.setRemoteDescription(object : Sdp() {
-            override fun onSetSuccess() {
-                main.post {
-                    if (p.pc !== pc) return@post
-                    p.remoteSet = true
-                    drainIce(p)
-                }
-            }
-            override fun onSetFailure(e: String?) {
-                main.post { if (p.pc === pc) restart(p) }
-            }
-        }, SessionDescription(SessionDescription.Type.ANSWER, sdp))
-    }
-
-    private fun onIce(p: Peer, sid: String, data: String) {
-        val pc = p.pc ?: return
-        if (p.sid != sid) return
-        val parts = data.split("\n", limit = 3)
-        if (parts.size < 3) return
-        val c = IceCandidate(parts[0], parts[1].toIntOrNull() ?: 0, parts[2])
-        if (p.remoteSet) pc.addIceCandidate(c) else p.pendingIce.add(c)
-    }
-
-    private fun drainIce(p: Peer) {
-        val pc = p.pc ?: return
-        for (c in ArrayList(p.pendingIce)) pc.addIceCandidate(c)
-        p.pendingIce.clear()
-    }
-
-    private fun restart(p: Peer) {
-        if (!joined) return
-        val oldSid = p.sid
-        closePc(p)
-        if (p.restarts++ > 6) return
-        if (me > p.uid) {
-            main.postDelayed({
-                if (joined && peers[p.uid] === p && p.pc == null) startOffer(p)
-            }, 700)
-        } else {
-            send(p.uid, "restart", oldSid, "")
-        }
-    }
-
-    /** Opus: 48 кГц, моно, FEC (восстановление потерь), заданный битрейт. */
-    private fun tuneOpus(sdp: String): String {
-        val lines = sdp.split("\r\n").toMutableList()
-        var pt: String? = null
-        for (l in lines) {
-            if (l.startsWith("a=rtpmap:") && l.contains("opus/48000")) {
-                pt = l.substring(9).substringBefore(' ')
-                break
-            }
-        }
-        if (pt == null) return sdp
-        val params = "minptime=10;useinbandfec=1;usedtx=0;stereo=0;sprop-stereo=0;" +
-            "maxaveragebitrate=${VoiceConfig.OPUS_BITRATE};maxplaybackrate=48000;cbr=0"
-        val idx = lines.indexOfFirst { it.startsWith("a=fmtp:$pt ") }
-        if (idx >= 0) {
-            lines[idx] = "a=fmtp:$pt $params"
-        } else {
-            val r = lines.indexOfFirst { it.startsWith("a=rtpmap:$pt ") }
-            if (r >= 0) lines.add(r + 1, "a=fmtp:$pt $params")
-        }
-        return lines.joinToString("\r\n")
-    }
-
-    // ───────────── сторожок и уровни громкости ─────────────
-
-    private val tick = object : Runnable {
-        override fun run() {
-            if (!joined) return
-            val now = SystemClock.elapsedRealtime()
-            for (p in ArrayList(peers.values)) {
-                if (!p.listed && now - p.created > 8000L && !p.connected) {
-                    peers.remove(p.uid)
-                    closePc(p)
-                    continue
-                }
-                if (p.pc != null && !p.connected) {
-                    val limit = if (p.everConnected) VoiceConfig.DISCONNECT_GRACE_MS else VoiceConfig.CONNECT_TIMEOUT_MS
-                    if (now - p.badSince > limit) restart(p)
-                }
-            }
-            if (fast) {
-                pollLevels(now)
-                notifyChanged()
-            }
-            main.postDelayed(this, if (fast) 300L else 3000L)
-        }
-    }
-
-    private fun pollLevels(now: Long) {
-        for (p in peers.values) {
-            val pc = p.pc ?: continue
-            if (!p.connected) continue
-            val gen = p.gen
-            try {
-                pc.getStats(RTCStatsCollectorCallback { report ->
-                    var lvl = 0.0
-                    for (st in report.statsMap.values) {
-                        val m = st.members
-                        val v = m["audioLevel"] as? Number ?: continue
-                        val remote = st.type == "inbound-rtp" || (st.type == "track" && m["remoteSource"] == true)
-                        if (remote) lvl = max(lvl, v.toDouble())
-                    }
-                    if (lvl > VoiceConfig.SPEAK_LEVEL) {
-                        main.post { if (p.gen == gen) p.lastSpeak = SystemClock.elapsedRealtime() }
-                    }
-                })
-            } catch (e: Throwable) {
-            }
-        }
-    }
+    fun leave() {}
+    fun setMuted(m: Boolean) {}
+    fun setSpeaker(on: Boolean) {}
 }
 
 
@@ -29530,6 +29619,7 @@ internal class WatchVoice(private val a: WatchActivity) {
     }
 
     fun bind() {
+        if (!VoiceConfig.ENABLED) return
         if (bound) return
         val invite = a.findViewById<View>(R.id.btnInvite) ?: return
         val bar = invite.parent as? ViewGroup ?: return
