@@ -30,12 +30,7 @@ import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.database.DataSnapshot
 import com.google.firebase.database.ServerValue
-import org.json.JSONObject
-import java.net.HttpURLConnection
-import java.net.URL
-import java.net.URLEncoder
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -48,31 +43,8 @@ class AdminActivity : BaseActivity() {
     companion object {
         val ADMIN_UID: String = BuildConfig.ADMIN_UID
     }
-    private class Acc(
-        val uid: String,
-        var name: String = "",
-        var email: String = "",
-        var totalMs: Long = 0L,
-        var updatedAt: Long = 0L,
-        var streaks: List<StreakStore.Streak> = emptyList(),
-        var statKeys: Set<String> = emptySet(),
-        var device: String = "",
-        var model: String = "",
-        var sessDevice: String = "",
-        var sessModel: String = "",
-        var sessTs: Long = 0L,
-        var lastSeen: Long = 0L,
-        var partners: Int = 0,
-        var pending: List<String> = emptyList()
-    )
-    private val roomOnline = HashSet<String>()
-    private var sessionsOk = true
-    private var onlineOk = true
-    private var duoOk = true
-    private var idxOk = true
-    private val accounts = LinkedHashMap<String, Acc>()
-    private val profileKeys = HashSet<String>()
-    private val blockedDevices = HashSet<String>()
+    private val repo = AdminRepository()
+    private var data = AdminData()
     private lateinit var listBox: LinearLayout
     private lateinit var txtCount: TextView
     private lateinit var txtState: TextView
@@ -106,7 +78,7 @@ class AdminActivity : BaseActivity() {
     private fun col(res: Int) = ContextCompat.getColor(this, res)
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
     private fun say(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()
-    private fun isBlocked(a: Acc) = a.device.isNotEmpty() && a.device in blockedDevices
+    private fun isBlocked(a: AdminAccount) = data.isBlocked(a)
     private fun rounded(fill: Int, stroke: Int, r: Int) = GradientDrawable().apply {
         cornerRadius = dp(r).toFloat()
         setColor(fill)
@@ -341,8 +313,8 @@ class AdminActivity : BaseActivity() {
     }
     private fun load() {
         val id = ++loadId
-        accounts.clear(); profileKeys.clear(); blockedDevices.clear()
-        roomOnline.clear(); sessionsOk = true; onlineOk = true; duoOk = true; idxOk = true
+        val fresh = AdminData()
+        data = fresh
         loading = true
         refreshIcon?.setSpinning(true)
         animateCards = false
@@ -352,218 +324,21 @@ class AdminActivity : BaseActivity() {
         loadBox.animate().cancel(); loadBox.alpha = 1f
         loadBox.visibility = View.VISIBLE
         showSkeleton()
-        setProg(3, "Подключение…")
-        val user = FirebaseAuth.getInstance().currentUser
-        if (user == null) { fail("Нет входа"); return }
-        val base = Fb.db.reference.toString()
-        user.getIdToken(false)
-            .addOnSuccessListener { r ->
-                val token = r.token
-                if (token == null) { fail("Не удалось получить токен"); return@addOnSuccessListener }
-                setProg(8, "Список профилей…")
-                Thread {
-                    val keys = try { fetchProfileKeys(base, token) } catch (e: Exception) { null }
-                    runOnUiThread {
-                        if (id != loadId || isDestroyed) return@runOnUiThread
-                        if (keys == null) {
-                            fail("Не удалось получить список профилей.\nПроверь, что правила базы обновлены (database.rules.json).")
-                        } else loadDetails(id, keys)
-                    }
-                }.start()
-            }
-            .addOnFailureListener { fail("Не удалось получить токен") }
+        repo.load(fresh, { id == loadId && !isDestroyed }, object : AdminRepository.Callback {
+            override fun onProgress(percent: Int, label: String) = setProg(percent, label)
+            override fun onFailed(message: String) = fail(message)
+            override fun onLoaded() = finishLoad()
+        })
     }
-    private fun fetchProfileKeys(base: String, token: String): List<String>? {
-        val url = URL(base.trimEnd('/') + "/profiles.json?shallow=true&auth=" + URLEncoder.encode(token, "UTF-8"))
-        val c = url.openConnection() as HttpURLConnection
-        c.connectTimeout = 15000
-        c.readTimeout = 20000
-        try {
-            if (c.responseCode != 200) return null
-            val text = c.inputStream.bufferedReader().use { it.readText() }
-            if (text.trim() == "null") return emptyList()
-            val o = JSONObject(text)
-            val out = ArrayList<String>()
-            val it = o.keys()
-            while (it.hasNext()) out.add(it.next())
-            return out
-        } finally { c.disconnect() }
-    }
-    private fun loadDetails(id: Int, keys: List<String>) {
-        if (id != loadId || isDestroyed) return
-        setProg(15, "Почты…")
-        profileKeys.addAll(keys)
-        for (k in keys) accounts[k] = Acc(k)
-        Fb.db.getReference("emails").addListenerForSingleValueEvent(
-            valueListener(onError = { _ -> loadDevices(id) }) { snap ->
-                for (c in snap.children) {
-                    val k = c.key ?: continue
-                    val v = c.getValue(String::class.java) ?: continue
-                    accounts.getOrPut(k) { Acc(k) }.email = v
-                }
-                loadDevices(id)
-            }
-        )
-    }
-    private fun loadDevices(id: Int) {
-        if (id != loadId || isDestroyed) return
-        setProg(28, "Устройства…")
-        Fb.db.getReference("accountDevices").addListenerForSingleValueEvent(
-            valueListener(onError = { _ -> loadBlocked(id) }) { snap ->
-                for (c in snap.children) {
-                    val k = c.key ?: continue
-                    val acc = accounts.getOrPut(k) { Acc(k) }
-                    acc.device = c.str("device")
-                    acc.model = c.str("model")
-                }
-                loadBlocked(id)
-            }
-        )
-    }
-    private fun loadBlocked(id: Int) {
-        if (id != loadId || isDestroyed) return
-        setProg(40, "Блокировки…")
-        Fb.db.getReference("blocked").addListenerForSingleValueEvent(
-            valueListener(onError = { _ -> loadSessions(id) }) { snap ->
-                for (c in snap.children) {
-                    val k = c.key ?: continue
-                    blockedDevices.add(k)
-                }
-                loadSessions(id)
-            }
-        )
-    }
-    private fun loadSessions(id: Int) {
-        if (id != loadId || isDestroyed) return
-        setProg(46, "Сессии…")
-        Fb.db.getReference("activeSession").addListenerForSingleValueEvent(
-            valueListener(onError = { _ -> sessionsOk = false; loadOnline(id) }) { snap ->
-                for (c in snap.children) {
-                    val k = c.key ?: continue
-                    val acc = accounts.getOrPut(k) { Acc(k) }
-                    acc.sessDevice = c.str("device")
-                    acc.sessModel = c.str("model")
-                    acc.sessTs = c.lng("ts")
-                }
-                loadOnline(id)
-            }
-        )
-    }
-    private fun loadOnline(id: Int) {
-        if (id != loadId || isDestroyed) return
-        setProg(49, "Кто онлайн…")
-        Fb.db.getReference("roomOnline").addListenerForSingleValueEvent(
-            valueListener(onError = { _ -> onlineOk = false; loadStreaks(id) }) { snap ->
-                for (c in snap.children) {
-                    val k = c.key ?: continue
-                    roomOnline.add(k)
-                }
-                loadStreaks(id)
-            }
-        )
-    }
-    private fun loadStreaks(id: Int) {
-        if (id != loadId || isDestroyed) return
-        setProg(52, "Огоньки…")
-        Fb.db.getReference("duoPairs").addListenerForSingleValueEvent(
-            valueListener(onError = { _ -> duoOk = false; loadProfiles(id) }) { pSnap ->
-                Fb.db.getReference("duoIdx").addListenerForSingleValueEvent(
-                    valueListener(onError = { _ -> idxOk = false; applyDuo(id, pSnap, null) }) { iSnap ->
-                        applyDuo(id, pSnap, iSnap)
-                    }
-                )
-            }
-        )
-    }
-    private fun applyDuo(id: Int, pSnap: DataSnapshot, iSnap: DataSnapshot?) {
-        if (id != loadId || isDestroyed) return
-        val lists = HashMap<String, ArrayList<StreakStore.Streak>>()
-        val pairIds = HashSet<String>()
-        for (p in pSnap.children) {
-            val pid = p.key ?: continue
-            pairIds.add(pid)
-            var a = p.str("a")
-            var b = p.str("b")
-            if (a.isEmpty() || b.isEmpty()) {
-                val parts = pid.split("_")
-                if (parts.size != 2) continue
-                a = parts[0]
-                b = parts[1]
-            }
-            val days = p.lng("days").toInt()
-            val start = p.lng("start")
-            val last = p.lng("last")
-            val best = p.lng("best").toInt()
-            val total = p.lng("total").toInt()
-            for ((owner, friend) in listOf(a to b, b to a)) {
-                val nm = iSnap?.child(owner)?.child(friend)?.child("name")
-                    ?.getValue(String::class.java) ?: ""
-                lists.getOrPut(owner) { ArrayList() }
-                    .add(StreakStore.Streak(friend, nm, days, start, last, best, total))
-            }
-        }
-        for ((k, l) in lists) accounts[k]?.streaks = l
-        if (iSnap != null) {
-            val pend = HashMap<String, ArrayList<String>>()
-            for (o in iSnap.children) {
-                val owner = o.key ?: continue
-                for (f in o.children) {
-                    val friend = f.key ?: continue
-                    if (StreakStore.pairId(owner, friend) in pairIds) continue
-                    val nm = f.str("name")
-                    pend.getOrPut(owner) { ArrayList() }.add(if (nm.isEmpty()) friend else nm)
-                }
-            }
-            for ((k, l) in pend) accounts[k]?.pending = l
-        }
-        loadProfiles(id)
-    }
-    private fun loadProfiles(id: Int) {
-        if (id != loadId || isDestroyed) return
-        val uids = accounts.keys.toList()
-        if (uids.isEmpty()) { finishLoad(id); return }
-        val total = uids.size * 4
-        var left = total
-        fun tick() {
-            if (id != loadId) return
-            left--
-            val done = total - left
-            setProg(55 + 45 * done / total, "Профили: " + (done / 4) + " из " + uids.size)
-            if (left <= 0) finishLoad(id)
-        }
-        for (u in uids) {
-            val ref = Fb.db.getReference("profiles").child(u)
-            ref.child("name").addListenerForSingleValueEvent(valueListener(onError = { _ -> tick() }) { s ->
-                accounts[u]?.name = s.getValue(String::class.java) ?: ""; tick()
-            })
-            ref.child("totalMs").addListenerForSingleValueEvent(valueListener(onError = { _ -> tick() }) { s ->
-                accounts[u]?.totalMs = (s.value as? Number)?.toLong() ?: 0L; tick()
-            })
-            ref.child("updatedAt").addListenerForSingleValueEvent(valueListener(onError = { _ -> tick() }) { s ->
-                accounts[u]?.updatedAt = (s.value as? Number)?.toLong() ?: 0L; tick()
-            })
-            ref.child("stats").addListenerForSingleValueEvent(valueListener(onError = { _ -> tick() }) { s ->
-                accounts[u]?.let { ac ->
-                    ac.statKeys = s.children.mapNotNull { it.key }.toSet()
-                    ac.lastSeen = s.children.maxOfOrNull { it.lng("last") } ?: 0L
-                    ac.partners = s.childrenCount.toInt()
-                }
-                tick()
-            })
-        }
-    }
-    private fun finishLoad(id: Int) {
-        if (id != loadId || isDestroyed) return
-        setProg(100, "Готово")
+    private fun finishLoad() {
         loading = false
         refreshIcon?.setSpinning(false)
         stopSkeleton()
         loadBox.animate().alpha(0f).setStartDelay(250).setDuration(300).withEndAction {
             loadBox.visibility = View.GONE; loadBox.alpha = 1f
         }.start()
-        txtState.visibility = if (accounts.isEmpty()) View.VISIBLE else View.GONE
-        if (accounts.isEmpty()) txtState.text = "Аккаунтов пока нет"
-        resolveStreakNames()
+        txtState.visibility = if (data.accounts.isEmpty()) View.VISIBLE else View.GONE
+        if (data.accounts.isEmpty()) txtState.text = "Аккаунтов пока нет"
         animateCards = true
         render()
     }
@@ -571,11 +346,11 @@ class AdminActivity : BaseActivity() {
         if (loading) return
         listBox.removeAllViews()
         val q = query.trim().lowercase()
-        val list = accounts.values.filter {
+        val list = data.accounts.values.filter {
             q.isEmpty() || it.name.lowercase().contains(q) ||
                     it.email.lowercase().contains(q) || it.uid.lowercase().contains(q)
         }.sortedByDescending { it.totalMs }
-        val cnt = if (q.isEmpty()) accounts.size.toString() else "${list.size}/${accounts.size}"
+        val cnt = if (q.isEmpty()) data.accounts.size.toString() else "${list.size}/${data.accounts.size}"
         txtCount.textSize = if (cnt.length > 3) 10f else 13f
         txtCount.text = cnt
         for ((i, a) in list.withIndex()) {
@@ -612,11 +387,11 @@ class AdminActivity : BaseActivity() {
         val b = color and 0x00FFFFFF
         background = rounded(b or 0x22000000, b or 0x44000000, 12)
     }
-    private fun row(a: Acc): View {
+    private fun row(a: AdminAccount): View {
         val t = StreakStore.today()
         val alive = a.streaks.count { it.alive(t) }
         val blocked = isBlocked(a)
-        val online = a.uid in roomOnline
+        val online = a.uid in data.roomOnline
         val color = PALETTE[(a.uid.hashCode() and 0x7fffffff) % PALETTE.size]
         val tint = color and 0x00FFFFFF
         val card = LinearLayout(this).apply {
@@ -668,7 +443,7 @@ class AdminActivity : BaseActivity() {
         info.addView(small(a.uid, 10f, SOFT).apply { typeface = Typeface.MONOSPACE })
         top.addView(info, lp(0, WRAP).also { it.weight = 1f })
         card.addView(top, lp(MATCH, WRAP))
-        val maxMs = maxOf(1L, accounts.values.maxOfOrNull { it.totalMs } ?: 1L)
+        val maxMs = maxOf(1L, data.accounts.values.maxOfOrNull { it.totalMs } ?: 1L)
         var w = 100f * a.totalMs / maxMs
         if (w < 3f) w = 3f
         val bar = LinearLayout(this).apply {
@@ -771,7 +546,7 @@ class AdminActivity : BaseActivity() {
         setOnClickListener { onClick() }
         pressable(this)
     }
-    private fun showDetail(a: Acc) {
+    private fun showDetail(a: AdminAccount) {
         val t = StreakStore.today()
         val color = PALETTE[(a.uid.hashCode() and 0x7fffffff) % PALETTE.size]
         val alive = a.streaks.count { it.alive(t) }
@@ -779,7 +554,7 @@ class AdminActivity : BaseActivity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(16), dp(16), dp(4))
         }
-        val heroOnline = a.uid in roomOnline
+        val heroOnline = a.uid in data.roomOnline
         val heroTint = color and 0x00FFFFFF
         val hero = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -946,8 +721,8 @@ class AdminActivity : BaseActivity() {
             else -> (d / 86400L).toString() + " дн назад"
         }
     }
-    private fun fireText(a: Acc, t: Long): String {
-        if (!duoOk) return "🔥 ?"
+    private fun fireText(a: AdminAccount, t: Long): String {
+        if (!data.duoOk) return "🔥 ?"
         if (a.streaks.isEmpty()) {
             return if (a.pending.isEmpty()) "🔥 нет" else "⏳ ждут: " + a.pending.size
         }
@@ -959,27 +734,19 @@ class AdminActivity : BaseActivity() {
             "🕯 погасли (" + a.streaks.size + ")"
         }
     }
-    private fun sessionText(a: Acc): String {
-        if (a.uid in roomOnline) return "🟢 в комнате"
+    private fun sessionText(a: AdminAccount): String {
+        if (a.uid in data.roomOnline) return "🟢 в комнате"
         val ts = maxOf(a.lastSeen, a.updatedAt)
         return if (ts > 0L) "⚪ " + agoText(ts) else "⚪ нет данных"
     }
-    private fun resolveStreakNames() {
-        for (a in accounts.values) {
-            if (a.streaks.none { it.name.isEmpty() }) continue
-            a.streaks = a.streaks.map { s ->
-                if (s.name.isNotEmpty()) s else s.copy(name = accounts[s.uid]?.name ?: "")
-            }
-        }
-    }
-    private fun addSessionSection(box: LinearLayout, a: Acc) {
+    private fun addSessionSection(box: LinearLayout, a: AdminAccount) {
         section(box, "Сессия")
         val c = card()
-        val online = a.uid in roomOnline
+        val online = a.uid in data.roomOnline
         infoRow(c, "Статус",
-            if (!onlineOk) "нет доступа к онлайну (проверь правила roomOnline)"
+            if (!data.onlineOk) "нет доступа к онлайну (проверь правила roomOnline)"
             else if (online) "🟢 сейчас в комнате" else "⚪ не в комнате")
-        if (!sessionsOk) {
+        if (!data.sessionsOk) {
             infoRow(c, "Активная сессия", "нет доступа к activeSession (проверь правила базы)")
         } else if (a.sessTs <= 0L && a.sessDevice.isEmpty()) {
             infoRow(c, "Активная сессия",
@@ -1003,7 +770,7 @@ class AdminActivity : BaseActivity() {
         infoRow(c, "Блокировка", if (isBlocked(a)) "🚫 устройство заблокировано" else "нет")
         box.addView(c, lp(MATCH, WRAP))
     }
-    private fun addRoomsSection(box: LinearLayout, a: Acc) {
+    private fun addRoomsSection(box: LinearLayout, a: AdminAccount) {
         section(box, "Комнаты")
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         list.addView(small("Загрузка…", 13f, SOFT), lp(MATCH, WRAP).also { it.leftMargin = dp(4) })
@@ -1053,9 +820,9 @@ class AdminActivity : BaseActivity() {
             }
         )
     }
-    private fun addStreakSection(box: LinearLayout, a: Acc, t: Long) {
+    private fun addStreakSection(box: LinearLayout, a: AdminAccount, t: Long) {
         section(box, "Огоньки (" + a.streaks.size + ")")
-        if (!duoOk) {
+        if (!data.duoOk) {
             box.addView(small("Нет доступа к duoPairs: проверь правила базы", 13f, RED),
                 lp(MATCH, WRAP).also { it.leftMargin = dp(4) })
             return
@@ -1108,7 +875,7 @@ class AdminActivity : BaseActivity() {
                 lp(MATCH, WRAP).also { it.leftMargin = dp(4); it.topMargin = dp(4) })
         }
     }
-    private fun showActions(a: Acc) {
+    private fun showActions(a: AdminAccount) {
         val blockedNow = isBlocked(a)
         val items = arrayOf(
             "🆔 Изменить ID (uid)",
@@ -1287,7 +1054,7 @@ class AdminActivity : BaseActivity() {
             .setPositiveButton("Сохранить") { _, _ -> onOk(input.text.toString()) }
             .setNegativeButton("Отмена", null).show()
     }
-    private fun editUid(a: Acc) {
+    private fun editUid(a: AdminAccount) {
         if (a.uid == ADMIN_UID) { say("ID админа менять нельзя"); return }
         if (a.streaks.isNotEmpty()) { say("Сначала удали огоньки пользователя"); return }
         inputDialog("Изменить ID (uid)",
@@ -1297,7 +1064,7 @@ class AdminActivity : BaseActivity() {
             when {
                 n == a.uid -> say("ID не изменился")
                 !Regex("[A-Za-z0-9_-]{6,128}").matches(n) -> say("Недопустимый ID")
-                n in accounts || n == ADMIN_UID -> say("Такой ID уже занят")
+                n in data.accounts || n == ADMIN_UID -> say("Такой ID уже занят")
                 else -> confirm("Перенести на новый ID?",
                     "Профиль, почта, устройство, огоньки и ссылки у других будут переписаны с\n" + a.uid +
                             "\nна\n" + n +
@@ -1305,18 +1072,18 @@ class AdminActivity : BaseActivity() {
             }
         }
     }
-    private fun changeUid(a: Acc, newUid: String) {
+    private fun changeUid(a: AdminAccount, newUid: String) {
         val old = a.uid
         val moves = ArrayList<Pair<String, String>>()
         moves.add("profiles/$old" to "profiles/$newUid")
         moves.add("emails/$old" to "emails/$newUid")
         moves.add("accountDevices/$old" to "accountDevices/$newUid")
-        for (o in accounts.values) {
+        for (o in data.accounts.values) {
             if (o.uid == old) continue
             if (old in o.statKeys) moves.add("profiles/${o.uid}/stats/$old" to "profiles/${o.uid}/stats/$newUid")
         }
         val upd = HashMap<String, Any?>()
-        if (a.device.isNotEmpty() && a.device in blockedDevices) upd["blocked/${a.device}/uid"] = newUid
+        if (a.device.isNotEmpty() && a.device in data.blockedDevices) upd["blocked/${a.device}/uid"] = newUid
         var left = moves.size
         var failed = false
         say("Перенос…")
@@ -1337,24 +1104,24 @@ class AdminActivity : BaseActivity() {
             })
         }
     }
-    private fun setBlocked(a: Acc, block: Boolean) {
+    private fun setBlocked(a: AdminAccount, block: Boolean) {
         if (a.uid == ADMIN_UID) { say("Нельзя блокировать свой аккаунт"); return }
         if (a.device.isEmpty()) { say("Устройство неизвестно: пользователь должен открыть обновлённое приложение"); return }
-        if (block && a.device == accounts[ADMIN_UID]?.device) { say("Это твоё устройство, блокировка отменена"); return }
+        if (block && a.device == data.accounts[ADMIN_UID]?.device) { say("Это твоё устройство, блокировка отменена"); return }
         val ref = Fb.db.getReference("blocked").child(a.device)
         if (block) {
             val m = HashMap<String, Any>()
             m["ts"] = ServerValue.TIMESTAMP; m["uid"] = a.uid; m["name"] = a.name.take(60)
             ref.setValue(m)
-                .addOnSuccessListener { blockedDevices.add(a.device); render(); say("Устройство заблокировано") }
+                .addOnSuccessListener { data.blockedDevices.add(a.device); render(); say("Устройство заблокировано") }
                 .addOnFailureListener { noRights() }
         } else {
             ref.removeValue()
-                .addOnSuccessListener { blockedDevices.remove(a.device); render(); say("Устройство разблокировано") }
+                .addOnSuccessListener { data.blockedDevices.remove(a.device); render(); say("Устройство разблокировано") }
                 .addOnFailureListener { noRights() }
         }
     }
-    private fun deleteStreaks(a: Acc) {
+    private fun deleteStreaks(a: AdminAccount) {
         val upd = HashMap<String, Any?>()
         for (s in a.streaks) {
             upd["duoPairs/${StreakStore.pairId(a.uid, s.uid)}"] = null
@@ -1368,18 +1135,18 @@ class AdminActivity : BaseActivity() {
             .addOnSuccessListener { say("Огоньки удалены"); load() }
             .addOnFailureListener { noRights() }
     }
-    private fun resetTotal(a: Acc) {
+    private fun resetTotal(a: AdminAccount) {
         Fb.db.getReference("profiles").child(a.uid).child("totalMs").setValue(0L)
             .addOnSuccessListener { a.totalMs = 0L; render(); say("Время сброшено") }
             .addOnFailureListener { noRights() }
     }
     private fun findDead(): Set<String> {
         val refs = HashSet<String>()
-        for (a in accounts.values) {
+        for (a in data.accounts.values) {
             refs.addAll(a.statKeys)
             for (s in a.streaks) refs.add(s.uid)
         }
-        refs.removeAll(profileKeys)
+        refs.removeAll(data.profileKeys)
         return refs
     }
     private fun cleanDead() {
@@ -1399,7 +1166,7 @@ class AdminActivity : BaseActivity() {
             upd["accountDevices/$d"] = null
             upd["deleted/$d"] = true
         }
-        for (a in accounts.values) {
+        for (a in data.accounts.values) {
             if (a.uid in dead) continue
             for (d in dead) {
                 if (d in a.statKeys) upd["profiles/${a.uid}/stats/$d"] = null
@@ -1417,3 +1184,5 @@ class AdminActivity : BaseActivity() {
             .addOnFailureListener { noRights() }
     }
 }
+
+

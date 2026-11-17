@@ -1,0 +1,34 @@
+{
+  "NOTE": "ДОБАВЬ эти узлы внутри \"rules\" в существующие правила Rave. Ничего не заменяй целиком!",
+  "rc_users": {
+    ".read": "auth != null",
+    "$uid": {
+      ".write": "auth != null && auth.uid === $uid"
+    }
+  },
+  "rc_codes": {
+    "$code": {
+      ".read": "auth != null",
+      ".write": "auth != null && !data.exists() && newData.val() === auth.uid"
+    }
+  },
+  "rc_inbox": {
+    "$to": {
+      ".read": "auth != null && auth.uid === $to",
+      "$from": {
+        ".write": "auth != null && (auth.uid === $to || auth.uid === $from)"
+      }
+    }
+  },
+  "rc_chats": {
+    "$chatId": {
+      ".read": "auth != null && $chatId.contains(auth.uid)",
+      "messages": {
+        "$m": {
+          ".write": "auth != null && $chatId.contains(auth.uid)",
+          ".validate": "newData.child('uid').val() === auth.uid && newData.child('ts').isNumber() && (!newData.hasChild('text') || (newData.child('text').isString() && newData.child('text').val().length <= 2000)) && (!newData.hasChild('photoBase64') || (newData.child('photoBase64').isString() && newData.child('photoBase64').val().length <= 200000))"
+        }
+      }
+    }
+  }
+}

@@ -1,5 +1,1820 @@
 
 
+=== ./RaveChat/app/build.gradle ===
+apply plugin: 'com.android.application'
+apply plugin: 'kotlin-android'
+apply plugin: 'com.google.gms.google-services'
+android {
+    compileSdkVersion 34
+    defaultConfig {
+        applicationId "com.melnikgames.ravechat"
+        minSdkVersion 23
+        targetSdkVersion 34
+        versionCode 1
+        versionName "1.0"
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+    kotlinOptions {
+        jvmTarget = '1.8'
+        freeCompilerArgs += ['-Xskip-metadata-version-check']
+    }
+    lintOptions {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}
+dependencies {
+    implementation 'androidx.appcompat:appcompat:1.6.1'
+    implementation 'com.google.android.material:material:1.6.1'
+    implementation 'androidx.constraintlayout:constraintlayout:2.1.4'
+    implementation 'androidx.recyclerview:recyclerview:1.3.0'
+    implementation 'androidx.core:core:1.9.0'
+    implementation 'androidx.exifinterface:exifinterface:1.3.6'
+    implementation platform('com.google.firebase:firebase-bom:31.5.0')
+    implementation 'com.google.firebase:firebase-auth'
+    implementation 'com.google.firebase:firebase-database'
+    implementation 'com.google.android.gms:play-services-auth:20.5.0'
+    implementation 'com.google.firebase:firebase-appcheck-playintegrity'
+    debugImplementation 'com.google.firebase:firebase-appcheck-debug'
+}
+
+
+=== ./RaveChat/app/src/main/AndroidManifest.xml ===
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.melnikgames.ravechat">
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <application
+        android:allowBackup="false"
+        android:usesCleartextTraffic="false"
+        android:name=".ChatApp"
+        android:icon="@drawable/ic_launcher"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.RaveChat">
+        <activity
+            android:name=".AuthActivity"
+            android:launchMode="singleTop"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <activity android:name=".HomeActivity" android:exported="false" />
+        <activity
+            android:name=".ChatActivity"
+            android:windowSoftInputMode="adjustResize"
+            android:exported="false" />
+        <activity android:name=".PhotoViewerActivity" android:exported="false" />
+    </application>
+</manifest>
+
+
+=== ./RaveChat/app/src/main/java/com/melnikgames/ravechat/AuthActivity.kt ===
+package com.melnikgames.ravechat
+
+import android.app.Activity
+import android.content.Intent
+import android.os.Bundle
+import android.view.View
+import android.widget.Button
+import android.widget.ProgressBar
+import android.widget.Toast
+import androidx.appcompat.app.AppCompatActivity
+import com.google.android.gms.auth.api.signin.GoogleSignIn
+import com.google.android.gms.auth.api.signin.GoogleSignInClient
+import com.google.android.gms.auth.api.signin.GoogleSignInOptions
+import com.google.android.gms.common.api.ApiException
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.GoogleAuthProvider
+
+class AuthActivity : AppCompatActivity() {
+    private companion object {
+        const val REQ = 3003
+        // Web-клиент проекта Firebase (тот же, что в Rave); если в google-services.json есть свой — берётся он.
+        const val FALLBACK_WEB_ID = "137939205922-7ce4guepuvh68ohasgeie5klv9gp980g.apps.googleusercontent.com"
+    }
+
+    private var client: GoogleSignInClient? = null
+    private lateinit var btn: Button
+    private lateinit var progress: ProgressBar
+    private var busy = false
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        if (Fb.signedIn()) {
+            goHome()
+            return
+        }
+        setContentView(R.layout.activity_auth)
+        btn = findViewById(R.id.btnSignIn)
+        progress = findViewById(R.id.progress)
+        btn.setOnClickListener { startSignIn() }
+    }
+
+    private fun goHome() {
+        startActivity(Intent(this, HomeActivity::class.java))
+        finish()
+    }
+
+    private fun setBusy(v: Boolean) {
+        busy = v
+        btn.isEnabled = !v
+        progress.visibility = if (v) View.VISIBLE else View.GONE
+    }
+
+    private fun client(): GoogleSignInClient {
+        client?.let { return it }
+        val id = resources.getIdentifier("default_web_client_id", "string", packageName)
+        val webId = if (id != 0) getString(id) else FALLBACK_WEB_ID
+        val gso = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
+            .requestIdToken(webId)
+            .requestEmail()
+            .build()
+        val c = GoogleSignIn.getClient(this, gso)
+        client = c
+        return c
+    }
+
+    private fun startSignIn() {
+        if (busy) return
+        setBusy(true)
+        val c = client()
+        c.signOut().addOnCompleteListener {
+            if (isDestroyed) return@addOnCompleteListener
+            startActivityForResult(c.signInIntent, REQ)
+        }
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQ) return
+        if (resultCode != Activity.RESULT_OK && data == null) {
+            setBusy(false)
+            return
+        }
+        try {
+            val acc = GoogleSignIn.getSignedInAccountFromIntent(data).getResult(ApiException::class.java)
+            val token = acc?.idToken
+            if (token == null) {
+                setBusy(false)
+                Toast.makeText(this, R.string.auth_failed, Toast.LENGTH_LONG).show()
+                return
+            }
+            FirebaseAuth.getInstance().signInWithCredential(GoogleAuthProvider.getCredential(token, null))
+                .addOnSuccessListener { goHome() }
+                .addOnFailureListener {
+                    setBusy(false)
+                    Toast.makeText(this, R.string.auth_failed, Toast.LENGTH_LONG).show()
+                }
+        } catch (e: ApiException) {
+            setBusy(false)
+            if (e.statusCode == 12501) return
+            Toast.makeText(this, getString(R.string.auth_google_error_fmt, e.statusCode), Toast.LENGTH_LONG).show()
+        }
+    }
+}
+
+
+=== ./RaveChat/app/src/main/java/com/melnikgames/ravechat/ChatActivity.kt ===
+package com.melnikgames.ravechat
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import android.util.Base64
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.widget.EditText
+import android.widget.ImageView
+import android.widget.TextView
+import android.widget.Toast
+import androidx.appcompat.app.AppCompatActivity
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import com.google.firebase.database.ChildEventListener
+import com.google.firebase.database.DataSnapshot
+import com.google.firebase.database.DatabaseError
+import com.google.firebase.database.Query
+import com.google.firebase.database.ServerValue
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+class ChatActivity : AppCompatActivity() {
+    companion object {
+        const val EXTRA_PEER = "peer"
+        const val EXTRA_NAME = "name"
+        private const val REQ_PHOTO = 4001
+        private const val BIG_BYTES = 380 * 1024
+        private const val SMALL_BYTES = 110 * 1024
+    }
+
+    private val list = ArrayList<Msg>()
+    private lateinit var adapter: MsgAdapter
+    private lateinit var rv: RecyclerView
+    private lateinit var et: EditText
+    private lateinit var busy: View
+    private var me = ""
+    private var peer = ""
+    private var peerName = ""
+    private var chatId = ""
+    private var query: Query? = null
+    private var listener: ChildEventListener? = null
+    private var resumed = false
+    private var maxTs = 0L
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val uid = Fb.uid()
+        peer = intent.getStringExtra(EXTRA_PEER) ?: ""
+        peerName = intent.getStringExtra(EXTRA_NAME) ?: "?"
+        if (uid == null || peer.isEmpty() || uid == peer) {
+            finish()
+            return
+        }
+        me = uid
+        chatId = Fb.chatId(me, peer)
+        ImageLoader.init(cacheDir)
+        setContentView(R.layout.activity_chat)
+        findViewById<TextView>(R.id.title).text = peerName
+        findViewById<View>(R.id.btnBack).setOnClickListener { finish() }
+        busy = findViewById(R.id.busy)
+        et = findViewById(R.id.etMsg)
+        rv = findViewById(R.id.list)
+
+        adapter = MsgAdapter(list, me) { m ->
+            startActivity(
+                Intent(this, PhotoViewerActivity::class.java)
+                    .putExtra("url", m.photoUrl)
+                    .putExtra("b64", m.photoB64)
+            )
+        }
+        val lm = LinearLayoutManager(this)
+        lm.stackFromEnd = true
+        rv.layoutManager = lm
+        rv.adapter = adapter
+
+        findViewById<View>(R.id.btnSend).setOnClickListener { sendText() }
+        findViewById<View>(R.id.btnPhoto).setOnClickListener {
+            Photos.pick(this, REQ_PHOTO, getString(R.string.photo_pick_title))
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (me.isEmpty() || listener != null) return
+        val q = Fb.messages(chatId).limitToLast(300)
+        val l = object : ChildEventListener {
+            override fun onChildAdded(s: DataSnapshot, prev: String?) {
+                val m = parse(s) ?: return
+                if (list.any { it.id == m.id }) return
+                list.add(m)
+                adapter.notifyItemInserted(list.size - 1)
+                onNew(m)
+            }
+
+            override fun onChildChanged(s: DataSnapshot, prev: String?) {
+                val m = parse(s) ?: return
+                val i = list.indexOfFirst { it.id == m.id }
+                if (i >= 0) {
+                    list[i] = m
+                    adapter.notifyItemChanged(i)
+                    if (m.ts > maxTs) maxTs = m.ts
+                }
+            }
+
+            override fun onChildRemoved(s: DataSnapshot) {}
+            override fun onChildMoved(s: DataSnapshot, prev: String?) {}
+            override fun onCancelled(e: DatabaseError) {}
+        }
+        q.addChildEventListener(l)
+        query = q
+        listener = l
+    }
+
+    override fun onStop() {
+        super.onStop()
+        listener?.let { query?.removeEventListener(it) }
+        query = null
+        listener = null
+        list.clear()
+        adapter.notifyDataSetChanged()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        resumed = true
+        if (me.isNotEmpty()) Fb.markSeen(this, peer, maxTs)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        resumed = false
+    }
+
+    private fun parse(s: DataSnapshot): Msg? {
+        val id = s.key ?: return null
+        val uid = s.child("uid").getValue(String::class.java) ?: return null
+        return Msg(
+            id,
+            uid,
+            s.child("text").getValue(String::class.java) ?: "",
+            (s.child("ts").value as? Number)?.toLong() ?: System.currentTimeMillis(),
+            s.child("photoUrl").getValue(String::class.java)?.takeIf { it.isNotEmpty() },
+            s.child("photoBase64").getValue(String::class.java)?.takeIf { it.isNotEmpty() }
+        )
+    }
+
+    private fun onNew(m: Msg) {
+        if (m.ts > maxTs) maxTs = m.ts
+        val lm = rv.layoutManager as LinearLayoutManager
+        val nearEnd = lm.findLastVisibleItemPosition() >= list.size - 3
+        if (m.uid == me || nearEnd) rv.scrollToPosition(list.size - 1)
+        if (resumed) Fb.markSeen(this, peer, maxTs)
+    }
+
+    private fun sendText() {
+        val t = et.text.toString().trim()
+        if (t.isEmpty()) return
+        et.setText("")
+        push(hashMapOf<String, Any>("text" to t), t)
+    }
+
+    private fun push(extra: HashMap<String, Any>, preview: String) {
+        val msg = HashMap<String, Any>(extra)
+        msg["uid"] = me
+        msg["ts"] = ServerValue.TIMESTAMP
+        Fb.messages(chatId).push().setValue(msg).addOnFailureListener {
+            Toast.makeText(applicationContext, R.string.send_failed, Toast.LENGTH_SHORT).show()
+        }
+        val last = preview.take(80)
+        Fb.inbox(me).child(peer).setValue(
+            hashMapOf<String, Any>("name" to peerName, "last" to last, "ts" to ServerValue.TIMESTAMP, "from" to me)
+        )
+        Fb.inbox(peer).child(me).setValue(
+            hashMapOf<String, Any>("name" to Fb.displayName(), "last" to last, "ts" to ServerValue.TIMESTAMP, "from" to me)
+        )
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQ_PHOTO || resultCode != RESULT_OK) return
+        val uri = data?.data ?: return
+        sendPhoto(uri)
+    }
+
+    private fun setBusy(v: Boolean) {
+        busy.visibility = if (v) View.VISIBLE else View.GONE
+    }
+
+    /** Сначала загрузка в облако (ссылка в сообщении); если не вышло — маленькое фото прямо в базу. */
+    private fun sendPhoto(uri: Uri) {
+        val app = applicationContext
+        setBusy(true)
+        Toast.makeText(app, R.string.photo_processing, Toast.LENGTH_SHORT).show()
+        Thread {
+            val big = Photos.encode(app, uri, BIG_BYTES)
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                if (big == null) {
+                    setBusy(false)
+                    Toast.makeText(app, R.string.photo_failed, Toast.LENGTH_SHORT).show()
+                    return@runOnUiThread
+                }
+                Uploader.upload(big) { url, _ ->
+                    if (isFinishing || isDestroyed) return@upload
+                    if (url != null) {
+                        setBusy(false)
+                        push(hashMapOf<String, Any>("photoUrl" to url), getString(R.string.photo_label))
+                    } else {
+                        sendPhotoInline(uri)
+                    }
+                }
+            }
+        }.start()
+    }
+
+    private fun sendPhotoInline(uri: Uri) {
+        val app = applicationContext
+        Thread {
+            val small = Photos.encode(app, uri, SMALL_BYTES)
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                setBusy(false)
+                if (small == null) {
+                    Toast.makeText(app, R.string.photo_failed, Toast.LENGTH_SHORT).show()
+                } else {
+                    val b64 = Base64.encodeToString(small, Base64.NO_WRAP)
+                    push(hashMapOf<String, Any>("photoBase64" to b64), getString(R.string.photo_label))
+                }
+            }
+        }.start()
+    }
+}
+
+class MsgAdapter(
+    private val list: List<Msg>,
+    private val me: String,
+    private val onPhoto: (Msg) -> Unit
+) : RecyclerView.Adapter<MsgAdapter.VH>() {
+
+    class VH(v: View) : RecyclerView.ViewHolder(v) {
+        val photo: ImageView = v.findViewById(R.id.msgPhoto)
+        val text: TextView = v.findViewById(R.id.msgText)
+        val time: TextView = v.findViewById(R.id.msgTime)
+    }
+
+    private val fmt = SimpleDateFormat("HH:mm", Locale.getDefault())
+
+    override fun getItemViewType(position: Int) = if (list[position].uid == me) 1 else 0
+
+    override fun onCreateViewHolder(p: ViewGroup, type: Int): VH {
+        val res = if (type == 1) R.layout.item_msg_out else R.layout.item_msg_in
+        return VH(LayoutInflater.from(p.context).inflate(res, p, false))
+    }
+
+    override fun getItemCount() = list.size
+
+    override fun onBindViewHolder(h: VH, pos: Int) {
+        val m = list[pos]
+        if (m.hasPhoto) {
+            h.photo.visibility = View.VISIBLE
+            ImageLoader.load(h.photo, m.photoUrl, m.photoB64, 800)
+            h.photo.setOnClickListener { onPhoto(m) }
+        } else {
+            h.photo.visibility = View.GONE
+            h.photo.tag = null
+            h.photo.setImageDrawable(null)
+            h.photo.setOnClickListener(null)
+        }
+        if (m.text.isEmpty()) {
+            h.text.visibility = View.GONE
+        } else {
+            h.text.visibility = View.VISIBLE
+            h.text.text = m.text
+        }
+        h.time.text = fmt.format(Date(m.ts))
+    }
+}
+
+
+=== ./RaveChat/app/src/main/java/com/melnikgames/ravechat/ChatApp.kt ===
+package com.melnikgames.ravechat
+
+import android.app.Application
+import com.google.firebase.appcheck.AppCheckProviderFactory
+import com.google.firebase.appcheck.FirebaseAppCheck
+import com.google.firebase.appcheck.playintegrity.PlayIntegrityAppCheckProviderFactory
+
+class ChatApp : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        val factory = (if (BuildConfig.DEBUG) debugFactory() else null) ?: PlayIntegrityAppCheckProviderFactory.getInstance()
+        FirebaseAppCheck.getInstance().installAppCheckProviderFactory(factory)
+    }
+
+    /** Debug-провайдер есть только в debug-сборке, поэтому берём его через рефлексию. */
+    private fun debugFactory(): AppCheckProviderFactory? = try {
+        Class.forName("com.google.firebase.appcheck.debug.DebugAppCheckProviderFactory")
+            .getMethod("getInstance").invoke(null) as AppCheckProviderFactory
+    } catch (e: Throwable) {
+        null
+    }
+}
+
+
+=== ./RaveChat/app/src/main/java/com/melnikgames/ravechat/Fb.kt ===
+package com.melnikgames.ravechat
+
+import android.content.Context
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.database.DataSnapshot
+import com.google.firebase.database.DatabaseError
+import com.google.firebase.database.DatabaseReference
+import com.google.firebase.database.FirebaseDatabase
+import com.google.firebase.database.ServerValue
+import com.google.firebase.database.ValueEventListener
+import java.util.Random
+
+/**
+ * Узлы базы (все с префиксом rc_, чтобы не пересекаться с Rave):
+ *  rc_users/{uid}            — name, code
+ *  rc_codes/{code}           — uid владельца кода
+ *  rc_inbox/{мой uid}/{peer} — name, last, ts, from (список моих чатов)
+ *  rc_chats/{chatId}/messages/{push} — uid, text, photoUrl | photoBase64, ts
+ */
+object Fb {
+    private const val CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+    private val random = Random()
+
+    val db: FirebaseDatabase get() = FirebaseDatabase.getInstance()
+
+    fun uid(): String? = try {
+        FirebaseAuth.getInstance().currentUser?.uid
+    } catch (e: Exception) {
+        null
+    }
+
+    fun signedIn(): Boolean = try {
+        val u = FirebaseAuth.getInstance().currentUser
+        u != null && !u.isAnonymous
+    } catch (e: Exception) {
+        false
+    }
+
+    fun chatId(a: String, b: String): String = if (a < b) a + "_" + b else b + "_" + a
+
+    fun users(): DatabaseReference = db.getReference("rc_users")
+    fun codes(): DatabaseReference = db.getReference("rc_codes")
+    fun inbox(uid: String): DatabaseReference = db.getReference("rc_inbox").child(uid)
+    fun messages(chatId: String): DatabaseReference = db.getReference("rc_chats").child(chatId).child("messages")
+
+    fun displayName(): String {
+        val u = FirebaseAuth.getInstance().currentUser ?: return "Гость"
+        val n = (u.displayName ?: "").trim()
+        if (n.isNotEmpty()) return n.take(40)
+        return (u.email ?: "Гость").substringBefore('@').take(40)
+    }
+
+    fun prefs(ctx: Context) = ctx.getSharedPreferences("ravechat", Context.MODE_PRIVATE)
+
+    fun seen(ctx: Context, peer: String): Long = prefs(ctx).getLong("seen_$peer", 0L)
+
+    fun markSeen(ctx: Context, peer: String, ts: Long) {
+        prefs(ctx).edit().putLong("seen_$peer", maxOf(System.currentTimeMillis(), ts)).apply()
+    }
+
+    /** Гарантирует, что у меня есть профиль и личный код. */
+    fun ensureProfile(ctx: Context, done: (String?) -> Unit) {
+        val app = ctx.applicationContext
+        val uid = uid() ?: return done(null)
+        val name = displayName()
+        users().child(uid).addListenerForSingleValueEvent(object : ValueEventListener {
+            override fun onDataChange(s: DataSnapshot) {
+                val code = s.child("code").getValue(String::class.java)
+                if (!code.isNullOrEmpty()) {
+                    users().child(uid).child("name").setValue(name)
+                    prefs(app).edit().putString("code", code).apply()
+                    done(code)
+                } else {
+                    claim(app, uid, name, 0, done)
+                }
+            }
+
+            override fun onCancelled(e: DatabaseError) {
+                done(prefs(app).getString("code", null))
+            }
+        })
+    }
+
+    private fun claim(app: Context, uid: String, name: String, attempt: Int, done: (String?) -> Unit) {
+        if (attempt >= 6) {
+            done(null)
+            return
+        }
+        val sb = StringBuilder()
+        for (i in 0 until 6) sb.append(CODE_CHARS[random.nextInt(CODE_CHARS.length)])
+        val code = sb.toString()
+        codes().child(code).setValue(uid).addOnCompleteListener { t ->
+            if (t.isSuccessful) {
+                val profile = hashMapOf<String, Any>(
+                    "name" to name,
+                    "code" to code,
+                    "updatedAt" to ServerValue.TIMESTAMP
+                )
+                users().child(uid).setValue(profile).addOnCompleteListener { t2 ->
+                    if (t2.isSuccessful) {
+                        prefs(app).edit().putString("code", code).apply()
+                        done(code)
+                    } else {
+                        done(null)
+                    }
+                }
+            } else {
+                claim(app, uid, name, attempt + 1, done)
+            }
+        }
+    }
+}
+
+
+=== ./RaveChat/app/src/main/java/com/melnikgames/ravechat/HomeActivity.kt ===
+package com.melnikgames.ravechat
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.os.Bundle
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.view.inputmethod.EditorInfo
+import android.widget.EditText
+import android.widget.TextView
+import android.widget.Toast
+import androidx.appcompat.app.AppCompatActivity
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.database.DataSnapshot
+import com.google.firebase.database.DatabaseError
+import com.google.firebase.database.DatabaseReference
+import com.google.firebase.database.ValueEventListener
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+
+class HomeActivity : AppCompatActivity() {
+    private val items = ArrayList<ChatItem>()
+    private lateinit var adapter: HomeAdapter
+    private lateinit var myCode: TextView
+    private lateinit var empty: TextView
+    private lateinit var etCode: EditText
+    private var me = ""
+    private var code = ""
+    private var ref: DatabaseReference? = null
+    private var listener: ValueEventListener? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val uid = Fb.uid()
+        if (uid == null || !Fb.signedIn()) {
+            startActivity(Intent(this, AuthActivity::class.java))
+            finish()
+            return
+        }
+        me = uid
+        ImageLoader.init(cacheDir)
+        setContentView(R.layout.activity_home)
+        myCode = findViewById(R.id.myCode)
+        empty = findViewById(R.id.empty)
+        etCode = findViewById(R.id.etCode)
+        val list = findViewById<RecyclerView>(R.id.list)
+
+        code = Fb.prefs(this).getString("code", "") ?: ""
+        myCode.text = if (code.isEmpty()) "······" else code
+        Fb.ensureProfile(this) { c ->
+            if (isFinishing || isDestroyed) return@ensureProfile
+            if (c == null) {
+                Toast.makeText(this, R.string.err_profile, Toast.LENGTH_LONG).show()
+            } else {
+                code = c
+                myCode.text = c
+            }
+        }
+
+        adapter = HomeAdapter(items, me, this) { openChat(it.uid, it.name) }
+        list.layoutManager = LinearLayoutManager(this)
+        list.adapter = adapter
+
+        findViewById<View>(R.id.btnCopy).setOnClickListener {
+            if (code.isEmpty()) return@setOnClickListener
+            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            cm.setPrimaryClip(ClipData.newPlainText("code", code))
+            Toast.makeText(this, R.string.copied, Toast.LENGTH_SHORT).show()
+        }
+        findViewById<View>(R.id.btnShare).setOnClickListener {
+            if (code.isEmpty()) return@setOnClickListener
+            val i = Intent(Intent.ACTION_SEND).setType("text/plain")
+                .putExtra(Intent.EXTRA_TEXT, getString(R.string.share_text, code))
+            startActivity(Intent.createChooser(i, getString(R.string.share)))
+        }
+        findViewById<View>(R.id.btnOut).setOnClickListener {
+            FirebaseAuth.getInstance().signOut()
+            Fb.prefs(this).edit().remove("code").apply()
+            startActivity(Intent(this, AuthActivity::class.java))
+            finish()
+        }
+        findViewById<View>(R.id.btnOpen).setOnClickListener { openByCode() }
+        etCode.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_GO) {
+                openByCode()
+                true
+            } else false
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (me.isEmpty()) return
+        val r = Fb.inbox(me)
+        val l = object : ValueEventListener {
+            override fun onDataChange(s: DataSnapshot) {
+                items.clear()
+                for (c in s.children) {
+                    val k = c.key ?: continue
+                    items.add(
+                        ChatItem(
+                            k,
+                            c.child("name").getValue(String::class.java) ?: "?",
+                            c.child("last").getValue(String::class.java) ?: "",
+                            (c.child("ts").value as? Number)?.toLong() ?: 0L,
+                            c.child("from").getValue(String::class.java) ?: ""
+                        )
+                    )
+                }
+                items.sortByDescending { it.ts }
+                adapter.notifyDataSetChanged()
+                empty.visibility = if (items.isEmpty()) View.VISIBLE else View.GONE
+            }
+
+            override fun onCancelled(e: DatabaseError) {}
+        }
+        r.addValueEventListener(l)
+        ref = r
+        listener = l
+    }
+
+    override fun onStop() {
+        super.onStop()
+        listener?.let { ref?.removeEventListener(it) }
+        ref = null
+        listener = null
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (me.isNotEmpty()) adapter.notifyDataSetChanged()
+    }
+
+    private fun openChat(peer: String, name: String) {
+        startActivity(
+            Intent(this, ChatActivity::class.java)
+                .putExtra(ChatActivity.EXTRA_PEER, peer)
+                .putExtra(ChatActivity.EXTRA_NAME, name)
+        )
+    }
+
+    private fun openByCode() {
+        val c = etCode.text.toString().trim().uppercase(Locale.ROOT)
+        if (c.length != 6) {
+            Toast.makeText(this, R.string.err_code_bad, Toast.LENGTH_SHORT).show()
+            return
+        }
+        Fb.codes().child(c).addListenerForSingleValueEvent(object : ValueEventListener {
+            override fun onDataChange(s: DataSnapshot) {
+                if (isFinishing || isDestroyed) return
+                val peer = s.getValue(String::class.java)
+                if (peer.isNullOrEmpty()) {
+                    Toast.makeText(this@HomeActivity, R.string.err_code_not_found, Toast.LENGTH_SHORT).show()
+                    return
+                }
+                if (peer == me) {
+                    Toast.makeText(this@HomeActivity, R.string.err_code_mine, Toast.LENGTH_SHORT).show()
+                    return
+                }
+                Fb.users().child(peer).child("name").addListenerForSingleValueEvent(object : ValueEventListener {
+                    override fun onDataChange(n: DataSnapshot) {
+                        if (isFinishing || isDestroyed) return
+                        etCode.setText("")
+                        openChat(peer, n.getValue(String::class.java) ?: "?")
+                    }
+
+                    override fun onCancelled(e: DatabaseError) {
+                        Toast.makeText(this@HomeActivity, R.string.err_network, Toast.LENGTH_SHORT).show()
+                    }
+                })
+            }
+
+            override fun onCancelled(e: DatabaseError) {
+                Toast.makeText(this@HomeActivity, R.string.err_network, Toast.LENGTH_SHORT).show()
+            }
+        })
+    }
+}
+
+class HomeAdapter(
+    private val items: List<ChatItem>,
+    private val me: String,
+    private val ctx: Context,
+    private val onClick: (ChatItem) -> Unit
+) : RecyclerView.Adapter<HomeAdapter.VH>() {
+
+    class VH(v: View) : RecyclerView.ViewHolder(v) {
+        val avatar: TextView = v.findViewById(R.id.avatar)
+        val name: TextView = v.findViewById(R.id.name)
+        val last: TextView = v.findViewById(R.id.last)
+        val time: TextView = v.findViewById(R.id.time)
+        val dot: View = v.findViewById(R.id.dot)
+    }
+
+    override fun onCreateViewHolder(p: ViewGroup, t: Int) =
+        VH(LayoutInflater.from(p.context).inflate(R.layout.item_chat, p, false))
+
+    override fun getItemCount() = items.size
+
+    override fun onBindViewHolder(h: VH, pos: Int) {
+        val it = items[pos]
+        h.avatar.text = it.name.trim().take(1).uppercase(Locale.ROOT)
+        h.name.text = it.name
+        h.last.text = if (it.from == me) "Вы: " + it.last else it.last
+        h.time.text = fmt(it.ts)
+        h.dot.visibility = if (it.from != me && it.from.isNotEmpty() && it.ts > Fb.seen(ctx, it.uid)) View.VISIBLE else View.INVISIBLE
+        h.itemView.setOnClickListener { _ -> onClick(it) }
+    }
+
+    private fun fmt(ts: Long): String {
+        if (ts <= 0L) return ""
+        val a = Calendar.getInstance().apply { timeInMillis = ts }
+        val b = Calendar.getInstance()
+        val same = a.get(Calendar.YEAR) == b.get(Calendar.YEAR) && a.get(Calendar.DAY_OF_YEAR) == b.get(Calendar.DAY_OF_YEAR)
+        return SimpleDateFormat(if (same) "HH:mm" else "dd.MM", Locale.getDefault()).format(Date(ts))
+    }
+}
+
+
+=== ./RaveChat/app/src/main/java/com/melnikgames/ravechat/ImageLoader.kt ===
+package com.melnikgames.ravechat
+
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.os.Handler
+import android.os.Looper
+import android.util.Base64
+import android.util.LruCache
+import android.widget.ImageView
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.concurrent.Executors
+
+/** Картинки по ссылке (с дисковым кэшем и запасным путём через прокси) или из base64. */
+object ImageLoader {
+    private const val MEDIA_PREFIX = "https://s3.twcstorage.ru/rave-media-2026/"
+    private const val PROXY_PREFIX = "https://rave-upload.melnikovsko.workers.dev/f/"
+    private const val MAX_BYTES = 3 * 1024 * 1024
+
+    private val main = Handler(Looper.getMainLooper())
+    private val pool = Executors.newFixedThreadPool(3)
+    private val cache = object : LruCache<String, Bitmap>(24 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount
+    }
+    @Volatile
+    private var directBlocked = false
+    private var cacheDir: File? = null
+
+    fun init(dir: File) {
+        cacheDir = File(dir, "rc_img").apply { mkdirs() }
+    }
+
+    fun load(iv: ImageView, url: String?, b64: String?, maxSide: Int) {
+        val key = if (!url.isNullOrEmpty()) url else "b64:" + (b64?.hashCode() ?: 0) + ":" + (b64?.length ?: 0)
+        iv.tag = key
+        val hit = cache.get(key + "@" + maxSide)
+        if (hit != null) {
+            iv.setImageBitmap(hit)
+            return
+        }
+        iv.setImageDrawable(null)
+        pool.execute {
+            var bmp: Bitmap? = null
+            try {
+                if (!url.isNullOrEmpty()) bmp = fromUrl(url, maxSide)
+                if (bmp == null && !b64.isNullOrEmpty()) bmp = fromB64(b64, maxSide)
+            } catch (e: Throwable) {
+            }
+            val result = bmp
+            if (result != null) cache.put(key + "@" + maxSide, result)
+            main.post { if (iv.tag == key && result != null) iv.setImageBitmap(result) }
+        }
+    }
+
+    private fun fromB64(b64: String, maxSide: Int): Bitmap? {
+        if (b64.length > 400000) return null
+        return decode(Base64.decode(b64, Base64.DEFAULT), maxSide)
+    }
+
+    private fun decode(bytes: ByteArray, maxSide: Int): Bitmap? {
+        val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, o)
+        if (o.outWidth <= 0 || o.outHeight <= 0 || o.outWidth > 8192 || o.outHeight > 8192) return null
+        var s = 1
+        while (o.outWidth / s > maxSide || o.outHeight / s > maxSide) s *= 2
+        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = s })
+    }
+
+    private fun fromUrl(url: String, maxSide: Int): Bitmap? {
+        if (!url.startsWith(MEDIA_PREFIX)) return null
+        val dir = cacheDir ?: return null
+        val name = url.substringAfterLast('/').replace(Regex("[^A-Za-z0-9._-]"), "_")
+        if (name.isEmpty()) return null
+        val f = File(dir, name)
+        if (!f.exists()) {
+            val bytes = download(url) ?: return null
+            val tmp = File(dir, "$name.tmp")
+            tmp.writeBytes(bytes)
+            tmp.renameTo(f)
+        }
+        val bmp = decode(f.readBytes(), maxSide)
+        if (bmp == null) f.delete()
+        return bmp
+    }
+
+    private fun download(url: String): ByteArray? {
+        val proxy = PROXY_PREFIX + url.substring(MEDIA_PREFIX.length)
+        val order = if (directBlocked) listOf(proxy, url) else listOf(url, proxy)
+        for (target in order) {
+            val b = httpGet(target)
+            if (b != null) {
+                directBlocked = (target == proxy)
+                return b
+            }
+        }
+        return null
+    }
+
+    private fun httpGet(target: String): ByteArray? = try {
+        val c = URL(target).openConnection() as HttpURLConnection
+        try {
+            c.connectTimeout = 7000
+            c.readTimeout = 15000
+            if (c.responseCode in 200..299) {
+                c.inputStream.use { it.readBytes() }.takeIf { it.isNotEmpty() && it.size <= MAX_BYTES }
+            } else {
+                null
+            }
+        } finally {
+            c.disconnect()
+        }
+    } catch (e: Exception) {
+        null
+    }
+}
+
+
+=== ./RaveChat/app/src/main/java/com/melnikgames/ravechat/Models.kt ===
+package com.melnikgames.ravechat
+
+data class ChatItem(
+    val uid: String,
+    val name: String,
+    val last: String,
+    val ts: Long,
+    val from: String
+)
+
+data class Msg(
+    val id: String,
+    val uid: String,
+    val text: String,
+    val ts: Long,
+    val photoUrl: String? = null,
+    val photoB64: String? = null
+) {
+    val hasPhoto: Boolean get() = !photoUrl.isNullOrEmpty() || !photoB64.isNullOrEmpty()
+}
+
+
+=== ./RaveChat/app/src/main/java/com/melnikgames/ravechat/PhotoViewerActivity.kt ===
+package com.melnikgames.ravechat
+
+import android.graphics.Color
+import android.os.Bundle
+import android.view.ViewGroup
+import android.widget.ImageView
+import androidx.appcompat.app.AppCompatActivity
+
+class PhotoViewerActivity : AppCompatActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        ImageLoader.init(cacheDir)
+        val iv = ImageView(this)
+        iv.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        iv.setBackgroundColor(Color.BLACK)
+        iv.scaleType = ImageView.ScaleType.FIT_CENTER
+        iv.setOnClickListener { finish() }
+        setContentView(iv)
+        ImageLoader.load(iv, intent.getStringExtra("url"), intent.getStringExtra("b64"), 2048)
+    }
+}
+
+
+=== ./RaveChat/app/src/main/java/com/melnikgames/ravechat/Photos.kt ===
+package com.melnikgames.ravechat
+
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Matrix
+import android.net.Uri
+import androidx.exifinterface.media.ExifInterface
+import java.io.ByteArrayOutputStream
+
+object Photos {
+    private val SIDES = intArrayOf(1280, 1024, 800, 640, 480, 360)
+    private val QUALITIES = intArrayOf(82, 70, 60, 50)
+
+    fun pick(activity: Activity, requestCode: Int, title: String) {
+        val intent = Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE)
+        activity.startActivityForResult(Intent.createChooser(intent, title), requestCode)
+    }
+
+    private fun rotation(ctx: Context, uri: Uri): Int = try {
+        ctx.contentResolver.openInputStream(uri)?.use {
+            when (ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)) {
+                ExifInterface.ORIENTATION_ROTATE_90 -> 90
+                ExifInterface.ORIENTATION_ROTATE_180 -> 180
+                ExifInterface.ORIENTATION_ROTATE_270 -> 270
+                else -> 0
+            }
+        } ?: 0
+    } catch (e: Exception) {
+        0
+    }
+
+    /** JPEG не больше [maxBytes]: пробует размеры и качество от большего к меньшему. Вызывать не в главном потоке. */
+    fun encode(ctx: Context, uri: Uri, maxBytes: Int): ByteArray? {
+        return try {
+            val cr = ctx.contentResolver
+            val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            cr.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, o) }
+            if (o.outWidth <= 0 || o.outHeight <= 0) return null
+            var s = 1
+            while (maxOf(o.outWidth, o.outHeight) / (s * 2) >= SIDES[0]) s *= 2
+            var src = cr.openInputStream(uri)?.use {
+                BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = s })
+            } ?: return null
+            val deg = rotation(ctx, uri)
+            if (deg != 0) {
+                val r = Bitmap.createBitmap(src, 0, 0, src.width, src.height, Matrix().apply { postRotate(deg.toFloat()) }, true)
+                if (r !== src) src.recycle()
+                src = r
+            }
+            if (src.hasAlpha()) {
+                val flat = Bitmap.createBitmap(src.width, src.height, Bitmap.Config.ARGB_8888)
+                Canvas(flat).apply {
+                    drawColor(Color.WHITE)
+                    drawBitmap(src, 0f, 0f, null)
+                }
+                src.recycle()
+                src = flat
+            }
+            val longest = maxOf(src.width, src.height).toFloat()
+            try {
+                for (side in SIDES) {
+                    val k = minOf(1f, side / longest)
+                    val bmp = if (k < 1f) {
+                        Bitmap.createScaledBitmap(src, maxOf(1, (src.width * k).toInt()), maxOf(1, (src.height * k).toInt()), true)
+                    } else src
+                    for (q in QUALITIES) {
+                        val out = ByteArrayOutputStream()
+                        bmp.compress(Bitmap.CompressFormat.JPEG, q, out)
+                        if (out.size() <= maxBytes) {
+                            if (bmp !== src) bmp.recycle()
+                            return out.toByteArray()
+                        }
+                    }
+                    if (bmp !== src) bmp.recycle()
+                }
+            } finally {
+                src.recycle()
+            }
+            null
+        } catch (e: Throwable) {
+            null
+        }
+    }
+}
+
+
+=== ./RaveChat/app/src/main/java/com/melnikgames/ravechat/Uploader.kt ===
+package com.melnikgames.ravechat
+
+import android.os.Handler
+import android.os.Looper
+import com.google.firebase.auth.FirebaseAuth
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+
+/** Загрузка фото через тот же воркер, что и в Rave (проверяет Firebase-токен). */
+object Uploader {
+    private const val WORKER_URL = "https://rave-upload.melnikovsko.workers.dev/upload"
+    private const val MAX_BYTES = 400 * 1024
+    private class Unauthorized : RuntimeException("unauthorized")
+
+    private val main = Handler(Looper.getMainLooper())
+
+    /** callback вызывается в главном потоке: (url, ошибка). */
+    fun upload(bytes: ByteArray, callback: (String?, String?) -> Unit) = run(bytes, false, callback)
+
+    private fun run(bytes: ByteArray, forceRefresh: Boolean, callback: (String?, String?) -> Unit) {
+        val user = FirebaseAuth.getInstance().currentUser
+        if (user == null) {
+            callback(null, "AUTH_REQUIRED")
+            return
+        }
+        user.getIdToken(forceRefresh).addOnCompleteListener { task ->
+            val token = if (task.isSuccessful) task.result?.token else null
+            if (token == null) {
+                callback(null, "TOKEN_ERROR")
+                return@addOnCompleteListener
+            }
+            Thread {
+                var url: String? = null
+                var err: String? = null
+                var unauthorized = false
+                try {
+                    if (bytes.size > MAX_BYTES) throw IllegalArgumentException("File too large")
+                    url = put(bytes, token)
+                } catch (e: Unauthorized) {
+                    unauthorized = true
+                    err = "AUTH_REJECTED"
+                } catch (e: Exception) {
+                    err = e.javaClass.simpleName + ": " + (e.message ?: "")
+                }
+                main.post {
+                    if (unauthorized && !forceRefresh) run(bytes, true, callback) else callback(url, err)
+                }
+            }.start()
+        }
+    }
+
+    private fun put(bytes: ByteArray, token: String): String {
+        var last: Exception? = null
+        for (attempt in 1..2) {
+            try {
+                return doPut(bytes, token)
+            } catch (e: Unauthorized) {
+                throw e
+            } catch (e: Exception) {
+                last = e
+            }
+        }
+        throw last ?: RuntimeException("upload failed")
+    }
+
+    private fun doPut(bytes: ByteArray, token: String): String {
+        val c = URL(WORKER_URL).openConnection() as HttpURLConnection
+        try {
+            c.requestMethod = "PUT"
+            c.connectTimeout = 15000
+            c.readTimeout = 30000
+            c.doOutput = true
+            c.setFixedLengthStreamingMode(bytes.size)
+            c.setRequestProperty("Content-Type", "image/jpeg")
+            c.setRequestProperty("Authorization", "Bearer $token")
+            c.outputStream.use { it.write(bytes) }
+            val code = c.responseCode
+            val stream = if (code in 200..299) c.inputStream else c.errorStream
+            val body = stream?.bufferedReader()?.use { it.readText() } ?: ""
+            if (code == 401) throw Unauthorized()
+            if (code !in 200..299) throw RuntimeException("HTTP $code")
+            return JSONObject(body).getString("url")
+        } finally {
+            c.disconnect()
+        }
+    }
+}
+
+
+=== ./RaveChat/app/src/main/res/drawable/bg_avatar.xml ===
+<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
+    <gradient android:angle="45" android:endColor="#FFEC4899" android:startColor="#FF8B5CF6" />
+</shape>
+
+
+=== ./RaveChat/app/src/main/res/drawable/bg_bubble_in.xml ===
+<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/surface_variant" />
+    <corners android:bottomLeftRadius="18dp" android:bottomRightRadius="18dp"
+        android:topLeftRadius="4dp" android:topRightRadius="18dp" />
+</shape>
+
+
+=== ./RaveChat/app/src/main/res/drawable/bg_bubble_out.xml ===
+<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <gradient android:angle="0" android:endColor="#FF6D28D9" android:startColor="#FF8B5CF6" />
+    <corners android:bottomLeftRadius="18dp" android:bottomRightRadius="18dp"
+        android:topLeftRadius="18dp" android:topRightRadius="4dp" />
+</shape>
+
+
+=== ./RaveChat/app/src/main/res/drawable/bg_card.xml ===
+<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/surface" />
+    <stroke android:width="1dp" android:color="@color/outline" />
+    <corners android:radius="20dp" />
+</shape>
+
+
+=== ./RaveChat/app/src/main/res/drawable/bg_dot.xml ===
+<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
+    <solid android:color="@color/accent" />
+</shape>
+
+
+=== ./RaveChat/app/src/main/res/drawable/bg_input.xml ===
+<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/surface_variant" />
+    <corners android:radius="24dp" />
+</shape>
+
+
+=== ./RaveChat/app/src/main/res/drawable/bg_send.xml ===
+<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
+    <solid android:color="@color/purple_primary" />
+</shape>
+
+
+=== ./RaveChat/app/src/main/res/drawable/ic_back.xml ===
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#F5F3FF" android:pathData="M20,11H7.83l5.59,-5.59L12,4l-8,8 8,8 1.41,-1.41L7.83,13H20v-2z" />
+</vector>
+
+
+=== ./RaveChat/app/src/main/res/drawable/ic_launcher.xml ===
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FF1E1245" android:pathData="M0,0h108v108h-108z" />
+    <path android:fillColor="#FF8B5CF6"
+        android:pathData="M30,34h48a8,8 0 0 1 8,8v22a8,8 0 0 1 -8,8H58L44,86V72H30a8,8 0 0 1 -8,-8V42a8,8 0 0 1 8,-8z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M36,50a4,4 0 1 1 0,0.01zM50,50a4,4 0 1 1 0,0.01zM64,50a4,4 0 1 1 0,0.01z" />
+</vector>
+
+
+=== ./RaveChat/app/src/main/res/drawable/ic_photo.xml ===
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#00000000" android:strokeColor="#C4B5FD" android:strokeWidth="1.8"
+        android:strokeLineJoin="round"
+        android:pathData="M7,3.5H17A3.5,3.5 0 0 1 20.5,7V17A3.5,3.5 0 0 1 17,20.5H7A3.5,3.5 0 0 1 3.5,17V7A3.5,3.5 0 0 1 7,3.5Z" />
+    <path android:fillColor="#EC4899" android:pathData="M9,6.9A2.1,2.1 0 1 1 9,11.1A2.1,2.1 0 1 1 9,6.9Z" />
+    <path android:fillColor="#00000000" android:strokeColor="#C4B5FD" android:strokeWidth="1.8"
+        android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M4,16.5L9,12.5L12.5,15.5L15.5,12.2L20,16.5" />
+</vector>
+
+
+=== ./RaveChat/app/src/main/res/drawable/ic_send.xml ===
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FFFFFF" android:pathData="M2.01,21L23,12 2.01,3 2,10l15,2 -15,2z" />
+</vector>
+
+
+=== ./RaveChat/app/src/main/res/layout/activity_auth.xml ===
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#140A33"
+    android:gravity="center"
+    android:orientation="vertical"
+    android:padding="32dp">
+    <ImageView
+        android:layout_width="110dp"
+        android:layout_height="110dp"
+        android:contentDescription="@null"
+        android:src="@drawable/ic_launcher" />
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:fontFamily="sans-serif-black"
+        android:letterSpacing="0.2"
+        android:shadowColor="#CCA855F7"
+        android:shadowRadius="24"
+        android:text="RAVE CHAT"
+        android:textColor="#FFFFFF"
+        android:textSize="32sp" />
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:gravity="center"
+        android:text="@string/auth_subtitle"
+        android:textColor="@color/text_secondary"
+        android:textSize="15sp" />
+    <Button
+        android:id="@+id/btnSignIn"
+        android:layout_width="match_parent"
+        android:layout_height="56dp"
+        android:layout_marginTop="40dp"
+        android:text="@string/auth_sign_in" />
+    <ProgressBar
+        android:id="@+id/progress"
+        android:layout_width="32dp"
+        android:layout_height="32dp"
+        android:layout_marginTop="16dp"
+        android:visibility="gone" />
+</LinearLayout>
+
+
+=== ./RaveChat/app/src/main/res/layout/activity_chat.xml ===
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg_dark"
+    android:orientation="vertical">
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="56dp"
+        android:background="@color/surface"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+        <ImageButton
+            android:id="@+id/btnBack"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_marginStart="4dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@null"
+            android:src="@drawable/ic_back" />
+        <TextView
+            android:id="@+id/title"
+            style="@style/TextTitle"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textSize="18sp" />
+    </LinearLayout>
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/list"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:clipToPadding="false"
+        android:paddingTop="8dp"
+        android:paddingBottom="8dp" />
+    <ProgressBar
+        android:id="@+id/busy"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent"
+        android:layout_height="3dp"
+        android:indeterminate="true"
+        android:visibility="gone" />
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="bottom"
+        android:orientation="horizontal"
+        android:padding="8dp">
+        <ImageButton
+            android:id="@+id/btnPhoto"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@null"
+            android:src="@drawable/ic_photo" />
+        <EditText
+            android:id="@+id/etMsg"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="4dp"
+            android:layout_marginEnd="8dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_input"
+            android:hint="@string/message_hint"
+            android:inputType="textCapSentences|textMultiLine"
+            android:maxLength="2000"
+            android:maxLines="5"
+            android:minHeight="48dp"
+            android:paddingStart="18dp"
+            android:paddingEnd="18dp"
+            android:textColor="@color/text_primary"
+            android:textColorHint="@color/text_secondary" />
+        <ImageButton
+            android:id="@+id/btnSend"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="@drawable/bg_send"
+            android:contentDescription="@null"
+            android:src="@drawable/ic_send" />
+    </LinearLayout>
+</LinearLayout>
+
+
+=== ./RaveChat/app/src/main/res/layout/activity_home.xml ===
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg_dark"
+    android:orientation="vertical"
+    android:padding="16dp">
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+        <TextView
+            style="@style/TextTitle"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="@string/home_title" />
+        <TextView
+            android:id="@+id/btnOut"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:padding="8dp"
+            android:text="@string/sign_out"
+            android:textColor="@color/text_secondary"
+            android:textSize="14sp" />
+    </LinearLayout>
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:background="@drawable/bg_card"
+        android:orientation="vertical"
+        android:padding="16dp">
+        <TextView
+            style="@style/TextCaption"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/my_code_label" />
+        <TextView
+            android:id="@+id/myCode"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:fontFamily="sans-serif-black"
+            android:letterSpacing="0.2"
+            android:textColor="@color/purple_light"
+            android:textSize="30sp" />
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:orientation="horizontal">
+            <TextView
+                android:id="@+id/btnCopy"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:paddingEnd="20dp"
+                android:paddingTop="6dp"
+                android:paddingBottom="6dp"
+                android:text="@string/copy"
+                android:textColor="@color/accent"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+            <TextView
+                android:id="@+id/btnShare"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:paddingTop="6dp"
+                android:paddingBottom="6dp"
+                android:text="@string/share"
+                android:textColor="@color/accent"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+    </LinearLayout>
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+        <EditText
+            android:id="@+id/etCode"
+            android:layout_width="0dp"
+            android:layout_height="52dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_input"
+            android:hint="@string/friend_code_hint"
+            android:imeOptions="actionGo"
+            android:inputType="textCapCharacters|textNoSuggestions"
+            android:maxLength="6"
+            android:maxLines="1"
+            android:paddingStart="18dp"
+            android:paddingEnd="18dp"
+            android:textColor="@color/text_primary"
+            android:textColorHint="@color/text_secondary" />
+        <Button
+            android:id="@+id/btnOpen"
+            android:layout_width="wrap_content"
+            android:layout_height="52dp"
+            android:layout_marginStart="8dp"
+            android:text="@string/open_chat" />
+    </LinearLayout>
+    <TextView
+        android:id="@+id/empty"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="40dp"
+        android:gravity="center"
+        android:text="@string/empty_chats"
+        android:textColor="@color/text_secondary"
+        android:textSize="15sp" />
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/list"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginTop="8dp"
+        android:layout_weight="1"
+        android:clipToPadding="false" />
+</LinearLayout>
+
+
+=== ./RaveChat/app/src/main/res/layout/item_chat.xml ===
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="?attr/selectableItemBackground"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingTop="10dp"
+    android:paddingBottom="10dp">
+    <TextView
+        android:id="@+id/avatar"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:background="@drawable/bg_avatar"
+        android:gravity="center"
+        android:textColor="@color/white"
+        android:textSize="20sp"
+        android:textStyle="bold" />
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="12dp"
+        android:layout_weight="1"
+        android:orientation="vertical">
+        <TextView
+            android:id="@+id/name"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="@color/text_primary"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+        <TextView
+            android:id="@+id/last"
+            style="@style/TextCaption"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textSize="14sp" />
+    </LinearLayout>
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="8dp"
+        android:gravity="end"
+        android:orientation="vertical">
+        <TextView
+            android:id="@+id/time"
+            style="@style/TextCaption"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content" />
+        <View
+            android:id="@+id/dot"
+            android:layout_width="10dp"
+            android:layout_height="10dp"
+            android:layout_marginTop="6dp"
+            android:background="@drawable/bg_dot" />
+    </LinearLayout>
+</LinearLayout>
+
+
+=== ./RaveChat/app/src/main/res/layout/item_msg_in.xml ===
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="start"
+    android:orientation="vertical"
+    android:paddingStart="12dp"
+    android:paddingTop="3dp"
+    android:paddingEnd="56dp"
+    android:paddingBottom="3dp">
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:background="@drawable/bg_bubble_in"
+        android:orientation="vertical"
+        android:padding="10dp">
+        <ImageView
+            android:id="@+id/msgPhoto"
+            android:layout_width="220dp"
+            android:layout_height="200dp"
+            android:layout_marginBottom="6dp"
+            android:contentDescription="@null"
+            android:scaleType="centerCrop"
+            android:visibility="gone" />
+        <TextView
+            android:id="@+id/msgText"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:autoLink="web"
+            android:textColor="@color/text_primary"
+            android:textColorLink="@color/purple_light"
+            android:textSize="16sp" />
+        <TextView
+            android:id="@+id/msgTime"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="end"
+            android:textColor="@color/text_secondary"
+            android:textSize="11sp" />
+    </LinearLayout>
+</LinearLayout>
+
+
+=== ./RaveChat/app/src/main/res/layout/item_msg_out.xml ===
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="end"
+    android:orientation="vertical"
+    android:paddingStart="56dp"
+    android:paddingTop="3dp"
+    android:paddingEnd="12dp"
+    android:paddingBottom="3dp">
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:background="@drawable/bg_bubble_out"
+        android:orientation="vertical"
+        android:padding="10dp">
+        <ImageView
+            android:id="@+id/msgPhoto"
+            android:layout_width="220dp"
+            android:layout_height="200dp"
+            android:layout_marginBottom="6dp"
+            android:contentDescription="@null"
+            android:scaleType="centerCrop"
+            android:visibility="gone" />
+        <TextView
+            android:id="@+id/msgText"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:autoLink="web"
+            android:textColor="@color/white"
+            android:textColorLink="@color/white"
+            android:textSize="16sp" />
+        <TextView
+            android:id="@+id/msgTime"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="end"
+            android:textColor="#CCFFFFFF"
+            android:textSize="11sp" />
+    </LinearLayout>
+</LinearLayout>
+
+
+=== ./RaveChat/app/src/main/res/values/colors.xml ===
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="white">#FFFFFFFF</color>
+    <color name="black">#FF000000</color>
+    <color name="bg_dark">#FF0E0A1F</color>
+    <color name="surface">#FF1A1333</color>
+    <color name="surface_variant">#FF2A2150</color>
+    <color name="outline">#FF4B3F7A</color>
+    <color name="purple_primary">#FF8B5CF6</color>
+    <color name="purple_dark">#FF5B21B6</color>
+    <color name="purple_light">#FFC4B5FD</color>
+    <color name="accent">#FFEC4899</color>
+    <color name="text_primary">#FFF5F3FF</color>
+    <color name="text_secondary">#FFA8A1C7</color>
+</resources>
+
+
+=== ./RaveChat/app/src/main/res/values/strings.xml ===
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Rave Chat</string>
+    <string name="auth_subtitle">Личный чат для двоих.\nСообщения и фото.</string>
+    <string name="auth_sign_in">Войти через Google</string>
+    <string name="auth_failed">Не удалось войти</string>
+    <string name="auth_google_error_fmt">Ошибка входа Google (%1$d)</string>
+    <string name="home_title">Чаты</string>
+    <string name="sign_out">Выйти</string>
+    <string name="my_code_label">Твой код — отправь его другу</string>
+    <string name="copy">Скопировать</string>
+    <string name="share">Поделиться</string>
+    <string name="copied">Код скопирован</string>
+    <string name="share_text">Мой код в Rave Chat: %1$s</string>
+    <string name="friend_code_hint">Код друга</string>
+    <string name="open_chat">Открыть</string>
+    <string name="empty_chats">Пока нет чатов.\nВведи код друга, чтобы начать.</string>
+    <string name="err_profile">Не удалось создать профиль. Проверь интернет и правила базы.</string>
+    <string name="err_code_bad">Код — 6 символов</string>
+    <string name="err_code_not_found">Такой код не найден</string>
+    <string name="err_code_mine">Это твой собственный код</string>
+    <string name="err_network">Нет связи, попробуй ещё раз</string>
+    <string name="message_hint">Сообщение</string>
+    <string name="photo_label">📷 Фото</string>
+    <string name="photo_pick_title">Выбери фото</string>
+    <string name="photo_processing">Готовим фото…</string>
+    <string name="photo_failed">Не удалось отправить фото</string>
+    <string name="send_failed">Сообщение не отправлено</string>
+</resources>
+
+
+=== ./RaveChat/app/src/main/res/values/themes.xml ===
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.RaveChat" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">@color/purple_primary</item>
+        <item name="colorOnPrimary">@color/white</item>
+        <item name="colorPrimaryContainer">@color/purple_dark</item>
+        <item name="colorOnPrimaryContainer">@color/purple_light</item>
+        <item name="colorSecondary">@color/accent</item>
+        <item name="colorOnSecondary">@color/white</item>
+        <item name="colorSurface">@color/surface</item>
+        <item name="colorOnSurface">@color/text_primary</item>
+        <item name="colorSurfaceVariant">@color/surface_variant</item>
+        <item name="colorOnSurfaceVariant">@color/text_secondary</item>
+        <item name="colorOutline">@color/outline</item>
+        <item name="android:colorBackground">@color/bg_dark</item>
+        <item name="android:windowBackground">@color/bg_dark</item>
+        <item name="android:statusBarColor">@color/bg_dark</item>
+        <item name="android:navigationBarColor">@color/bg_dark</item>
+    </style>
+    <style name="TextTitle">
+        <item name="android:textSize">22sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">@color/text_primary</item>
+    </style>
+    <style name="TextCaption">
+        <item name="android:textSize">12sp</item>
+        <item name="android:textColor">@color/text_secondary</item>
+    </style>
+</resources>
+
+
+=== ./RaveChat/build.gradle ===
+buildscript {
+    ext.kotlin_version = '1.5.31'
+    repositories {
+        maven { url 'https://maven.aliyun.com/repository/gradle-plugin' }
+        maven { url 'https://maven.aliyun.com/repository/public/' }
+        maven { url 'https://maven.aliyun.com/repository/google' }
+        google()
+        mavenCentral()
+    }
+    dependencies {
+        classpath 'com.android.tools.build:gradle:3.6.4'
+        classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:$kotlin_version"
+        classpath "com.google.gms:google-services:4.3.10"
+    }
+}
+allprojects {
+    repositories {
+        maven { url 'https://maven.aliyun.com/repository/gradle-plugin' }
+        maven { url 'https://maven.aliyun.com/repository/public/' }
+        maven { url 'https://maven.aliyun.com/repository/google' }
+        google()
+        mavenCentral()
+    }
+}
+task clean(type: Delete) {
+    delete rootProject.buildDir
+}
+
+
+=== ./RaveChat/settings.gradle ===
+rootProject.name = "RaveChat"
+include ':app'
+
+
 === ./app/build.gradle ===
 apply plugin: 'com.android.application'
 apply plugin: 'kotlin-android'
@@ -13,7 +1828,15 @@ android {
         def rawProps = new Properties()
         def rawFile = rootProject.file("local.properties")
         if (rawFile.exists()) rawFile.withInputStream { rawProps.load(it) }
-        buildConfigField "String", "ADMIN_UID", "\"" + rawProps.getProperty("admin.uid", "") + "\""
+        def adminUid = rawProps.getProperty("admin.uid", "")
+        if (adminUid == null || adminUid.trim().isEmpty()) {
+            def gp = new Properties()
+            def gf = rootProject.file("gradle.properties")
+            if (gf.exists()) gf.withInputStream { gp.load(it) }
+            adminUid = gp.getProperty("admin.uid", System.getenv("ADMIN_UID") ?: "")
+        }
+        adminUid = adminUid.trim()
+        buildConfigField "String", "ADMIN_UID", "\"" + adminUid + "\""
         applicationId "com.melnikgames.rave"
         minSdkVersion 23
         targetSdkVersion 34
@@ -3487,11 +5310,8 @@ object Avatars {
     fun mineBase64(ctx: Context): String? = Img.AVATAR.base64(ctx)
 
     /** Центральный квадрат 192×192 в JPEG; null, если фото не читается. */
-    fun process(ctx: Context, uri: Uri): ByteArray? = try {
-        Img.decode(ctx, uri) { w, h -> minOf(w, h) / 2 >= 256 }?.let { Img.jpeg(Img.fill(it, SIZE, SIZE)) }
-    } catch (e: Throwable) {
-        null
-    }
+    fun process(ctx: Context, uri: Uri): ByteArray? =
+        Img.cover(ctx, uri, SIZE, SIZE) { w, h -> minOf(w, h) / 2 >= 256 }
 }
 
 
@@ -3512,11 +5332,8 @@ object Banners {
     fun mineBase64(ctx: Context): String? = Img.BANNER.base64(ctx)
 
     /** Центральная обрезка 3:1 до 720×240 в JPEG; null, если фото не читается. */
-    fun process(ctx: Context, uri: Uri): ByteArray? = try {
-        Img.decode(ctx, uri) { w, h -> w / 2 >= WIDTH && h / 2 >= HEIGHT }?.let { Img.jpeg(Img.fill(it, WIDTH, HEIGHT)) }
-    } catch (e: Throwable) {
-        null
-    }
+    fun process(ctx: Context, uri: Uri): ByteArray? =
+        Img.cover(ctx, uri, WIDTH, HEIGHT) { w, h -> w / 2 >= WIDTH && h / 2 >= HEIGHT }
 }
 
 
@@ -8363,34 +10180,46 @@ class FlameView @JvmOverloads constructor(
     attrs: AttributeSet? = null
 ) : View(context, attrs) {
     companion object {
+        const val MAX_RANK = 12
         private val OUT = intArrayOf(
             0xFF7A6A62.toInt(), 0xFFFF7A2A.toInt(), 0xFFFF5A14.toInt(), 0xFFFF4D00.toInt(),
-            0xFFE63B0E.toInt(), 0xFFD3201A.toInt(), 0xFFB0123C.toInt(), 0xFFF5A300.toInt()
+            0xFFE63B0E.toInt(), 0xFFD3201A.toInt(), 0xFFB0123C.toInt(), 0xFFF5A300.toInt(),
+            0xFF1F5FD6.toInt(), 0xFF0E9F6E.toInt(), 0xFFD97706.toInt(), 0xFF7C3AED.toInt(), 0xFF4338CA.toInt()
         )
         private val MID = intArrayOf(
             0xFF988679.toInt(), 0xFFFF9E2C.toInt(), 0xFFFFA42B.toInt(), 0xFFFFB02E.toInt(),
-            0xFFFF8A1F.toInt(), 0xFFFF7A1A.toInt(), 0xFFFF4A1C.toInt(), 0xFFFFE066.toInt()
+            0xFFFF8A1F.toInt(), 0xFFFF7A1A.toInt(), 0xFFFF4A1C.toInt(), 0xFFFFE066.toInt(),
+            0xFF4FA3FF.toInt(), 0xFF34D399.toInt(), 0xFFFBBF24.toInt(), 0xFFC026D3.toInt(), 0xFF93C5FD.toInt()
         )
         private val COR = intArrayOf(
             0xFFB9A99B.toInt(), 0xFFFFE27A.toInt(), 0xFFFFE27A.toInt(), 0xFFFFEB8A.toInt(),
-            0xFFFFD84D.toInt(), 0xFFFFE97A.toInt(), 0xFFFFD23F.toInt(), 0xFFFFFFFF.toInt()
+            0xFFFFD84D.toInt(), 0xFFFFE97A.toInt(), 0xFFFFD23F.toInt(), 0xFFFFFFFF.toInt(),
+            0xFFBFE3FF.toInt(), 0xFFD1FAE5.toInt(), 0xFFFEF3C7.toInt(), 0xFFF5D0FE.toInt(), 0xFFFFFFFF.toInt()
         )
         private val LCORE = intArrayOf(
             0xB3FFFFFF.toInt(), 0xFFFFA62E.toInt(), 0xFFFFA62E.toInt(), 0xFFFF9A1F.toInt(),
-            0xFFFF7A1A.toInt(), 0xFFFF5A14.toInt(), 0xFFE0245E.toInt(), 0xFFFFB300.toInt()
+            0xFFFF7A1A.toInt(), 0xFFFF5A14.toInt(), 0xFFE0245E.toInt(), 0xFFFFB300.toInt(),
+            0xFF3B82F6.toInt(), 0xFF10B981.toInt(), 0xFFF59E0B.toInt(), 0xFFD946EF.toInt(), 0xFFBFDBFE.toInt()
         )
         private val GLOW = intArrayOf(
             0, 0xFFFF6A00.toInt(), 0xFFFF7A1A.toInt(), 0xFFFF8A1A.toInt(),
-            0xFFFF5A14.toInt(), 0xFFFF3B14.toInt(), 0xFFFF1F4D.toInt(), 0xFFFFC83D.toInt()
+            0xFFFF5A14.toInt(), 0xFFFF3B14.toInt(), 0xFFFF1F4D.toInt(), 0xFFFFC83D.toInt(),
+            0xFF2F80FF.toInt(), 0xFF22C55E.toInt(), 0xFFFBBF24.toInt(), 0xFFC026D3.toInt(), 0xFF60A5FA.toInt()
         )
         private val TEXT = intArrayOf(
             0xFF9A8A7E.toInt(), 0xFFFF7A1A.toInt(), 0xFFFF8A2B.toInt(), 0xFFFF9A1F.toInt(),
-            0xFFFF5A14.toInt(), 0xFFFF3B30.toInt(), 0xFFE0245E.toInt(), 0xFFF5B301.toInt()
+            0xFFFF5A14.toInt(), 0xFFFF3B30.toInt(), 0xFFE0245E.toInt(), 0xFFF5B301.toInt(),
+            0xFF4FA3FF.toInt(), 0xFF34D399.toInt(), 0xFFFBBF24.toInt(), 0xFFE879F9.toInt(), 0xFF93C5FD.toInt()
         )
-        private val SCALE = floatArrayOf(0.80f, 0.62f, 0.74f, 0.84f, 0.90f, 0.94f, 1.00f, 1.00f)
-        private val DUR = longArrayOf(0L, 2100L, 1900L, 1700L, 1500L, 1350L, 1200L, 1600L)
-        private val SPARKS = intArrayOf(0, 1, 2, 3, 4, 5, 7, 8)
+        private val SCALE = floatArrayOf(0.80f, 0.62f, 0.74f, 0.84f, 0.90f, 0.94f, 1.00f, 1.00f, 1.00f, 1.02f, 1.04f, 1.06f, 1.08f)
+        private val DUR = longArrayOf(0L, 2100L, 1900L, 1700L, 1500L, 1350L, 1200L, 1600L, 1100L, 1000L, 900L, 850L, 800L)
+        private val SPARKS = intArrayOf(0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 12)
         fun rankOf(days: Int): Int = when {
+            days >= 90 -> 12
+            days >= 75 -> 11
+            days >= 60 -> 10
+            days >= 50 -> 9
+            days >= 40 -> 8
             days >= 30 -> 7
             days >= 22 -> 6
             days >= 15 -> 5
@@ -8400,7 +10229,7 @@ class FlameView @JvmOverloads constructor(
             days >= 1 -> 1
             else -> 0
         }
-        fun rankColor(rank: Int): Int = TEXT[rank.coerceIn(0, 7)]
+        fun rankColor(rank: Int): Int = TEXT[rank.coerceIn(0, MAX_RANK)]
     }
     var active: Boolean = false
         set(v) {
@@ -8419,7 +10248,7 @@ class FlameView @JvmOverloads constructor(
         }
     var rank: Int = 0
         set(v) {
-            val c = v.coerceIn(0, 7)
+            val c = v.coerceIn(0, MAX_RANK)
             if (field != c) {
                 field = c
                 restartAnim()
@@ -8758,7 +10587,7 @@ fun Activity.enterEdgeToEdge(root: View) {
         if (v is ViewGroup) {
             for (i in 0 until v.childCount) {
                 val ch = v.getChildAt(i)
-                if (ch is FireworksView) {
+                if (ch is FireworksView || ch is HwBackView || ch is HwFxView || ch is NewYearBackView) {
                     val lp = ch.layoutParams as? ViewGroup.MarginLayoutParams
                     if (lp != null) {
                         lp.setMargins(-bars.left, -bars.top, -bars.right, -bottom)
@@ -9186,6 +11015,7 @@ object HalloweenTheme {
         }
         root.addView(HwBackView(act, 0.34f), 0, hwFill())
         root.addView(HwFxView(act), hwFill())
+        androidx.core.view.ViewCompat.requestApplyInsets(root)
     }
 }
 
@@ -10649,6 +12479,7 @@ object IdleAnimations {
     private const val MORPH_MS = 1100L
     fun start(b: ActivityMainBinding): List<ObjectAnimator> {
         val out = ArrayList<ObjectAnimator>()
+        listOf(b.imgAvatar, b.tutorialIcon, b.tutorialCard).forEach { unclip(it) }
         bigCard(b.cardCreate as ViewGroup, out, rotateIcon = true, phase = 0L)
         bigCard(b.cardJoin as ViewGroup, out, rotateIcon = false, phase = 900L)
         statCard(b.cardStatTime as ViewGroup, out, clock = true)
@@ -10659,6 +12490,17 @@ object IdleAnimations {
         if (!Store(b.root.context).tutorialSeen()) pulse(b.tutorialCard, 1f, 1.04f, 1100, 0L, out)
         return out
     }
+    private fun unclip(v: View?) {
+        var p: View? = v
+        while (p != null) {
+            (p as? ViewGroup)?.let {
+                it.clipChildren = false
+                it.clipToPadding = false
+            }
+            p = p.parent as? View
+        }
+    }
+
     private fun bigCard(card: ViewGroup, out: MutableList<ObjectAnimator>, rotateIcon: Boolean, phase: Long) {
         val inner = card.getChildAt(0) as? FrameLayout ?: return
         val deco = inner.getChildAt(0)
@@ -10883,6 +12725,13 @@ object Img {
 
     fun jpeg(b: Bitmap, q: Int = 82): ByteArray =
         ByteArrayOutputStream().also { b.compress(Bitmap.CompressFormat.JPEG, q, it) }.toByteArray()
+
+    /** Читает фото, режет по центру до w×h, кодирует в JPEG; null, если фото не читается. */
+    fun cover(ctx: Context, uri: Uri, w: Int, h: Int, shouldHalve: (Int, Int) -> Boolean): ByteArray? = try {
+        decode(ctx, uri, shouldHalve)?.let { jpeg(fill(it, w, h)) }
+    } catch (e: Throwable) {
+        null
+    }
 }
 
 /** Моя картинка профиля (аватар или баннер): файл во внутренней папке + служебные метки загрузки. */
@@ -13817,7 +15666,11 @@ class MainActivity : BaseActivity() {
         b.recyclerRecent.layoutManager = LinearLayoutManager(this)
         b.recyclerRecent.adapter = adapter
         val openImport = View.OnClickListener { openScreen(Intent(this, ImportActivity::class.java)) }
-        val openProfile = View.OnClickListener { b.imgAvatar.transitionName = "nearly_avatar"; startActivity(Intent(this, ProfileActivity::class.java), ActivityOptionsCompat.makeSceneTransitionAnimation(this, b.imgAvatar, "nearly_avatar").toBundle()) }
+        val openProfile = View.OnClickListener {
+            calmForTransition()
+            b.imgAvatar.transitionName = "nearly_avatar"
+            startActivity(Intent(this, ProfileActivity::class.java), ActivityOptionsCompat.makeSceneTransitionAnimation(this, b.imgAvatar, "nearly_avatar").toBundle())
+        }
         b.cardCreate.setOnClickListener(openImport)
         b.layoutEmpty.setOnClickListener(openImport)
         b.cardJoin.setOnClickListener { openScreen(Intent(this, JoinActivity::class.java)) }
@@ -13887,6 +15740,9 @@ class MainActivity : BaseActivity() {
     }
     override fun onResume() {
         super.onResume()
+        // fix: возобновить анимации после профиля
+        for (a in floaters) if (a.isPaused) a.resume()
+        for (a in idle) if (a.isPaused) a.resume()
         if (ready) {
             refresh()
             Profiles.publishStats(this)
@@ -14052,7 +15908,7 @@ class MainActivity : BaseActivity() {
             ref.addValueEventListener(l)
             contactRef = ref
             contactListener = l
-            val al = FirebaseAuth.AuthStateListener { showContactPhoto() }
+            val al = FirebaseAuth.AuthStateListener { showContactPhoto(); runOnUiThread { applyAdminUi() } }
             FirebaseAuth.getInstance().addAuthStateListener(al)
             authListener = al
         } catch (e: Exception) {
@@ -14209,6 +16065,20 @@ class MainActivity : BaseActivity() {
             }
             .setNegativeButton(R.string.cancel, null)
             .show()
+    }
+    private fun calmForTransition() {
+        for (a in floaters) if (a.isStarted && !a.isPaused) a.pause()
+        for (a in idle) if (a.isStarted && !a.isPaused) a.pause()
+        b.imgAvatar.scaleX = 1f
+        b.imgAvatar.scaleY = 1f
+        window.exitTransition = null
+        window.reenterTransition = null
+    }
+    private fun applyAdminUi() {
+        if (!::b.isInitialized) return
+        val adm = isAdmin()
+        b.cardAdmin.visibility = if (adm) View.VISIBLE else View.GONE
+        b.frameReports.visibility = if (adm) View.VISIBLE else View.GONE
     }
     private fun dp(v: Int): Float = v * resources.displayMetrics.density
     companion object {
@@ -15262,6 +17132,7 @@ object NewYearTheme {
             v.setLayerType(View.LAYER_TYPE_HARDWARE, hue)
         }
         root.addView(NewYearBackView(act, 0.38f), 0, fill())
+        androidx.core.view.ViewCompat.requestApplyInsets(root)
         root.addView(SnowView(act), fill())
     }
 
@@ -17232,6 +19103,7 @@ class ProfileActivity : BaseActivity() {
         store = Store(this)
         adapter.onDelete = { confirmRemoveFriend(it) }
         tilt = TiltCard(this, b.statsCard)
+        if (intent.getStringExtra(EXTRA_UID) == null) b.cardBanner.alpha = 0f
         b.recyclerPartners.layoutManager = LinearLayoutManager(this)
         b.recyclerPartners.adapter = adapter
         if (savedInstanceState == null) {
@@ -17245,7 +19117,7 @@ class ProfileActivity : BaseActivity() {
                     if (avParent === v) avHolds = true
                     avParent = avParent.parent
                 }
-                if (avHolds) continue
+                if (avHolds || (v === b.cardBanner && intent.getStringExtra(EXTRA_UID) == null)) continue
                 v.alpha = 0f
                 v.translationY = dy
                 v.animate()
@@ -17268,6 +19140,7 @@ class ProfileActivity : BaseActivity() {
             showMyName()
         }
         if (!isMine) setupReadOnly(viewUid!!)
+        b.root.postDelayed({ finishEnter() }, if (isMine) 1500L else 150L)
         b.btnBack.setOnClickListener { finishAfterTransition() }
         if (isMine) {
             b.imgAvatar.transitionName = "nearly_avatar"
@@ -17298,6 +19171,7 @@ class ProfileActivity : BaseActivity() {
                 override fun onPreDraw(): Boolean {
                     avView.viewTreeObserver.removeOnPreDrawListener(this)
                     startPostponedEnterTransition()
+                    avView.postDelayed({ finishEnter() }, 520L)
                     return true
                 }
             })
@@ -17323,6 +19197,19 @@ class ProfileActivity : BaseActivity() {
             refreshBanner()
             toast("Баннер удалён")
         }
+    }
+    private var enterDone = false
+    private val enterTasks = ArrayList<Runnable>()
+    private fun runAfterEnter(r: Runnable) {
+        if (enterDone) b.root.post(r) else enterTasks.add(r)
+    }
+    private fun finishEnter() {
+        if (enterDone) return
+        enterDone = true
+        val tasks = ArrayList(enterTasks)
+        enterTasks.clear()
+        if (isFinishing || isDestroyed) return
+        for (r in tasks) r.run()
     }
     private val spinStartRunnable = Runnable { tilt.startAutoSpin() }
     private val spinStopRunnable = Runnable { tilt.stopAutoSpin() }
@@ -17409,18 +19296,50 @@ class ProfileActivity : BaseActivity() {
             }
         }
     }
+    private var bannerIntroDone = false
+
+    private fun playBannerIntro() {
+        val card = b.cardBanner
+        card.post {
+            val av = IntArray(2)
+            val cd = IntArray(2)
+            b.imgAvatar.getLocationOnScreen(av)
+            card.getLocationOnScreen(cd)
+            val dx = (av[0] + b.imgAvatar.width / 2f) - (cd[0] + card.width / 2f)
+            val dy = (av[1] + b.imgAvatar.height / 2f) - (cd[1] + card.height / 2f)
+            card.animate().cancel()
+            card.alpha = 0f
+            card.scaleX = 0.2f
+            card.scaleY = 0.2f
+            card.translationX = dx
+            card.translationY = dy
+            card.animate()
+                .alpha(1f).scaleX(1f).scaleY(1f)
+                .translationX(0f).translationY(0f)
+                .setDuration(900L)
+                .setInterpolator(android.view.animation.OvershootInterpolator(0.9f))
+                .start()
+        }
+    }
+
     override fun onResume() {
         super.onResume()
         tilt.start()
         scheduleAutoSpinIfRequested()
-        fx.start()
         account.refresh()
-        if (intent.getStringExtra(EXTRA_UID) == null) {
+        val mine = intent.getStringExtra(EXTRA_UID) == null
+        if (mine) {
             refreshAvatar()
-            refreshBanner()
             refreshStats()
-            Profiles.publishStats(this)
         }
+        runAfterEnter(Runnable {
+            fx.start()
+            if (mine) {
+                refreshBanner()
+                if (!bannerIntroDone) { bannerIntroDone = true; playBannerIntro() }
+                Profiles.publishStats(this)
+            }
+        })
     }
     override fun onPause() {
         cancelAutoSpinCallbacks()
@@ -20927,6 +22846,11 @@ object StreakStore {
         return sb.toString()
     }
     fun rankName(days: Int): String = when {
+        days >= 90 -> "Сверхновая"
+        days >= 75 -> "Феникс"
+        days >= 60 -> "Солнце"
+        days >= 50 -> "Комета"
+        days >= 40 -> "Звезда"
         days >= 30 -> "Легенда"
         days >= 22 -> "Вулкан"
         days >= 15 -> "Пожар"
@@ -21747,7 +23671,7 @@ object StreakUi {
         box.addView(lbl, LinearLayout.LayoutParams(MATCH, WRAP).also { it.topMargin = a.dp(4) })
         box.addView(dt, LinearLayout.LayoutParams(MATCH, WRAP).also { it.topMargin = a.dp(2) })
         val sb = SeekBar(a).apply {
-            max = 29
+            max = 89
             progressTintList = ColorStateList.valueOf(HOT)
             thumbTintList = ColorStateList.valueOf(HOT)
         }
@@ -21770,7 +23694,7 @@ object StreakUi {
             dt.text = StreakStore.dateText(base) + " · " + rel
         }
         val chips = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL }
-        for (m in intArrayOf(1, 3, 6, 10, 15, 22, 30)) {
+        for (m in intArrayOf(1, 3, 6, 10, 15, 22, 30, 40, 50, 60, 75, 90)) {
             val c = TextView(a).apply {
                 text = m.toString()
                 textSize = 12f
@@ -21793,7 +23717,7 @@ object StreakUi {
         box.addView(label(a, "Даты — если смотреть вместе каждый день", 11f, soft).apply {
             gravity = Gravity.CENTER
         }, LinearLayout.LayoutParams(MATCH, WRAP).also { it.topMargin = a.dp(6) })
-        val start = (days + 1).coerceIn(1, 30)
+        val start = (days + 1).coerceIn(1, 90)
         sb.progress = start - 1
         show(start)
         sb.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {

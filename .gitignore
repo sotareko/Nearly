@@ -20,3 +20,4 @@ captures/
 .externalNativeBuild/
 !ci/debug.keystore
 .cxx/
+app/google-services.json

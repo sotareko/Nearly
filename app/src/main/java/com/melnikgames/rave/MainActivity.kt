@@ -141,7 +141,11 @@ class MainActivity : BaseActivity() {
         b.recyclerRecent.layoutManager = LinearLayoutManager(this)
         b.recyclerRecent.adapter = adapter
         val openImport = View.OnClickListener { openScreen(Intent(this, ImportActivity::class.java)) }
-        val openProfile = View.OnClickListener { b.imgAvatar.transitionName = "nearly_avatar"; startActivity(Intent(this, ProfileActivity::class.java), ActivityOptionsCompat.makeSceneTransitionAnimation(this, b.imgAvatar, "nearly_avatar").toBundle()) }
+        val openProfile = View.OnClickListener {
+            calmForTransition()
+            b.imgAvatar.transitionName = "nearly_avatar"
+            startActivity(Intent(this, ProfileActivity::class.java), ActivityOptionsCompat.makeSceneTransitionAnimation(this, b.imgAvatar, "nearly_avatar").toBundle())
+        }
         b.cardCreate.setOnClickListener(openImport)
         b.layoutEmpty.setOnClickListener(openImport)
         b.cardJoin.setOnClickListener { openScreen(Intent(this, JoinActivity::class.java)) }
@@ -211,6 +215,9 @@ class MainActivity : BaseActivity() {
     }
     override fun onResume() {
         super.onResume()
+        // fix: возобновить анимации после профиля
+        for (a in floaters) if (a.isPaused) a.resume()
+        for (a in idle) if (a.isPaused) a.resume()
         if (ready) {
             refresh()
             Profiles.publishStats(this)
@@ -376,7 +383,7 @@ class MainActivity : BaseActivity() {
             ref.addValueEventListener(l)
             contactRef = ref
             contactListener = l
-            val al = FirebaseAuth.AuthStateListener { showContactPhoto() }
+            val al = FirebaseAuth.AuthStateListener { showContactPhoto(); runOnUiThread { applyAdminUi() } }
             FirebaseAuth.getInstance().addAuthStateListener(al)
             authListener = al
         } catch (e: Exception) {
@@ -533,6 +540,20 @@ class MainActivity : BaseActivity() {
             }
             .setNegativeButton(R.string.cancel, null)
             .show()
+    }
+    private fun calmForTransition() {
+        for (a in floaters) if (a.isStarted && !a.isPaused) a.pause()
+        for (a in idle) if (a.isStarted && !a.isPaused) a.pause()
+        b.imgAvatar.scaleX = 1f
+        b.imgAvatar.scaleY = 1f
+        window.exitTransition = null
+        window.reenterTransition = null
+    }
+    private fun applyAdminUi() {
+        if (!::b.isInitialized) return
+        val adm = isAdmin()
+        b.cardAdmin.visibility = if (adm) View.VISIBLE else View.GONE
+        b.frameReports.visibility = if (adm) View.VISIBLE else View.GONE
     }
     private fun dp(v: Int): Float = v * resources.displayMetrics.density
     companion object {

@@ -54,6 +54,7 @@ class ProfileActivity : BaseActivity() {
         store = Store(this)
         adapter.onDelete = { confirmRemoveFriend(it) }
         tilt = TiltCard(this, b.statsCard)
+        if (intent.getStringExtra(EXTRA_UID) == null) b.cardBanner.alpha = 0f
         b.recyclerPartners.layoutManager = LinearLayoutManager(this)
         b.recyclerPartners.adapter = adapter
         if (savedInstanceState == null) {
@@ -67,7 +68,7 @@ class ProfileActivity : BaseActivity() {
                     if (avParent === v) avHolds = true
                     avParent = avParent.parent
                 }
-                if (avHolds) continue
+                if (avHolds || (v === b.cardBanner && intent.getStringExtra(EXTRA_UID) == null)) continue
                 v.alpha = 0f
                 v.translationY = dy
                 v.animate()
@@ -90,6 +91,7 @@ class ProfileActivity : BaseActivity() {
             showMyName()
         }
         if (!isMine) setupReadOnly(viewUid!!)
+        b.root.postDelayed({ finishEnter() }, if (isMine) 1500L else 150L)
         b.btnBack.setOnClickListener { finishAfterTransition() }
         if (isMine) {
             b.imgAvatar.transitionName = "nearly_avatar"
@@ -120,6 +122,7 @@ class ProfileActivity : BaseActivity() {
                 override fun onPreDraw(): Boolean {
                     avView.viewTreeObserver.removeOnPreDrawListener(this)
                     startPostponedEnterTransition()
+                    avView.postDelayed({ finishEnter() }, 520L)
                     return true
                 }
             })
@@ -145,6 +148,19 @@ class ProfileActivity : BaseActivity() {
             refreshBanner()
             toast("Баннер удалён")
         }
+    }
+    private var enterDone = false
+    private val enterTasks = ArrayList<Runnable>()
+    private fun runAfterEnter(r: Runnable) {
+        if (enterDone) b.root.post(r) else enterTasks.add(r)
+    }
+    private fun finishEnter() {
+        if (enterDone) return
+        enterDone = true
+        val tasks = ArrayList(enterTasks)
+        enterTasks.clear()
+        if (isFinishing || isDestroyed) return
+        for (r in tasks) r.run()
     }
     private val spinStartRunnable = Runnable { tilt.startAutoSpin() }
     private val spinStopRunnable = Runnable { tilt.stopAutoSpin() }
@@ -261,15 +277,20 @@ class ProfileActivity : BaseActivity() {
         super.onResume()
         tilt.start()
         scheduleAutoSpinIfRequested()
-        fx.start()
         account.refresh()
-        if (intent.getStringExtra(EXTRA_UID) == null) {
+        val mine = intent.getStringExtra(EXTRA_UID) == null
+        if (mine) {
             refreshAvatar()
-            refreshBanner()
             refreshStats()
-            if (!bannerIntroDone) { bannerIntroDone = true; playBannerIntro() }
-            Profiles.publishStats(this)
         }
+        runAfterEnter(Runnable {
+            fx.start()
+            if (mine) {
+                refreshBanner()
+                if (!bannerIntroDone) { bannerIntroDone = true; playBannerIntro() }
+                Profiles.publishStats(this)
+            }
+        })
     }
     override fun onPause() {
         cancelAutoSpinCallbacks()

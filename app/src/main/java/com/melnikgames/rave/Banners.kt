@@ -13,9 +13,6 @@ object Banners {
     fun mineBase64(ctx: Context): String? = Img.BANNER.base64(ctx)
 
     /** Центральная обрезка 3:1 до 720×240 в JPEG; null, если фото не читается. */
-    fun process(ctx: Context, uri: Uri): ByteArray? = try {
-        Img.decode(ctx, uri) { w, h -> w / 2 >= WIDTH && h / 2 >= HEIGHT }?.let { Img.jpeg(Img.fill(it, WIDTH, HEIGHT)) }
-    } catch (e: Throwable) {
-        null
-    }
+    fun process(ctx: Context, uri: Uri): ByteArray? =
+        Img.cover(ctx, uri, WIDTH, HEIGHT) { w, h -> w / 2 >= WIDTH && h / 2 >= HEIGHT }
 }

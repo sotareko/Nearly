@@ -68,10 +68,7 @@ object Avatars {
     fun mineBase64(ctx: Context): String? = Img.AVATAR.base64(ctx)
 
     /** Центральный квадрат 192×192 в JPEG; null, если фото не читается. */
-    fun process(ctx: Context, uri: Uri): ByteArray? = try {
-        Img.decode(ctx, uri) { w, h -> minOf(w, h) / 2 >= 256 }?.let { Img.jpeg(Img.fill(it, SIZE, SIZE)) }
-    } catch (e: Throwable) {
-        null
-    }
+    fun process(ctx: Context, uri: Uri): ByteArray? =
+        Img.cover(ctx, uri, SIZE, SIZE) { w, h -> minOf(w, h) / 2 >= 256 }
 }
 

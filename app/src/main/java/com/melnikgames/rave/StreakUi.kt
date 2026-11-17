@@ -40,7 +40,6 @@ object StreakUi {
         val caption: TextView
     )
     private var ref: WeakReference<Holder>? = null
-    private var sessionRank: Int? = null
     private var detailDlg: androidx.appcompat.app.AlertDialog? = null
     private var watchedPrefs: SharedPreferences? = null
     private var watcher: SharedPreferences.OnSharedPreferenceChangeListener? = null
@@ -151,7 +150,7 @@ object StreakUi {
         val loading = !StreakStore.isLoaded()
         h.flameBox.removeAllViews()
         h.flameBox.addView(
-            fire(a, 52, anyAlive, true, sessionRank ?: FlameView.rankOf(top).also { sessionRank = it }).apply {
+            fire(a, 52, anyAlive, true, FlameView.rankOf(top)).apply {
                 layoutParams = FrameLayout.LayoutParams(MATCH, MATCH)
             }
         )

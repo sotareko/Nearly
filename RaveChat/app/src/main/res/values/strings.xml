@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Rave Chat</string>
+    <string name="auth_subtitle">Личный чат для двоих.\nСообщения и фото.</string>
+    <string name="auth_sign_in">Войти через Google</string>
+    <string name="auth_failed">Не удалось войти</string>
+    <string name="auth_google_error_fmt">Ошибка входа Google (%1$d)</string>
+    <string name="home_title">Чаты</string>
+    <string name="sign_out">Выйти</string>
+    <string name="my_code_label">Твой код — отправь его другу</string>
+    <string name="copy">Скопировать</string>
+    <string name="share">Поделиться</string>
+    <string name="copied">Код скопирован</string>
+    <string name="share_text">Мой код в Rave Chat: %1$s</string>
+    <string name="friend_code_hint">Код друга</string>
+    <string name="open_chat">Открыть</string>
+    <string name="empty_chats">Пока нет чатов.\nВведи код друга, чтобы начать.</string>
+    <string name="err_profile">Не удалось создать профиль. Проверь интернет и правила базы.</string>
+    <string name="err_code_bad">Код — 6 символов</string>
+    <string name="err_code_not_found">Такой код не найден</string>
+    <string name="err_code_mine">Это твой собственный код</string>
+    <string name="err_network">Нет связи, попробуй ещё раз</string>
+    <string name="message_hint">Сообщение</string>
+    <string name="photo_label">📷 Фото</string>
+    <string name="photo_pick_title">Выбери фото</string>
+    <string name="photo_processing">Готовим фото…</string>
+    <string name="photo_failed">Не удалось отправить фото</string>
+    <string name="send_failed">Сообщение не отправлено</string>
+</resources>

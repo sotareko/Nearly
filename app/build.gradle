@@ -10,7 +10,15 @@ android {
         def rawProps = new Properties()
         def rawFile = rootProject.file("local.properties")
         if (rawFile.exists()) rawFile.withInputStream { rawProps.load(it) }
-        buildConfigField "String", "ADMIN_UID", "\"" + rawProps.getProperty("admin.uid", "") + "\""
+        def adminUid = rawProps.getProperty("admin.uid", "")
+        if (adminUid == null || adminUid.trim().isEmpty()) {
+            def gp = new Properties()
+            def gf = rootProject.file("gradle.properties")
+            if (gf.exists()) gf.withInputStream { gp.load(it) }
+            adminUid = gp.getProperty("admin.uid", System.getenv("ADMIN_UID") ?: "")
+        }
+        adminUid = adminUid.trim()
+        buildConfigField "String", "ADMIN_UID", "\"" + adminUid + "\""
         applicationId "com.melnikgames.rave"
         minSdkVersion 23
         targetSdkVersion 34

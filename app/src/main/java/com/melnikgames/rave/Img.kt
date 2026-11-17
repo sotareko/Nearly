@@ -84,6 +84,13 @@ object Img {
 
     fun jpeg(b: Bitmap, q: Int = 82): ByteArray =
         ByteArrayOutputStream().also { b.compress(Bitmap.CompressFormat.JPEG, q, it) }.toByteArray()
+
+    /** Читает фото, режет по центру до w×h, кодирует в JPEG; null, если фото не читается. */
+    fun cover(ctx: Context, uri: Uri, w: Int, h: Int, shouldHalve: (Int, Int) -> Boolean): ByteArray? = try {
+        decode(ctx, uri, shouldHalve)?.let { jpeg(fill(it, w, h)) }
+    } catch (e: Throwable) {
+        null
+    }
 }
 
 /** Моя картинка профиля (аватар или баннер): файл во внутренней папке + служебные метки загрузки. */
