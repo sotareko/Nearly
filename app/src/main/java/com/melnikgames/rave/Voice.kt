@@ -19,7 +19,9 @@ object Voice {
     var joined = false
     var starting = false
     var muted = false
+        private set
     var speaker = true
+        private set
 
     fun addListener(l: () -> Unit) {}
     fun removeListener(l: () -> Unit) {}
