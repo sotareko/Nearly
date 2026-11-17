@@ -25,7 +25,7 @@ object StreakUi {
     private const val TAG = "streak_overlay"
     private const val STREAKS_KEY = "streaks_json"
     private const val CARD_TICK_MS = 30_000L
-    private val HOT = 0xFFFF8A2B.toInt()
+    private val HOT = 0xFF9F6BFF.toInt()
     private val WARN = 0xFFFF5252.toInt()
     private val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
     private val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
@@ -56,7 +56,7 @@ object StreakUi {
         val root = FrameLayout(activity).apply { tag = TAG }
         val big = TextView(activity).apply {
             setTextColor(0xFFFFFFFF.toInt())
-            textSize = 18f
+            textSize = 30f
             setTypeface(typeface, Typeface.BOLD)
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
@@ -202,7 +202,7 @@ object StreakUi {
     }
     private fun alert(a: Activity, title: String, msg: String, onOk: (() -> Unit)? = null) {
         if (a.isFinishing) return
-        MaterialAlertDialogBuilder(a)
+        MaterialAlertDialogBuilder(a, R.style.ThemeOverlay_Nearly_StreakDialog)
             .setTitle(title)
             .setMessage(msg)
             .setPositiveButton("Понятно") { _, _ -> onOk?.invoke() }
@@ -306,8 +306,8 @@ object StreakUi {
                 val row = LinearLayout(a).apply {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
-                    setPadding(0, a.dp(8), 0, a.dp(8))
-                    setBackgroundResource(tv.resourceId)
+                    setPadding(a.dp(12), a.dp(10), a.dp(12), a.dp(10))
+                    background = android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x33FFFFFF), GradientDrawable().apply { cornerRadius = a.dp(18).toFloat(); setColor(0x26A78BFA); setStroke(a.dp(1), 0x33A78BFA) }, null)
                     isClickable = true
                     setOnClickListener {
                         dlg?.dismiss()
@@ -322,18 +322,18 @@ object StreakUi {
                 info.addView(sub)
                 row.addView(info, LinearLayout.LayoutParams(0, WRAP, 1f).also { it.leftMargin = a.dp(8) })
                 row.addView(label(a, s.current(t).toString(), 24f, main, true))
-                col.addView(row, LinearLayout.LayoutParams(MATCH, WRAP))
+                col.addView(row, LinearLayout.LayoutParams(MATCH, WRAP).also { it.bottomMargin = a.dp(8) })
             }
             for ((uid, name) in out) {
                 val row = LinearLayout(a).apply {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
-                    setPadding(0, a.dp(8), 0, a.dp(8))
-                    setBackgroundResource(tv.resourceId)
+                    setPadding(a.dp(12), a.dp(10), a.dp(12), a.dp(10))
+                    background = android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x33FFFFFF), GradientDrawable().apply { cornerRadius = a.dp(18).toFloat(); setColor(0x26A78BFA); setStroke(a.dp(1), 0x33A78BFA) }, null)
                     isClickable = true
                     alpha = 0.8f
                     setOnClickListener {
-                        MaterialAlertDialogBuilder(a)
+                        MaterialAlertDialogBuilder(a, R.style.ThemeOverlay_Nearly_StreakDialog)
                             .setTitle("Отменить запрос?")
                             .setMessage("Запрос" + (if (name.isEmpty()) "" else " для " + name) +
                                     " будет отозван.")
@@ -352,11 +352,11 @@ object StreakUi {
                 info.addView(label(a, name.ifEmpty { "Без имени" }, 16f, main, true))
                 info.addView(label(a, "Ждём ответа · тап, чтобы отменить", 12f, soft))
                 row.addView(info, LinearLayout.LayoutParams(0, WRAP, 1f).also { it.leftMargin = a.dp(8) })
-                col.addView(row, LinearLayout.LayoutParams(MATCH, WRAP))
+                col.addView(row, LinearLayout.LayoutParams(MATCH, WRAP).also { it.bottomMargin = a.dp(8) })
             }
         }
         val sv = ScrollView(a).apply { addView(col) }
-        val shown = MaterialAlertDialogBuilder(a)
+        val shown = MaterialAlertDialogBuilder(a, R.style.ThemeOverlay_Nearly_StreakDialog)
             .setTitle("Наши огоньки")
             .setView(sv)
             .setPositiveButton("Добавить друга") { _, _ -> pickFriend(h) }
@@ -388,7 +388,7 @@ object StreakUi {
             return
         }
         val names = avail.map { if (it.second.isEmpty()) "Без имени" else it.second }.toTypedArray()
-        MaterialAlertDialogBuilder(a)
+        MaterialAlertDialogBuilder(a, R.style.ThemeOverlay_Nearly_StreakDialog)
             .setTitle("Кому отправить запрос?")
             .setItems(names) { _, i ->
                 val p = avail[i]
@@ -592,8 +592,8 @@ object StreakUi {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
         }
-        top.addView(fire(a, 64, days > 0, false, FlameView.rankOf(days)))
-        top.addView(label(a, days.toString(), 44f, main, true).apply {
+        top.addView(fire(a, 88, days > 0, false, FlameView.rankOf(days)))
+        top.addView(label(a, days.toString(), 56f, main, true).apply {
             setPadding(a.dp(8), 0, 0, 0)
         })
         col.addView(top, full)
@@ -660,7 +660,7 @@ object StreakUi {
             )
         }
         val title = if (s.name.isEmpty()) "Серия" else "Серия с " + s.name
-        val shown = MaterialAlertDialogBuilder(a)
+        val shown = MaterialAlertDialogBuilder(a, R.style.ThemeOverlay_Nearly_StreakDialog)
             .setTitle(title)
             .setView(ScrollView(a).apply { addView(col) })
             .setPositiveButton("К списку") { _, _ -> showList(h) }
@@ -676,7 +676,7 @@ object StreakUi {
     private fun confirmDelete(h: Holder, s: StreakStore.Streak) {
         val a = h.activity
         if (a.isFinishing) return
-        MaterialAlertDialogBuilder(a)
+        MaterialAlertDialogBuilder(a, R.style.ThemeOverlay_Nearly_StreakDialog)
             .setTitle("Удалить огонёк?")
             .setMessage("Общая серия " + (if (s.name.isEmpty()) "" else "с " + s.name + " ") +
                     "будет удалена у обоих вместе с рекордом.")
@@ -713,7 +713,7 @@ object StreakUi {
             setPadding(a.dp(22), a.dp(8), a.dp(22), 0)
             addView(input, FrameLayout.LayoutParams(MATCH, WRAP))
         }
-        MaterialAlertDialogBuilder(a)
+        MaterialAlertDialogBuilder(a, R.style.ThemeOverlay_Nearly_StreakDialog)
             .setTitle("Восстановить огонёк")
             .setMessage(
                 "Длина серии (дней). Огонёк общий, поэтому восстановится сразу у обоих. " +

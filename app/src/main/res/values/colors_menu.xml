@@ -1,13 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="nm_bg">#FF0C0D10</color>
-    <color name="nm_surface">#FF16181D</color>
-    <color name="nm_surface2">#FF1E2128</color>
-    <color name="nm_stroke">#FF2A2E37</color>
-    <color name="nm_text_dim">#FF8E96A3</color>
-    <color name="nm_accent">#FF2BD576</color>
-    <color name="nm_accent_soft">#332BD576</color>
-    <color name="nm_on_accent">#FF08140D</color>
-    <color name="nm_on_accent_dim">#B308140D</color>
+    <color name="nm_bg">#FF08060F</color>
+    <color name="nm_surface">#FF130F20</color>
+    <color name="nm_surface2">#FF1D1733</color>
+    <color name="nm_stroke">#FF2D2450</color>
+    <color name="nm_text_dim">#FF9A93B8</color>
+    <color name="nm_accent">#FFA78BFA</color>
+    <color name="nm_accent_soft">#33A78BFA</color>
+    <color name="nm_on_accent">#FFFFFFFF</color>
+    <color name="nm_on_accent_dim">#BFFFFFFF</color>
     <color name="nm_graphite">#FF2A2E36</color>
+    <color name="sd_surface">#FF120D22</color>
+    <color name="sd_surface2">#FF1D1733</color>
+    <color name="sd_on_surface">#FFF1ECFF</color>
+    <color name="sd_on_variant">#FFB4ACD6</color>
+    <color name="sd_primary">#FFB794F6</color>
 </resources>

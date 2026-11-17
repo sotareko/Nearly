@@ -272,17 +272,25 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:background="@drawable/nm_card_create"
-                    android:minHeight="176dp">
+                    android:minHeight="188dp">
 
-                    <ImageView
-                        android:layout_width="150dp"
-                        android:layout_height="150dp"
-                        android:layout_gravity="end|center_vertical"
-                        android:layout_marginEnd="-28dp"
-                        android:alpha="0.12"
-                        android:importantForAccessibility="no"
-                        android:src="@drawable/ic_play"
-                        android:tint="@color/nm_on_accent" />
+                    <View
+                        android:layout_width="260dp"
+                        android:layout_height="260dp"
+                        android:layout_gravity="top|end"
+                        android:layout_marginTop="-100dp"
+                        android:layout_marginEnd="-90dp"
+                        android:background="@drawable/nm_ring"
+                        android:importantForAccessibility="no" />
+
+                    <View
+                        android:layout_width="170dp"
+                        android:layout_height="170dp"
+                        android:layout_gravity="top|end"
+                        android:layout_marginTop="-55dp"
+                        android:layout_marginEnd="-50dp"
+                        android:background="@drawable/nm_ring"
+                        android:importantForAccessibility="no" />
 
                     <LinearLayout
                         android:layout_width="match_parent"
@@ -292,25 +300,26 @@
                         android:padding="22dp">
 
                         <FrameLayout
-                            android:layout_width="48dp"
-                            android:layout_height="48dp"
-                            android:background="@drawable/nm_icon_dark">
+                            android:layout_width="52dp"
+                            android:layout_height="52dp"
+                            android:background="@drawable/nm_icon_glass">
 
                             <ImageView
-                                android:layout_width="24dp"
-                                android:layout_height="24dp"
+                                android:layout_width="26dp"
+                                android:layout_height="26dp"
                                 android:layout_gravity="center"
                                 android:importantForAccessibility="no"
                                 android:src="@drawable/ic_add"
-                                android:tint="@color/nm_on_accent" />
+                                android:tint="@color/white" />
                         </FrameLayout>
 
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="26dp"
+                            android:layout_marginTop="28dp"
+                            android:layout_marginEnd="76dp"
                             android:text="@string/create_room"
-                            android:textColor="@color/nm_on_accent"
+                            android:textColor="@color/white"
                             android:textSize="24sp"
                             android:textStyle="bold" />
 
@@ -318,10 +327,27 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
+                            android:layout_marginEnd="76dp"
                             android:text="@string/create_room_sub"
                             android:textColor="@color/nm_on_accent_dim"
                             android:textSize="13sp" />
                     </LinearLayout>
+
+                    <FrameLayout
+                        android:layout_width="52dp"
+                        android:layout_height="52dp"
+                        android:layout_gravity="bottom|end"
+                        android:layout_margin="22dp"
+                        android:background="@drawable/nm_arrow_btn">
+
+                        <ImageView
+                            android:layout_width="24dp"
+                            android:layout_height="24dp"
+                            android:layout_gravity="center"
+                            android:importantForAccessibility="no"
+                            android:src="@drawable/ic_chevron_right"
+                            android:tint="#FF4C1D95" />
+                    </FrameLayout>
                 </FrameLayout>
             </com.google.android.material.card.MaterialCardView>
 

@@ -1,6 +1,6 @@
 #!/bin/sh
-# Nearly: полностью новое главное меню (раскладка, кнопки, цвета) + пуш в GitHub
-# Запуск из корня проекта:  sh new_menu.sh
+# Nearly: чёрно-фиолетовое меню, новая кнопка создания, крутой огонёк + пуш в GitHub
+# Запуск из корня проекта:  sh violet_menu.sh
 
 GH_USER="sotareko"
 GH_REPO="Nearly"
@@ -20,16 +20,40 @@ SRC=app/src/main/java/com/melnikgames/rave
 cat > $RES/values/colors_menu.xml <<'EOF'
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="nm_bg">#FF0C0D10</color>
-    <color name="nm_surface">#FF16181D</color>
-    <color name="nm_surface2">#FF1E2128</color>
-    <color name="nm_stroke">#FF2A2E37</color>
-    <color name="nm_text_dim">#FF8E96A3</color>
-    <color name="nm_accent">#FF2BD576</color>
-    <color name="nm_accent_soft">#332BD576</color>
-    <color name="nm_on_accent">#FF08140D</color>
-    <color name="nm_on_accent_dim">#B308140D</color>
+    <color name="nm_bg">#FF08060F</color>
+    <color name="nm_surface">#FF130F20</color>
+    <color name="nm_surface2">#FF1D1733</color>
+    <color name="nm_stroke">#FF2D2450</color>
+    <color name="nm_text_dim">#FF9A93B8</color>
+    <color name="nm_accent">#FFA78BFA</color>
+    <color name="nm_accent_soft">#33A78BFA</color>
+    <color name="nm_on_accent">#FFFFFFFF</color>
+    <color name="nm_on_accent_dim">#BFFFFFFF</color>
     <color name="nm_graphite">#FF2A2E36</color>
+    <color name="sd_surface">#FF120D22</color>
+    <color name="sd_surface2">#FF1D1733</color>
+    <color name="sd_on_surface">#FFF1ECFF</color>
+    <color name="sd_on_variant">#FFB4ACD6</color>
+    <color name="sd_primary">#FFB794F6</color>
+</resources>
+EOF
+
+# ---------- стиль диалогов огоньков ----------
+cat > $RES/values/styles_streak.xml <<'EOF'
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="ShapeAppearance.Nearly.StreakDialog" parent="ShapeAppearance.Material3.LargeComponent">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">28dp</item>
+    </style>
+    <style name="ThemeOverlay.Nearly.StreakDialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
+        <item name="colorSurface">@color/sd_surface</item>
+        <item name="colorSurfaceVariant">@color/sd_surface2</item>
+        <item name="colorOnSurface">@color/sd_on_surface</item>
+        <item name="colorOnSurfaceVariant">@color/sd_on_variant</item>
+        <item name="colorPrimary">@color/sd_primary</item>
+        <item name="shapeAppearanceLargeComponent">@style/ShapeAppearance.Nearly.StreakDialog</item>
+    </style>
 </resources>
 EOF
 
@@ -43,9 +67,52 @@ EOF
 
 cat > $RES/drawable/nm_card_create.xml <<'EOF'
 <?xml version="1.0" encoding="utf-8"?>
-<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <solid android:color="@color/nm_accent" />
-    <corners android:radius="28dp" />
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="315"
+                android:centerColor="#FF6D3AE0"
+                android:endColor="#FF2E1065"
+                android:startColor="#FF9F6BFF" />
+            <corners android:radius="28dp" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:centerX="0.9"
+                android:centerY="0.1"
+                android:endColor="#00FFFFFF"
+                android:gradientRadius="240dp"
+                android:startColor="#59FFFFFF"
+                android:type="radial" />
+            <corners android:radius="28dp" />
+        </shape>
+    </item>
+</layer-list>
+EOF
+
+cat > $RES/drawable/nm_ring.xml <<'EOF'
+<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
+    <solid android:color="#00000000" />
+    <stroke android:width="1dp" android:color="#26FFFFFF" />
+</shape>
+EOF
+
+cat > $RES/drawable/nm_icon_glass.xml <<'EOF'
+<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
+    <solid android:color="#33FFFFFF" />
+    <stroke android:width="1dp" android:color="#40FFFFFF" />
+</shape>
+EOF
+
+cat > $RES/drawable/nm_arrow_btn.xml <<'EOF'
+<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
+    <solid android:color="#FFFFFFFF" />
 </shape>
 EOF
 
@@ -385,17 +452,25 @@ cat > $RES/layout/activity_main.xml <<'EOF'
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:background="@drawable/nm_card_create"
-                    android:minHeight="176dp">
+                    android:minHeight="188dp">
 
-                    <ImageView
-                        android:layout_width="150dp"
-                        android:layout_height="150dp"
-                        android:layout_gravity="end|center_vertical"
-                        android:layout_marginEnd="-28dp"
-                        android:alpha="0.12"
-                        android:importantForAccessibility="no"
-                        android:src="@drawable/ic_play"
-                        android:tint="@color/nm_on_accent" />
+                    <View
+                        android:layout_width="260dp"
+                        android:layout_height="260dp"
+                        android:layout_gravity="top|end"
+                        android:layout_marginTop="-100dp"
+                        android:layout_marginEnd="-90dp"
+                        android:background="@drawable/nm_ring"
+                        android:importantForAccessibility="no" />
+
+                    <View
+                        android:layout_width="170dp"
+                        android:layout_height="170dp"
+                        android:layout_gravity="top|end"
+                        android:layout_marginTop="-55dp"
+                        android:layout_marginEnd="-50dp"
+                        android:background="@drawable/nm_ring"
+                        android:importantForAccessibility="no" />
 
                     <LinearLayout
                         android:layout_width="match_parent"
@@ -405,25 +480,26 @@ cat > $RES/layout/activity_main.xml <<'EOF'
                         android:padding="22dp">
 
                         <FrameLayout
-                            android:layout_width="48dp"
-                            android:layout_height="48dp"
-                            android:background="@drawable/nm_icon_dark">
+                            android:layout_width="52dp"
+                            android:layout_height="52dp"
+                            android:background="@drawable/nm_icon_glass">
 
                             <ImageView
-                                android:layout_width="24dp"
-                                android:layout_height="24dp"
+                                android:layout_width="26dp"
+                                android:layout_height="26dp"
                                 android:layout_gravity="center"
                                 android:importantForAccessibility="no"
                                 android:src="@drawable/ic_add"
-                                android:tint="@color/nm_on_accent" />
+                                android:tint="@color/white" />
                         </FrameLayout>
 
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="26dp"
+                            android:layout_marginTop="28dp"
+                            android:layout_marginEnd="76dp"
                             android:text="@string/create_room"
-                            android:textColor="@color/nm_on_accent"
+                            android:textColor="@color/white"
                             android:textSize="24sp"
                             android:textStyle="bold" />
 
@@ -431,10 +507,27 @@ cat > $RES/layout/activity_main.xml <<'EOF'
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
+                            android:layout_marginEnd="76dp"
                             android:text="@string/create_room_sub"
                             android:textColor="@color/nm_on_accent_dim"
                             android:textSize="13sp" />
                     </LinearLayout>
+
+                    <FrameLayout
+                        android:layout_width="52dp"
+                        android:layout_height="52dp"
+                        android:layout_gravity="bottom|end"
+                        android:layout_margin="22dp"
+                        android:background="@drawable/nm_arrow_btn">
+
+                        <ImageView
+                            android:layout_width="24dp"
+                            android:layout_height="24dp"
+                            android:layout_gravity="center"
+                            android:importantForAccessibility="no"
+                            android:src="@drawable/ic_chevron_right"
+                            android:tint="#FF4C1D95" />
+                    </FrameLayout>
                 </FrameLayout>
             </com.google.android.material.card.MaterialCardView>
 
@@ -1065,16 +1158,65 @@ object IdleAnimations {
 }
 EOF
 
+# ---------- карточка огонька в меню ----------
+cat > $SRC/StreakCardStyle.kt <<'EOF'
+package com.melnikgames.rave
+
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
+import android.view.View
+import android.widget.FrameLayout
+import com.google.android.material.card.MaterialCardView
+
+object StreakCardStyle {
+    fun stroke(card: FrameLayout) {
+        (card as? MaterialCardView)?.strokeColor = 0x66B794F6.toInt()
+    }
+
+    fun apply(root: View, alive: Boolean) {
+        val d = root.resources.displayMetrics.density
+        val card = root.parent as? MaterialCardView
+        val r = card?.radius ?: (22f * d)
+        val base = GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            if (alive) intArrayOf(0xFF2E1170.toInt(), 0xFF120826.toInt())
+            else intArrayOf(0xFF1D1830.toInt(), 0xFF0E0B17.toInt())
+        ).apply { cornerRadius = r }
+        val glow = GradientDrawable().apply {
+            gradientType = GradientDrawable.RADIAL_GRADIENT
+            gradientRadius = 120f * d
+            setGradientCenter(0.8f, 0.3f)
+            colors = if (alive) intArrayOf(0x73FF8A2B, 0x00FF8A2B) else intArrayOf(0x1FFFFFFF, 0x00FFFFFF)
+            cornerRadius = r
+        }
+        root.background = LayerDrawable(arrayOf(base, glow))
+    }
+}
+EOF
+
+# ---------- меню огоньков: точечные правки StreakUi.kt ----------
+SU=$SRC/StreakUi.kt
+if [ -f "$SU" ]; then
+  sed -i \
+    -e 's|MaterialAlertDialogBuilder(a)|MaterialAlertDialogBuilder(a, R.style.ThemeOverlay_Nearly_StreakDialog)|g' \
+    -e 's|private val HOT = 0xFFFF8A2B.toInt()|private val HOT = 0xFF9F6BFF.toInt()|' \
+    -e 's|textSize = 18f|textSize = 30f|' \
+    -e 's|setPadding(0, a.dp(8), 0, a.dp(8))|setPadding(a.dp(12), a.dp(10), a.dp(12), a.dp(10))|g' \
+    -e 's|setBackgroundResource(tv.resourceId)|background = android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x33FFFFFF), GradientDrawable().apply { cornerRadius = a.dp(18).toFloat(); setColor(0x26A78BFA); setStroke(a.dp(1), 0x33A78BFA) }, null)|g' \
+    -e 's|col.addView(row, LinearLayout.LayoutParams(MATCH, WRAP))|col.addView(row, LinearLayout.LayoutParams(MATCH, WRAP).also { it.bottomMargin = a.dp(8) })|g' \
+    -e 's|top.addView(fire(a, 64, days > 0, false, FlameView.rankOf(days)))|top.addView(fire(a, 88, days > 0, false, FlameView.rankOf(days)))|' \
+    -e 's|label(a, days.toString(), 44f, main, true)|label(a, days.toString(), 56f, main, true)|' \
+    "$SU"
+else
+  echo "StreakUi.kt не найден, меню огоньков не изменено."
+fi
+
 echo ""
-echo "=== Что изменено в главном меню ==="
-echo " - новая раскладка: верхняя панель (аватар слева, приветствие, онлайн-пилюля и '?' справа)"
-echo " - 'Создать комнату' — одна большая широкая плитка во всю ширину"
-echo " - 'Присоединиться' — строка с иконкой и стрелкой под ней"
-echo " - статистика — две ровные карточки одной высоты"
-echo " - 'Недавние видео' — компактные строки с миниатюрой, пустой список — строка с иконкой"
-echo " - новая палитра: тёмный фон, мятно-зелёный акцент, нейтральные серые"
-echo " - убраны блики, морфинг, качающиеся иконки, частицы и свечение"
-echo " - обновлены: activity_main.xml, item_recent.xml, IdleAnimations.kt, цвета и drawable nm_*"
+echo "=== Что изменено ==="
+echo " - палитра: чёрный фон с фиолетовым отливом, фиолетовые акценты"
+echo " - 'Создать комнату': градиентная фиолетовая плитка со свечением, кольцами, стеклянной иконкой и круглой кнопкой-стрелкой"
+echo " - карточка огонька: тёмно-фиолетовый градиент с тёплым свечением за пламенем, крупный счётчик, фиолетовая рамка"
+echo " - меню огоньков: тёмно-фиолетовые скруглённые диалоги, строки-карточки, крупное пламя и счётчик в деталях серии"
 echo ""
 
 # ---------- пуш в GitHub (запускает сборку) ----------
@@ -1094,7 +1236,7 @@ if git diff --cached --quiet; then
   echo "Нет изменений для коммита."
 else
   git -c user.name="$GH_USER" -c user.email="$GH_USER@users.noreply.github.com" \
-    commit -q -m "New main menu design"
+    commit -q -m "Violet menu, new create button, streak redesign"
 fi
 
 if git push "$URL" "HEAD:$BRANCH"; then

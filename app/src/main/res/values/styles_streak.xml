@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="ShapeAppearance.Nearly.StreakDialog" parent="ShapeAppearance.Material3.LargeComponent">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">28dp</item>
+    </style>
+    <style name="ThemeOverlay.Nearly.StreakDialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
+        <item name="colorSurface">@color/sd_surface</item>
+        <item name="colorSurfaceVariant">@color/sd_surface2</item>
+        <item name="colorOnSurface">@color/sd_on_surface</item>
+        <item name="colorOnSurfaceVariant">@color/sd_on_variant</item>
+        <item name="colorPrimary">@color/sd_primary</item>
+        <item name="shapeAppearanceLargeComponent">@style/ShapeAppearance.Nearly.StreakDialog</item>
+    </style>
+</resources>
