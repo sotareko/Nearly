@@ -11,6 +11,7 @@ object VoiceConfig {
 object Voice {
     class Peer(val uid: String) {
         var muted = false
+        var connected = false
     }
 
     val peers = LinkedHashMap<String, Peer>()
