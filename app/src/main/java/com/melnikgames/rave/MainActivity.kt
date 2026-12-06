@@ -165,6 +165,7 @@ class MainActivity : BaseActivity() {
             )
         }
         StreakUi.install(this, b.cardStatFriends, { store.partners().map { Triple(it.uid.toString(), it.name.toString(), try { it.last.toString().toLong() } catch (e: Exception) { 0L }) } }, { refresh() })
+        NewsPanel.install(this, b.cardNews, b.txtNewsSub, b.dotNews) { pickNewsPhoto.launch("image/*") }
         b.cardCreate.pressScale()
         b.cardJoin.pressScale()
         b.cardStatTime.pressScale(0.97f)
@@ -173,6 +174,7 @@ class MainActivity : BaseActivity() {
         b.layoutProfile.pressScale(0.9f)
         b.btnWeb.pressScale(0.9f)
         b.cardAdmin.pressScale(0.97f)
+        b.cardNews.pressScale(0.97f)
         b.cardAdmin.setOnClickListener {
             if (isAdmin()) openScreen(Intent(this, AdminActivity::class.java))
         }
@@ -316,6 +318,9 @@ class MainActivity : BaseActivity() {
     private val pickContact = registerForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.GetContent()
     ) { uri -> if (uri != null) uploadContactPhoto(uri) }
+    private val pickNewsPhoto = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.GetContent()
+    ) { uri -> if (uri != null) NewsDialog.onPhotoPicked(uri) }
     private var contactRef: DatabaseReference? = null
     private var contactListener: ValueEventListener? = null
     private var authListener: FirebaseAuth.AuthStateListener? = null

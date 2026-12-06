@@ -1,0 +1,70 @@
+name: Test build
+
+on:
+  push:
+    branches: [test]
+  workflow_dispatch:
+
+jobs:
+  apk:
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '11'
+
+      - name: google-services.json
+        env:
+          GSJ: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ ! -f app/google-services.json ] && [ -n "$GSJ" ]; then
+            printf '%s' "$GSJ" > app/google-services.json
+          fi
+          test -f app/google-services.json || { echo "::error::нет app/google-services.json (закоммить его или добавь секрет GOOGLE_SERVICES_JSON)"; exit 1; }
+
+      - name: Android SDK
+        run: |
+          SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$SDK/cmdline-tools/latest/bin/sdkmanager" "build-tools;34.0.0" "platforms;android-34" > /dev/null
+
+      - uses: gradle/actions/setup-gradle@v3
+        if: ${{ hashFiles('gradlew') == '' }}
+        with:
+          gradle-version: '6.7.1'
+
+      - name: Restore debug keystore
+        run: |
+          mkdir -p ~/.android
+          echo "${{ secrets.DEBUG_KEYSTORE_B64 }}" | base64 -d > ~/.android/debug.keystore
+
+      - name: assembleDebug
+        env:
+          ADMIN_UID: zY3X3UfP0yQj00HouYEeOcKwcqs1
+        run: |
+          SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          # AAPT2 из AGP 3.6.4 не читает ресурсы API 34, берём из build-tools 34
+          OPTS="-Pandroid.aapt2FromMavenOverride=$SDK/build-tools/34.0.0/aapt2"
+          if [ -f ./gradlew ]; then chmod +x ./gradlew; ./gradlew assembleDebug --no-daemon --stacktrace $OPTS; else gradle assembleDebug --no-daemon --stacktrace $OPTS; fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nearly-test-apk
+          path: app/build/outputs/apk/debug/*.apk
+
+      - name: Выложить в ветку apk
+        run: |
+          APK="$(ls app/build/outputs/apk/debug/*.apk | head -1)"
+          D="$(mktemp -d)"
+          cp "$APK" "$D/rave.apk"
+          cd "$D"
+          git init -q
+          git checkout -q -b apk
+          git add rave.apk
+          git -c user.name=github-actions -c user.email=actions@users.noreply.github.com commit -qm "rave.apk from ${{ github.sha }}"
+          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" apk

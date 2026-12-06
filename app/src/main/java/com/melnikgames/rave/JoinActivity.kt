@@ -933,23 +933,16 @@ class JoinActivity : BaseActivity() {
         })
     }
     private fun onMetaLoaded(m: RoomMeta) {
+        val local = store.findForRoom(roomSize, m.durationMs, m.videoHash)
+        if (local != null) {
+            startWatch(local)
+            return
+        }
         if (roomVideoUrl.isNotEmpty()) {
-            showRoomCard(m, animate = true)
-            val l = store.findForRoom(roomSize, m.durationMs, m.videoHash)
-            if (l != null) {
-                toast("Видео найдено в недавних")
-                startWatch(l)
-            } else {
-                startCloud(m)
-            }
+            startCloud(m)
             return
         }
         showRoomCard(m, animate = true)
-        val local = store.findForRoom(roomSize, m.durationMs, m.videoHash)
-        if (local != null) {
-            toast("Видео найдено в недавних")
-            startWatch(local)
-        }
     }
     private fun startCloud(m: RoomMeta) {
         val code = roomCode
@@ -957,7 +950,7 @@ class JoinActivity : BaseActivity() {
         if (code.isEmpty() || url.isEmpty() || cloudXfer != null) return
         val rawExt = url.substringBefore('?').substringAfterLast('.', "mp4").lowercase()
         val ext = if (rawExt.length in 2..5 && rawExt.all { it.isLetterOrDigit() }) rawExt else "mp4"
-        val base = getExternalFilesDir(null) ?: filesDir
+        val base = externalMediaDirs.firstOrNull { it != null } ?: getExternalFilesDir(null) ?: filesDir
         val dir = java.io.File(base, "cloud")
         dir.mkdirs()
         val dest = java.io.File(dir, "$code.$ext")
@@ -972,6 +965,7 @@ class JoinActivity : BaseActivity() {
             go()
             return
         }
+        showRoomCard(m, animate = true)
         val dlg = TransferDialog(this, "Скачивание видео") { cloudXfer?.cancel() }
         cloudDlg = dlg
         dlg.show()

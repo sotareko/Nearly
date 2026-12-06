@@ -163,7 +163,7 @@ object StreakUi {
         h.caption.textSize = if (bigCap) 15f else 12f
         h.caption.setTypeface(null, if (bigCap) Typeface.BOLD else Typeface.NORMAL)
         h.caption.text = when {
-            loading -> "🔥 Загружаем..."
+            loading -> "Загружаем..."
             inc.isNotEmpty() -> "Запрос огонька · " + inc[0].second.ifEmpty { "друг" }
             urgent.isNotEmpty() ->
                 "Погаснет через " + StreakStore.leftText(urgent.minOf { StreakStore.leftMs(it) }, false)
@@ -655,7 +655,7 @@ object StreakUi {
             LinearLayout.LayoutParams(MATCH, WRAP).also { it.topMargin = a.dp(14) })
         if (isAdminUser()) {
             col.addView(
-                pill(a, "🛠 Восстановить огонёк у обоих", true, main) { restoreDialog(h, s) },
+                pill(a, "Восстановить огонёк у обоих", true, main) { restoreDialog(h, s) },
                 LinearLayout.LayoutParams(MATCH, WRAP).also { it.topMargin = a.dp(14) }
             )
         }
