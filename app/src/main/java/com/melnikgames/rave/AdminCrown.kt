@@ -16,16 +16,54 @@ import kotlin.math.hypot
 object AdminCrown {
     private const val HANDCUFFS_UID = "GJvvHYwJ8rQXDiT5V0o1abDzDOB2"
     private val touches = WeakHashMap<TextView, BadgeTouch>()
+    private val expect = WeakHashMap<TextView, String>()
+    private val known = HashMap<String, android.graphics.Bitmap>()
+    private fun isAdmin(uid: String?): Boolean =
+        uid != null && BuildConfig.ADMIN_UID.isNotEmpty() && uid == BuildConfig.ADMIN_UID
+    /** Корона или наручники (а значит, и право на свой статус). */
+    fun hasBadge(uid: String?): Boolean = uid != null && (isAdmin(uid) || uid == HANDCUFFS_UID)
+    /** Запомнить (или убрать при null) статус пользователя. */
+    fun putStatus(uid: String, bmp: android.graphics.Bitmap?) {
+        if (bmp != null) known[uid] = bmp else known.remove(uid)
+        Profiles.invalidate(uid)
+    }
     fun set(tv: TextView, name: String, uid: String?) {
         tv.text = name
-        val admin = uid != null && BuildConfig.ADMIN_UID.isNotEmpty() && uid == BuildConfig.ADMIN_UID
+        val admin = isAdmin(uid)
         val cuffs = !admin && uid != null && uid == HANDCUFFS_UID
         if (!admin && !cuffs) {
+            expect.remove(tv)
             touches.remove(tv)?.release()
             tv.setOnTouchListener(null)
             tv.setCompoundDrawablesRelative(null, null, null, null)
             return
         }
+        val id = uid ?: return
+        expect[tv] = id
+        val st = known[id]
+        if (st != null) showStatus(tv, st) else showBadge(tv, admin)
+        Profiles.get(id) { p ->
+            if (expect[tv] != id) return@get
+            val s = p.status
+            if (s != null) {
+                known[id] = s
+                showStatus(tv, s)
+            } else if (p.statusUrl.isEmpty() && p.name.isNotEmpty()) {
+                known.remove(id)
+                if (tv.compoundDrawablesRelative[2] is StatusDrawable) showBadge(tv, admin)
+            }
+        }
+    }
+    private fun showStatus(tv: TextView, bmp: android.graphics.Bitmap) {
+        val size = (tv.textSize * 1.25f).toInt().coerceAtLeast(1)
+        val cur = tv.compoundDrawablesRelative[2] as? StatusDrawable
+        if (cur != null && cur.bmp === bmp && cur.sizePx == size) return
+        touches.remove(tv)?.release()
+        tv.setOnTouchListener(null)
+        tv.setCompoundDrawablesRelative(null, null, StatusDrawable(bmp, size), null)
+        tv.compoundDrawablePadding = (4 * tv.resources.displayMetrics.density).toInt()
+    }
+    private fun showBadge(tv: TextView, admin: Boolean) {
         val size = (tv.textSize * 1.1f).toInt().coerceAtLeast(1)
         val cur = tv.compoundDrawablesRelative[2]
         val drawable: Drawable

@@ -362,15 +362,14 @@ object NewsDialog {
             card.addView(top)
             if (p.photo.isNotEmpty()) {
                 val img = ImageView(a).apply {
-                    scaleType = ImageView.ScaleType.CENTER_CROP
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                    adjustViewBounds = true
                     setBackgroundColor(LINE)
-                    isClickable = true
-                    setOnClickListener { PhotoViewer.show(a, p.photo, News.proxyUrl(p.photo), null, null) }
                 }
                 round(img, 10)
                 News.loadInto(img, p.photo)
                 card.addView(img, LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, dp(190)).also { it.topMargin = dp(8) })
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).also { it.topMargin = dp(8) })
             }
             if (p.text.isNotEmpty()) {
                 card.addView(TextView(a).apply {

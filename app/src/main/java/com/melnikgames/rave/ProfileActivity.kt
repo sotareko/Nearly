@@ -23,6 +23,8 @@ class ProfileActivity : BaseActivity() {
         private const val REQ_BANNER = 3002
         private const val REQ_AVATAR_CROPPED = 3003
         private const val REQ_BANNER_CROPPED = 3004
+        private const val REQ_STATUS = 3011
+        private const val REQ_STATUS_CROPPED = 3012
         const val EXTRA_UID = "uid"
         const val EXTRA_SCROLL_TO_STATS = "scroll_to_stats"
     }
@@ -136,6 +138,7 @@ class ProfileActivity : BaseActivity() {
         CharCounter.attach(b.layoutName, b.inputName, 20)
         b.btnChangeAvatar.setOnClickListener { pickAvatar() }
         b.btnChangeBanner.setOnClickListener { pickBanner() }
+        if (isMine) setupStatusRow()
         if (isMine) {
             b.imgBanner.setOnClickListener { pickBanner() }
             b.imgAvatar.setOnClickListener { pickAvatar() }
@@ -365,6 +368,108 @@ class ProfileActivity : BaseActivity() {
             .show()
     }
     private fun pickBanner() = pickImage(REQ_BANNER)
+    private var statusSlot: android.widget.ImageView? = null
+    private var statusRemove: android.widget.TextView? = null
+    private fun setupStatusRow() {
+        val me = FirebaseAuth.getInstance().currentUser?.uid
+        if (me == null || !AdminCrown.hasBadge(me)) return
+        val host = b.btnChangeAvatar.parent as? android.widget.LinearLayout ?: return
+        val outer = host.parent as? android.widget.LinearLayout ?: return
+        val d = resources.displayMetrics.density
+        val row = android.widget.LinearLayout(this)
+        row.orientation = android.widget.LinearLayout.HORIZONTAL
+        row.gravity = android.view.Gravity.CENTER_VERTICAL
+        val slot = android.widget.ImageView(this)
+        slot.scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+        val ring = android.graphics.drawable.GradientDrawable()
+        ring.shape = android.graphics.drawable.GradientDrawable.OVAL
+        ring.setColor(0x14FFFFFF)
+        ring.setStroke((1 * d).toInt().coerceAtLeast(1), 0x33FFFFFF)
+        slot.background = ring
+        slot.contentDescription = "Статус"
+        row.addView(slot, android.widget.LinearLayout.LayoutParams((44 * d).toInt(), (44 * d).toInt()))
+        val label = android.widget.TextView(this)
+        label.text = "Статус"
+        label.setTextColor(androidx.core.content.ContextCompat.getColor(this, R.color.nm_text))
+        label.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 15f)
+        val llp = android.widget.LinearLayout.LayoutParams(
+            android.view.ViewGroup.LayoutParams.WRAP_CONTENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+        )
+        llp.marginStart = (12 * d).toInt()
+        row.addView(label, llp)
+        val rm = android.widget.TextView(this)
+        rm.text = "Убрать"
+        rm.setTextColor(androidx.core.content.ContextCompat.getColor(this, R.color.nm_danger))
+        rm.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 14f)
+        rm.setPadding((10 * d).toInt(), (10 * d).toInt(), (10 * d).toInt(), (10 * d).toInt())
+        rm.visibility = View.GONE
+        rm.setOnClickListener {
+            Statuses.removeMine(this) { ok ->
+                if (isDestroyed) return@removeMine
+                if (ok) {
+                    renderStatusRow(null)
+                    showMyName()
+                    toast("Статус удалён")
+                } else {
+                    toast("Не удалось удалить статус")
+                }
+            }
+        }
+        row.addView(rm, android.widget.LinearLayout.LayoutParams(
+            android.view.ViewGroup.LayoutParams.WRAP_CONTENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+        ))
+        slot.setOnClickListener { pickImage(REQ_STATUS) }
+        label.setOnClickListener { pickImage(REQ_STATUS) }
+        val lp = android.widget.LinearLayout.LayoutParams(
+            android.view.ViewGroup.LayoutParams.WRAP_CONTENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+        )
+        lp.gravity = android.view.Gravity.CENTER_HORIZONTAL
+        lp.topMargin = (8 * d).toInt()
+        outer.addView(row, outer.indexOfChild(host) + 1, lp)
+        statusSlot = slot
+        statusRemove = rm
+        renderStatusRow(null)
+        Profiles.get(me) { p ->
+            if (!isDestroyed) renderStatusRow(p.status)
+        }
+    }
+    private fun renderStatusRow(bmp: android.graphics.Bitmap?) {
+        val slot = statusSlot ?: return
+        val d = resources.displayMetrics.density
+        if (bmp != null) {
+            slot.setPadding(0, 0, 0, 0)
+            slot.setImageDrawable(Avatars.circle(this, bmp))
+        } else {
+            val p = (10 * d).toInt()
+            slot.setPadding(p, p, p, p)
+            slot.setImageResource(R.drawable.ic_status_empty)
+        }
+        statusRemove?.visibility = if (bmp != null) View.VISIBLE else View.GONE
+    }
+    private fun handleStatusCropped(uri: android.net.Uri) {
+        if (!AdminCrown.hasBadge(FirebaseAuth.getInstance().currentUser?.uid)) return
+        toast("Загружаем статус…")
+        val app = applicationContext
+        Thread {
+            val bytes = Statuses.process(app, uri)
+            Handler(Looper.getMainLooper()).post {
+                if (bytes == null) {
+                    if (!isDestroyed) toast("Не удалось загрузить это фото")
+                    return@post
+                }
+                Statuses.saveMine(app, bytes) { bmp ->
+                    if (isDestroyed) return@saveMine
+                    if (bmp == null) {
+                        toast("Не удалось сохранить статус")
+                    } else {
+                        renderStatusRow(bmp)
+                        showMyName()
+                        toast("Статус обновлён")
+                    }
+                }
+            }
+        }.start()
+    }
     private fun startCrop(uri: android.net.Uri, aw: Int, ah: Int, req: Int) {
         val i = Intent(this, CropActivity::class.java)
         i.data = uri
@@ -381,6 +486,8 @@ class ProfileActivity : BaseActivity() {
         when (requestCode) {
             REQ_AVATAR -> startCrop(uri, 1, 1, REQ_AVATAR_CROPPED)
             REQ_BANNER -> startCrop(uri, 3, 1, REQ_BANNER_CROPPED)
+            REQ_STATUS -> startCrop(uri, 1, 1, REQ_STATUS_CROPPED)
+            REQ_STATUS_CROPPED -> handleStatusCropped(uri)
             REQ_AVATAR_CROPPED -> {
                 toast("Обрабатываем фото…")
                 val app = applicationContext

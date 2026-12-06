@@ -1,8 +1,14 @@
 package com.melnikgames.rave
+
+import android.content.Context
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.ViewGroup
+import android.view.inputmethod.InputMethodManager
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.media3.common.Player
+
 internal class WatchRestore(private val a: WatchActivity) {
     private val handler get() = a.handler
     private var restoreOverlay: RestoreOverlay? = null
@@ -18,6 +24,7 @@ internal class WatchRestore(private val a: WatchActivity) {
                 restoreOverlay = null
                 return
             }
+            closeKeyboard()
             val elapsed = SystemClock.uptimeMillis() - restoreStartedAt
             val p = a.player
             if (p != null) {
@@ -39,6 +46,21 @@ internal class WatchRestore(private val a: WatchActivity) {
             }
         }
     }
+    fun closeKeyboard() {
+        try {
+            val edit = a.b.editMessage
+            val root = a.window.decorView
+            val imeShown = ViewCompat.getRootWindowInsets(root)
+                ?.isVisible(WindowInsetsCompat.Type.ime()) == true
+            if (!imeShown && !edit.hasFocus()) return
+            edit.clearFocus()
+            a.b.chatArea.isFocusableInTouchMode = true
+            a.b.chatArea.requestFocus()
+            val imm = a.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+            imm.hideSoftInputFromWindow(root.windowToken, 0)
+        } catch (e: Exception) {
+        }
+    }
     fun setupRestoreOverlay(saved: Bundle?) {
         val coldRecreate = saved != null && !WatchActivity.processHadRoom
         WatchActivity.processHadRoom = true
@@ -55,6 +77,7 @@ internal class WatchRestore(private val a: WatchActivity) {
         )
         restoreOverlay = ov
         restoreStartedAt = SystemClock.uptimeMillis()
+        closeKeyboard()
         handler.postDelayed(restorePoll, 150L)
     }
     fun showBackgroundRestore() {
@@ -73,6 +96,7 @@ internal class WatchRestore(private val a: WatchActivity) {
             )
             restoreOverlay = ov
         }
+        closeKeyboard()
         handler.removeCallbacks(restorePoll)
         handler.postDelayed(restorePoll, 150L)
     }

@@ -117,7 +117,6 @@ class WatchActivity : BaseActivity() {
         wMedia.setupPhotoButton()
         wVoice.bind()
         wTyping.setupTypingAndRead()
-        wStyle.setupGradientToggle()
         wSend.setupTelegramSend()
         b.editMessage.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_SEND) { wChat.sendMessage(); true } else false
@@ -160,6 +159,7 @@ class WatchActivity : BaseActivity() {
         if (!wMedia.pickingPhoto && !isInPictureInPictureMode) {
             detach()
             wRestore.wasStopped = true
+            wRestore.closeKeyboard()
         }
     }
     @Suppress("DEPRECATION")
@@ -211,7 +211,6 @@ class WatchActivity : BaseActivity() {
         handler.post(tick)
         wStyle.attachChatStyle(room)
         wTyping.attachTypingAndRead(room)
-        wStyle.startGradient()
         wSync.startDriftLoop()
         wChat.migrateOldReactions()
     }
@@ -251,7 +250,6 @@ class WatchActivity : BaseActivity() {
         attached = false
         handler.removeCallbacks(tick)
         wTyping.detachTypingAndRead()
-        wStyle.stopGradient()
         wSync.stopDriftLoop()
         wSync.resetCorrection()
         for (r in removers) r()
