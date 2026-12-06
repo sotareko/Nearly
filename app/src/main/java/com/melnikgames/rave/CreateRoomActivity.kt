@@ -243,7 +243,7 @@ class CreateRoomActivity : BaseActivity() {
         val dlg = TransferDialog(this, "Загрузка видео в облако") { xfer?.cancel() }
         xferDlg = dlg
         dlg.show()
-        xfer = VideoTransfer.upload(this, android.net.Uri.parse(video.uri), video.size, null,
+        xfer = UploadService.upload(this, android.net.Uri.parse(video.uri), video.size, null,
             { done, total -> dlg.update(done, total) }
         ) { url, err ->
             dlg.dismiss()
