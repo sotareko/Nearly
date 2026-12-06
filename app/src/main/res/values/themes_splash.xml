@@ -2,7 +2,7 @@
 <resources>
     <style name="Theme.Nearly.Starting" parent="Theme.Nearly">
         <item name="android:windowBackground">@drawable/splash_background</item>
-        <item name="android:statusBarColor">@color/bg_dark</item>
-        <item name="android:navigationBarColor">@color/bg_dark</item>
+        <item name="android:statusBarColor">@color/nm_bg</item>
+        <item name="android:navigationBarColor">@color/nm_bg</item>
     </style>
 </resources>

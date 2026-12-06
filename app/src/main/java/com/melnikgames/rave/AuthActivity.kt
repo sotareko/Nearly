@@ -37,7 +37,6 @@ class AuthActivity : AppCompatActivity() {
         private const val REQ = 3003
         private const val FALLBACK_WEB_ID =
             "137939205922-7ce4guepuvh68ohasgeie5klv9gp980g.apps.googleusercontent.com"
-        private const val ENTER_BASE = 600L
     }
     private val auth by lazy { FirebaseAuth.getInstance() }
     private val store by lazy { Store(this) }
@@ -48,21 +47,20 @@ class AuthActivity : AppCompatActivity() {
     private lateinit var btnText: TextView
     private lateinit var btnIcon: View
     private lateinit var progress: ProgressBar
-    private var floatAnim: ObjectAnimator? = null
-    private var pulseAnim: ObjectAnimator? = null
+    private var entered = false
     override fun onCreate(savedInstanceState: Bundle?) {
         setTheme(R.style.Theme_Nearly)
         super.onCreate(savedInstanceState)
         Fb.track(application)
         Fb.authPending = false
-        window.setBackgroundDrawable(ColorDrawable(if (Fb.isSignedIn()) androidx.core.content.ContextCompat.getColor(this, R.color.bg_dark) else Color.parseColor("#140A33")))
+        window.setBackgroundDrawable(ColorDrawable(androidx.core.content.ContextCompat.getColor(this, R.color.nm_bg)))
         goFullscreen()
         if (Fb.isSignedIn()) {
             if (savedInstanceState != null) {
                 forward()
                 return
             }
-            setContentView(View(this).apply { setBackgroundColor(androidx.core.content.ContextCompat.getColor(this@AuthActivity, R.color.bg_dark)) })
+            setContentView(View(this).apply { setBackgroundColor(androidx.core.content.ContextCompat.getColor(this@AuthActivity, R.color.nm_bg)) })
             SplashAnimator.install(this, null) { forward() }
             Handler(Looper.getMainLooper()).postDelayed({ forward() }, 5000)
             return
@@ -75,17 +73,17 @@ class AuthActivity : AppCompatActivity() {
         btn.setOnClickListener { startSignIn() }
         LegalSheet.installConsent(this, findViewById(R.id.authLegal))
         setupButtonPress()
-        playEntrance(savedInstanceState == null)
-        SplashAnimator.install(this, savedInstanceState)
+        if (savedInstanceState == null) {
+            prepareEntrance()
+            SplashAnimator.install(this, null) { playEntrance() }
+            Handler(Looper.getMainLooper()).postDelayed({ playEntrance() }, 6500)
+        } else {
+            SplashAnimator.install(this, savedInstanceState)
+        }
     }
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) goFullscreen()
-    }
-    override fun onDestroy() {
-        floatAnim?.cancel()
-        pulseAnim?.cancel()
-        super.onDestroy()
     }
     private fun goFullscreen() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -101,78 +99,45 @@ class AuthActivity : AppCompatActivity() {
         c.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         c.hide(WindowInsetsCompat.Type.systemBars())
     }
-    private fun enter(
-        v: View,
-        delay: Long,
-        dy: Float,
-        fromScale: Float,
-        interp: android.animation.TimeInterpolator
-    ) {
-        v.alpha = 0f
-        v.translationY = dy
-        v.scaleX = fromScale
-        v.scaleY = fromScale
-        v.animate()
-            .alpha(1f).translationY(0f).scaleX(1f).scaleY(1f)
-            .setStartDelay(delay)
-            .setDuration(750)
-            .setInterpolator(interp)
-            .start()
-    }
-    private fun playEntrance(animate: Boolean) {
-        val d = resources.displayMetrics.density
-        val logo = findViewById<View>(R.id.authLogo)
-        val title = findViewById<View>(R.id.authTitle)
-        val subtitle = findViewById<View>(R.id.authSubtitle)
-        if (!animate) {
-            startPulse()
-            return
+    private fun entranceViews(): List<View> = listOf(
+        findViewById(R.id.authLogo),
+        findViewById(R.id.authTitle),
+        findViewById(R.id.authSubtitle),
+        btn,
+        findViewById(R.id.authLegal)
+    )
+    private fun prepareEntrance() {
+        val dy = 20f * resources.displayMetrics.density
+        for (v in entranceViews()) {
+            v.alpha = 0f
+            v.translationY = dy
         }
-        enter(logo, ENTER_BASE, 0f, 0.5f, OvershootInterpolator(1.4f))
-        enter(title, ENTER_BASE + 180, 28f * d, 1f, DecelerateInterpolator(2f))
-        enter(subtitle, ENTER_BASE + 340, 28f * d, 1f, DecelerateInterpolator(2f))
-        enter(btn, ENTER_BASE + 520, 40f * d, 0.85f, OvershootInterpolator(1.1f))
-        enter(findViewById<View>(R.id.authLegal), ENTER_BASE + 760, 24f * d, 1f, DecelerateInterpolator(2f))
-        floatAnim = ObjectAnimator.ofFloat(logo, View.TRANSLATION_Y, 0f, -8f * d).apply {
-            duration = 2200
-            repeatMode = ValueAnimator.REVERSE
-            repeatCount = ValueAnimator.INFINITE
-            interpolator = AccelerateDecelerateInterpolator()
-            startDelay = ENTER_BASE + 1000
-            start()
-        }
-        btn.postDelayed({ if (!busy) startPulse() }, ENTER_BASE + 1400)
     }
-    private fun startPulse() {
-        pulseAnim?.cancel()
-        btn.scaleX = 1f
-        btn.scaleY = 1f
-        pulseAnim = ObjectAnimator.ofPropertyValuesHolder(
-            btn,
-            PropertyValuesHolder.ofFloat(View.SCALE_X, 1f, 1.04f),
-            PropertyValuesHolder.ofFloat(View.SCALE_Y, 1f, 1.04f)
-        ).apply {
-            duration = 1100
-            repeatMode = ValueAnimator.REVERSE
-            repeatCount = ValueAnimator.INFINITE
-            interpolator = AccelerateDecelerateInterpolator()
-            start()
+    private fun playEntrance() {
+        if (entered || isFinishing || isDestroyed) return
+        entered = true
+        val ease = android.view.animation.PathInterpolator(0.22f, 1f, 0.36f, 1f)
+        entranceViews().forEachIndexed { i, v ->
+            v.animate()
+                .alpha(1f)
+                .translationY(0f)
+                .setStartDelay(i * 70L)
+                .setDuration(460)
+                .setInterpolator(ease)
+                .start()
         }
     }
     private fun setupButtonPress() {
         btn.setOnTouchListener { v, e ->
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
-                    pulseAnim?.cancel()
                     v.animate().cancel()
-                    v.animate().scaleX(0.95f).scaleY(0.95f).setStartDelay(0).setDuration(110)
+                    v.animate().scaleX(0.98f).scaleY(0.98f).setStartDelay(0).setDuration(90)
                         .setInterpolator(DecelerateInterpolator()).start()
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    v.animate().scaleX(1f).scaleY(1f).setStartDelay(0).setDuration(200)
-                        .setInterpolator(OvershootInterpolator(2f))
-                        .withEndAction { if (!busy) startPulse() }
-                        .start()
+                    v.animate().scaleX(1f).scaleY(1f).setStartDelay(0).setDuration(160)
+                        .setInterpolator(DecelerateInterpolator()).start()
                 }
             }
             false
@@ -203,13 +168,6 @@ class AuthActivity : AppCompatActivity() {
         progress.visibility = if (v) View.VISIBLE else View.GONE
         btnIcon.visibility = if (v) View.GONE else View.VISIBLE
         btnText.setText(if (v) R.string.auth_connecting else R.string.auth_sign_in)
-        if (v) {
-            pulseAnim?.cancel()
-            btn.scaleX = 1f
-            btn.scaleY = 1f
-        } else {
-            startPulse()
-        }
     }
     private fun client(): GoogleSignInClient {
         client?.let { return it }
