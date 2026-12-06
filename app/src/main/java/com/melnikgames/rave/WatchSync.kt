@@ -141,7 +141,7 @@ internal class WatchSync(private val a: WatchActivity) {
         tv.maxLines = 1
         tv.setPadding((8 * d).toInt(), (3 * d).toInt(), (8 * d).toInt(), (3 * d).toInt())
         tv.setBackgroundColor(0x99000000.toInt())
-        tv.setTextColor(0xFF34D399.toInt())
+        tv.setTextColor(0xFF4CC2A1.toInt())
         tv.visibility = View.GONE
         val lp = FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -172,7 +172,7 @@ internal class WatchSync(private val a: WatchActivity) {
         val color: Int
         if (a.wPresence.onlineOthers.isEmpty()) {
             text = "\u2014 \u043e\u0434\u0438\u043d \u0432 \u043a\u043e\u043c\u043d\u0430\u0442\u0435"
-            color = 0xFFA8A1C7.toInt()
+            color = 0xFF959AA1.toInt()
         } else if (p.playbackState == Player.STATE_BUFFERING) {
             text = "\u23F3 \u0431\u0443\u0444\u0435\u0440\u0438\u0437\u0430\u0446\u0438\u044f"
             color = 0xFFF59E0B.toInt()
@@ -184,7 +184,7 @@ internal class WatchSync(private val a: WatchActivity) {
             text = if (ab < 500L) pause + "\u2713 " + diff + ms
             else if (diff > 0) pause + "\u043e\u0442\u0441\u0442\u0430\u044e " + ab + ms
             else pause + "\u0432\u043f\u0435\u0440\u0435\u0434\u0438 " + ab + ms
-            color = if (ab < 500L) 0xFF34D399.toInt()
+            color = if (ab < 500L) 0xFF4CC2A1.toInt()
             else if (ab <= 3000L) 0xFFF59E0B.toInt()
             else 0xFFEF4444.toInt()
         }

@@ -168,7 +168,7 @@ class StyleIconView(ctx: Context, private val kind: Int) : View(ctx) {
             WALLPAPER -> drawWallpaper(canvas)
             BUBBLE -> {
                 val fg = if (bubbleBg != null) contrast(bubbleBg) else Color.WHITE
-                val hole = bubbleBg ?: 0xFF1B1433.toInt()
+                val hole = bubbleBg ?: 0xFF16191C.toInt()
                 drawBubble(canvas, fg, hole)
             }
             else -> drawGradient(canvas)
@@ -192,7 +192,7 @@ class StyleIconView(ctx: Context, private val kind: Int) : View(ctx) {
         clipP.addRoundRect(rect, 2.2f, 2.2f, Path.Direction.CW)
         canvas.save()
         canvas.clipPath(clipP)
-        fill.color = 0xFFEDE9FE.toInt()
+        fill.color = 0xFFECEAE4.toInt()
         canvas.drawRect(rect, fill)
         val sunR = 1.5f * (1f + 0.12f * sin(TWO_PI * t) + 0.5f * pop)
         fill.color = 0xFFFFB84D.toInt()
@@ -206,7 +206,7 @@ class StyleIconView(ctx: Context, private val kind: Int) : View(ctx) {
         path.lineTo(6.5f, 5f)
         path.lineTo(6.5f, 5.5f)
         path.close()
-        fill.color = 0xFF8B5CF6.toInt()
+        fill.color = 0xFF4CC2A1.toInt()
         canvas.drawPath(path, fill)
         val s = if (pulse > 0f) pulse else clamp01(t / 0.45f)
         if (s > 0f && s < 1f) {
@@ -266,8 +266,8 @@ class StyleIconView(ctx: Context, private val kind: Int) : View(ctx) {
         canvas.restore()
     }
     private fun drawGradient(canvas: Canvas) {
-        val c1 = if (gTop == 0 && gBottom == 0) 0xFF8B5CF6.toInt() else gTop
-        val c2 = if (gTop == 0 && gBottom == 0) 0xFFEC4899.toInt() else gBottom
+        val c1 = if (gTop == 0 && gBottom == 0) 0xFF4CC2A1.toInt() else gTop
+        val c2 = if (gTop == 0 && gBottom == 0) 0xFF4CC2A1.toInt() else gBottom
         var sd = shader
         if (sd == null || shaderTop != c1 || shaderBottom != c2) {
             sd = LinearGradient(0f, -7f, 0f, 7f, c1, c2, Shader.TileMode.MIRROR)

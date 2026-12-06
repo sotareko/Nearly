@@ -211,7 +211,7 @@ internal class WatchChatStyle(private val a: WatchActivity) {
             shape.shape = android.graphics.drawable.GradientDrawable.OVAL
             shape.setColor(c)
             if (c == myBubbleColor) {
-                val ringColor = if (c == 0xFFFFFFFF.toInt()) 0xFF8B5CF6.toInt() else Color.WHITE
+                val ringColor = if (c == 0xFFFFFFFF.toInt()) 0xFF4CC2A1.toInt() else Color.WHITE
                 shape.setStroke((3 * d).toInt(), ringColor)
             } else {
                 shape.setStroke((1 * d).toInt(), 0x33FFFFFF)
@@ -257,7 +257,7 @@ internal class WatchChatStyle(private val a: WatchActivity) {
     private var gradientToggleView: StyleIconView? = null
     private var gradDrawable: GradientDrawable? = null
     private var gradAnim: ValueAnimator? = null
-    private var gradCur = intArrayOf(0xFF0E0A1F.toInt(), 0xFF0E0A1F.toInt())
+    private var gradCur = intArrayOf(0xFF0F1113.toInt(), 0xFF0F1113.toInt())
     private var gradExecutor: java.util.concurrent.ExecutorService? = null
     @Volatile private var gradSampling = false
     private var gradLastBucket = -1L
@@ -288,7 +288,7 @@ internal class WatchChatStyle(private val a: WatchActivity) {
             backdrop.setBase(null)
             gradDrawable = null
             gradientToggleView?.setGradient(0, 0)
-            gradCur = intArrayOf(0xFF0E0A1F.toInt(), 0xFF0E0A1F.toInt())
+            gradCur = intArrayOf(0xFF0F1113.toInt(), 0xFF0F1113.toInt())
         }
     }
     fun startGradient() {

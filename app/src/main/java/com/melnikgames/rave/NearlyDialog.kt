@@ -14,7 +14,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.content.ContextCompat
 object NearlyDialog {
-    val BG_COLOR = 0xFF241A4A.toInt()
+    val BG_COLOR = 0xFF16191C.toInt()
     class Action(val label: String, val onClick: (() -> Unit)? = null)
     fun dialogWidthPx(a: Activity): Int {
         val dm = a.resources.displayMetrics
@@ -41,12 +41,12 @@ object NearlyDialog {
         root.orientation = LinearLayout.VERTICAL
         val bg = GradientDrawable()
         bg.setColor(BG_COLOR)
-        bg.cornerRadius = 28 * d
+        bg.cornerRadius = 20 * d
         root.background = bg
         root.setPadding((24 * d).toInt(), (24 * d).toInt(), (24 * d).toInt(), (12 * d).toInt())
         val t = TextView(a)
         t.text = title
-        t.setTextColor(Color.WHITE)
+        t.setTextColor(0xFFECEAE4.toInt())
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 24f)
         t.setTypeface(t.typeface, Typeface.BOLD)
         root.addView(
@@ -58,7 +58,7 @@ object NearlyDialog {
         if (!body.isNullOrEmpty()) {
             val bt = TextView(a)
             bt.text = body
-            bt.setTextColor(ContextCompat.getColor(a, R.color.text_secondary))
+            bt.setTextColor(ContextCompat.getColor(a, R.color.nm_text_dim))
             bt.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
             val lp = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
@@ -80,7 +80,7 @@ object NearlyDialog {
         for (act in actions) {
             val b = TextView(a)
             b.text = act.label
-            b.setTextColor(ContextCompat.getColor(a, R.color.purple_light))
+            b.setTextColor(ContextCompat.getColor(a, R.color.nm_accent))
             b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
             b.setTypeface(b.typeface, Typeface.BOLD)
             b.gravity = Gravity.CENTER

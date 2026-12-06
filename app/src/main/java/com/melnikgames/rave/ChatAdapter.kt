@@ -116,7 +116,7 @@ class ChatAdapter(
         if (c == null) {
             bubble.backgroundTintList = null
             txt.setTextColor(
-                ContextCompat.getColor(ctx, if (out) R.color.white else R.color.text_primary)
+                ContextCompat.getColor(ctx, if (out) R.color.white else R.color.nm_text)
             )
             reply.background = ContextCompat.getDrawable(
                 ctx, if (out) R.drawable.bg_reply_out else R.drawable.bg_reply_in
@@ -126,9 +126,9 @@ class ChatAdapter(
                 rText.setTextColor(0xCCFFFFFF.toInt())
                 bar?.setBackgroundColor(ContextCompat.getColor(ctx, R.color.white))
             } else {
-                rName.setTextColor(ContextCompat.getColor(ctx, R.color.purple_light))
-                rText.setTextColor(ContextCompat.getColor(ctx, R.color.text_secondary))
-                bar?.setBackgroundColor(ContextCompat.getColor(ctx, R.color.purple_light))
+                rName.setTextColor(ContextCompat.getColor(ctx, R.color.nm_accent))
+                rText.setTextColor(ContextCompat.getColor(ctx, R.color.nm_text_dim))
+                bar?.setBackgroundColor(ContextCompat.getColor(ctx, R.color.nm_accent))
             }
         } else {
             bubble.backgroundTintList = android.content.res.ColorStateList.valueOf(c)
@@ -138,7 +138,7 @@ class ChatAdapter(
             val lum = (0.299f * r + 0.587f * g + 0.114f * bl) / 255f
             val light = lum > 0.62f
             val main = if (light) 0xFF111111.toInt() else Color.WHITE
-            val accentCol = if (light) 0xFF6D28D9.toInt() else Color.WHITE
+            val accentCol = if (light) 0xFF1F6B59.toInt() else Color.WHITE
             txt.setTextColor(main)
             rName.setTextColor(accentCol)
             rText.setTextColor(if (light) 0xB3111111.toInt() else 0xCCFFFFFF.toInt())
@@ -180,7 +180,7 @@ class ChatAdapter(
         if (read) {
             if (m.id == lastReadOutId) sb.append(" Прочитано")
             sb.setSpan(
-                ForegroundColorSpan(ContextCompat.getColor(ctx, R.color.purple_light)),
+                ForegroundColorSpan(ContextCompat.getColor(ctx, R.color.nm_accent)),
                 start, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
             )
         }
@@ -455,7 +455,7 @@ class ChatAdapter(
         if (plus) tv.setTypeface(tv.typeface, Typeface.BOLD)
         tv.gravity = Gravity.CENTER
         tv.includeFontPadding = false
-        tv.setTextColor(ContextCompat.getColor(ctx, R.color.text_primary))
+        tv.setTextColor(ContextCompat.getColor(ctx, R.color.nm_text))
         val bg = GradientDrawable()
         if (plus) {
             bg.shape = GradientDrawable.OVAL
@@ -474,7 +474,7 @@ class ChatAdapter(
             Color.argb(strokeA, Color.red(color), Color.green(color), Color.blue(color))
         )
         tv.background = bg
-        if (plus) tv.foreground = PlusDrawable(ContextCompat.getColor(ctx, R.color.text_primary), 2f * d, 6f * d)
+        if (plus) tv.foreground = PlusDrawable(ContextCompat.getColor(ctx, R.color.nm_text), 2f * d, 6f * d)
         tv.isClickable = true
         return tv
     }
@@ -740,7 +740,7 @@ class ChatAdapter(
         )
         val c = if (t.uid.isNotEmpty()) bubbleColors[t.uid] else null
         val dotColor = if (c == null) {
-            ContextCompat.getColor(ctx, R.color.text_secondary)
+            ContextCompat.getColor(ctx, R.color.nm_text_dim)
         } else {
             val lum = (0.299f * Color.red(c) + 0.587f * Color.green(c) + 0.114f * Color.blue(c)) / 255f
             if (lum > 0.62f) 0xFF111111.toInt() else Color.WHITE

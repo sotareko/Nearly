@@ -24,8 +24,8 @@ class PartnerAdapter : RecyclerView.Adapter<PartnerAdapter.VH>() {
         val p = items[position]
         AdminCrown.set(holder.b.txtName, p.name, p.uid)
         holder.b.txtName.tag = p.uid
-        holder.b.txtInfo.text = "🍿 Вместе: " + Util.formatDuration(p.ms) +
-            "\n🕚 Последний раз " + dateFormat.format(Date(p.last))
+        holder.b.txtInfo.text = "Вместе: " + Util.formatDuration(p.ms) +
+            "\nПоследний раз " + dateFormat.format(Date(p.last))
         Avatars.bind(holder.b.imgAvatar, p.uid, p.name)
         Profiles.get(p.uid) { prof ->
             if (holder.b.txtName.tag == p.uid && prof.name.isNotEmpty()) {

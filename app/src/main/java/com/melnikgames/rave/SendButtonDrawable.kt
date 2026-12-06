@@ -18,7 +18,7 @@ class SendButtonDrawable : Drawable() {
     private val bodyP = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val rimP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        color = 0x55FFFFFF
+        color = 0x00FFFFFF
     }
     private val ringP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
@@ -28,7 +28,7 @@ class SendButtonDrawable : Drawable() {
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
         strokeJoin = Paint.Join.ROUND
-        color = Color.WHITE
+        color = 0xFF08201A.toInt()
     }
     private val path = Path()
     private val clip = Path()
@@ -61,14 +61,14 @@ class SendButtonDrawable : Drawable() {
         val rad = min(b.width(), b.height()) / 2f
         body = LinearGradient(
             b.left.toFloat(), b.top.toFloat(), b.right.toFloat(), b.bottom.toFloat(),
-            intArrayOf(0xFFA78BFA.toInt(), 0xFF8B5CF6.toInt(), 0xFFD946EF.toInt()),
+            intArrayOf(0xFF4CC2A1.toInt(), 0xFF4CC2A1.toInt(), 0xFF4CC2A1.toInt()),
             floatArrayOf(0f, 0.5f, 1f),
             Shader.TileMode.CLAMP
         )
         if (rad > 0f) {
             glow = RadialGradient(
                 cx, cy, rad,
-                intArrayOf(0x778B5CF6, 0x778B5CF6, 0x008B5CF6),
+                intArrayOf(0x004CC2A1, 0x004CC2A1, 0x004CC2A1),
                 floatArrayOf(0f, 0.78f, 1f),
                 Shader.TileMode.CLAMP
             )

@@ -3,7 +3,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/bg_dark"
+    android:background="@color/nm_bg"
     android:orientation="vertical">
     <LinearLayout
         android:id="@+id/topBar"
@@ -27,7 +27,7 @@
             android:ellipsize="end"
             android:focusable="true"
             android:maxLines="1"
-            android:textColor="@color/text_primary"
+            android:textColor="@color/nm_text"
             android:textSize="18sp"
             android:textStyle="bold" />
         <TextView
@@ -37,7 +37,7 @@
             android:layout_marginStart="8dp"
             android:layout_marginEnd="8dp"
             android:maxLines="1"
-            android:textColor="@color/purple_light"
+            android:textColor="@color/nm_text_dim"
             android:textSize="12sp"
             android:visibility="gone" />
         <LinearLayout
@@ -51,14 +51,14 @@
                 android:layout_height="16dp"
                 android:importantForAccessibility="no"
                 android:src="@drawable/ic_group"
-                app:tint="@color/purple_light" />
+                app:tint="@color/nm_text_dim" />
             <TextView
                 android:id="@+id/txtOnlineCount"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="4dp"
                 android:text="1"
-                android:textColor="@color/purple_light"
+                android:textColor="@color/nm_text_dim"
                 android:textSize="13sp" />
         </LinearLayout>
         <Button
@@ -71,7 +71,7 @@
             android:paddingStart="6dp"
             android:paddingEnd="6dp"
             android:text="@string/invite"
-            android:textColor="@color/purple_light" />
+            android:textColor="@color/nm_accent" />
         <Button
             android:id="@+id/btnLeave"
             style="@style/Widget.Material3.Button.TextButton"
@@ -82,7 +82,7 @@
             android:paddingStart="6dp"
             android:paddingEnd="6dp"
             android:text="@string/leave"
-            android:textColor="@color/accent" />
+            android:textColor="@color/nm_danger" />
     </LinearLayout>
     <FrameLayout
         android:id="@+id/playerContainer"
@@ -150,7 +150,7 @@
             android:id="@+id/replyBar"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:background="@color/surface_variant"
+            android:background="@color/nm_surface2"
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:paddingStart="12dp"
@@ -167,7 +167,7 @@
                 android:layout_width="3dp"
                 android:layout_height="32dp"
                 android:layout_marginStart="10dp"
-                android:background="@color/purple_light" />
+                android:background="@color/nm_accent" />
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
@@ -180,7 +180,7 @@
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
                     android:maxLines="1"
-                    android:textColor="@color/purple_light"
+                    android:textColor="@color/nm_accent"
                     android:textSize="13sp"
                     android:textStyle="bold" />
                 <TextView
@@ -189,7 +189,7 @@
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
                     android:maxLines="1"
-                    android:textColor="@color/text_secondary"
+                    android:textColor="@color/nm_text_dim"
                     android:textSize="13sp" />
             </LinearLayout>
             <ImageButton
@@ -211,7 +211,7 @@
                 android:layout_width="0dp"
                 android:layout_height="48dp"
                 android:layout_weight="1"
-                android:background="@drawable/bg_top_bar"
+                android:background="@drawable/nm_input_pill"
                 android:hint="@string/type_message"
                 android:imeOptions="actionSend|flagNoExtractUi"
                 android:importantForAutofill="no"
@@ -220,8 +220,8 @@
                 android:maxLines="1"
                 android:paddingStart="18dp"
                 android:paddingEnd="18dp"
-                android:textColor="@color/text_primary"
-                android:textColorHint="@color/text_secondary"
+                android:textColor="@color/nm_text"
+                android:textColorHint="@color/nm_text_dim"
                 android:textSize="15sp" />
             <ImageButton
                 android:id="@+id/btnSend"
@@ -253,7 +253,8 @@
             android:orientation="horizontal">
             <TextView
                 android:id="@+id/txtCurrent"
-                style="@style/TextCaption"
+                android:textColor="@color/nm_text_dim"
+                android:textSize="12sp"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
@@ -263,11 +264,12 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:progressTint="@color/purple_primary"
-                android:thumbTint="@color/purple_light" />
+                android:progressTint="@color/nm_accent"
+                android:thumbTint="@color/nm_text_dim" />
             <TextView
                 android:id="@+id/txtTotal"
-                style="@style/TextCaption"
+                android:textColor="@color/nm_text_dim"
+                android:textSize="12sp"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginEnd="8dp"

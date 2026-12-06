@@ -260,15 +260,15 @@ class ProfileActivity : BaseActivity() {
             val dy = (av[1] + b.imgAvatar.height / 2f) - (cd[1] + card.height / 2f)
             card.animate().cancel()
             card.alpha = 0f
-            card.scaleX = 0.2f
-            card.scaleY = 0.2f
-            card.translationX = dx
-            card.translationY = dy
+            card.scaleX = 0.97f
+            card.scaleY = 0.97f
+            card.translationX = 0f
+            card.translationY = 12f * resources.displayMetrics.density
             card.animate()
                 .alpha(1f).scaleX(1f).scaleY(1f)
                 .translationX(0f).translationY(0f)
-                .setDuration(900L)
-                .setInterpolator(android.view.animation.OvershootInterpolator(0.9f))
+                .setDuration(420L)
+                .setInterpolator(android.view.animation.DecelerateInterpolator(1.6f))
                 .start()
         }
     }

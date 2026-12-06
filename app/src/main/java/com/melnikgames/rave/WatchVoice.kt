@@ -34,10 +34,10 @@ internal class WatchVoice(private val a: WatchActivity) {
         var state = -1
     }
 
-    private val green = 0xFF4ADE80.toInt()
-    private val purple = 0xFF8B5CF6.toInt()
-    private val lilac = 0xFFC4B5FD.toInt()
-    private val pink = 0xFFEC4899.toInt()
+    private val green = 0xFF4CC2A1.toInt()
+    private val purple = 0xFF6B727A.toInt()
+    private val lilac = 0xFFECEAE4.toInt()
+    private val pink = 0xFFE5584F.toInt()
     private val dim = 0x55FFFFFF
 
     private var density = 1f
@@ -259,7 +259,7 @@ internal class WatchVoice(private val a: WatchActivity) {
         val img = ImageView(a)
         val face = GradientDrawable()
         face.shape = GradientDrawable.OVAL
-        face.setColor(0xFF2A2150.toInt())
+        face.setColor(0xFF1E2226.toInt())
         img.background = face
         img.clipToOutline = true
         img.outlineProvider = ViewOutlineProvider.BACKGROUND
@@ -275,7 +275,7 @@ internal class WatchVoice(private val a: WatchActivity) {
         root.addView(frame)
 
         val name = TextView(a)
-        name.setTextColor(0xFFA8A1C7.toInt())
+        name.setTextColor(0xFF959AA1.toInt())
         name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
         name.maxLines = 1
         name.ellipsize = android.text.TextUtils.TruncateAt.END

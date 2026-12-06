@@ -138,7 +138,7 @@ internal class WatchPlayer(private val a: WatchActivity) {
                     Gravity.BOTTOM
                 )
             )
-            panel.setBackgroundColor(0xCC0E0A1F.toInt())
+            panel.setBackgroundColor(0xCC0F1113.toInt())
             b.btnFullscreen.setImageResource(R.drawable.ic_fullscreen_exit)
             controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             controller.hide(WindowInsetsCompat.Type.systemBars())
