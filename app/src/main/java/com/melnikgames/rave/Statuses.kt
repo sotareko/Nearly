@@ -48,11 +48,15 @@ class StatusDrawable(val bmp: Bitmap, val sizePx: Int) : Drawable() {
 }
 
 /**
- * Статус профиля. Ставить его могут только те, у кого есть корона или наручники (AdminCrown.hasBadge).
+ * Статус профиля: может поставить любой. У кого есть корона или наручники, статус заменяет их.
  * В базе: profiles/{uid}/statusUrl. Пока статуса нет, на его месте корона / наручники.
  */
 object Statuses {
     private const val KEY = "status_url"
+
+    /** Причина последней неудачи (показываем в тосте, чтобы было видно, что именно не сработало). */
+    @Volatile
+    var lastError: String = ""
 
     private fun prefs(ctx: Context) =
         ctx.applicationContext.getSharedPreferences("rave_media", Context.MODE_PRIVATE)
@@ -67,12 +71,9 @@ object Statuses {
     fun saveMine(ctx: Context, bytes: ByteArray, done: (Bitmap?) -> Unit) {
         val app = ctx.applicationContext
         Fb.withUid({ uid ->
-            if (!AdminCrown.hasBadge(uid)) {
-                done(null)
-                return@withUid
-            }
-            Uploader.uploadBase64(Base64.encodeToString(bytes, Base64.NO_WRAP)) { url, _ ->
+            Uploader.uploadBase64(Base64.encodeToString(bytes, Base64.NO_WRAP)) { url, err ->
                 if (url == null) {
+                    lastError = "загрузка: " + (err ?: "?")
                     done(null)
                     return@uploadBase64
                 }
@@ -84,11 +85,12 @@ object Statuses {
                             AdminCrown.putStatus(uid, bmp)
                             done(bmp)
                         } else {
+                            lastError = "база: " + (t.exception?.message ?: "?")
                             done(null)
                         }
                     }
             }
-        }, { done(null) })
+        }, { lastError = "нет входа"; done(null) })
     }
 
     /** Убирает статус: на его месте снова корона / наручники. */
@@ -113,10 +115,6 @@ object Statuses {
      * Если локально ссылки нет (новый телефон), берём её из облака.
      */
     fun carry(ctx: Context, uid: String, cb: (String?) -> Unit) {
-        if (!AdminCrown.hasBadge(uid)) {
-            cb(null)
-            return
-        }
         val app = ctx.applicationContext
         val saved = mineUrl(app)
         if (saved != null) {

@@ -372,7 +372,7 @@ class ProfileActivity : BaseActivity() {
     private var statusRemove: android.widget.TextView? = null
     private fun setupStatusRow() {
         val me = FirebaseAuth.getInstance().currentUser?.uid
-        if (me == null || !AdminCrown.hasBadge(me)) return
+        if (me == null) return
         val host = b.btnChangeAvatar.parent as? android.widget.LinearLayout ?: return
         val outer = host.parent as? android.widget.LinearLayout ?: return
         val d = resources.displayMetrics.density
@@ -447,7 +447,6 @@ class ProfileActivity : BaseActivity() {
         statusRemove?.visibility = if (bmp != null) View.VISIBLE else View.GONE
     }
     private fun handleStatusCropped(uri: android.net.Uri) {
-        if (!AdminCrown.hasBadge(FirebaseAuth.getInstance().currentUser?.uid)) return
         toast("Загружаем статус…")
         val app = applicationContext
         Thread {
@@ -460,7 +459,7 @@ class ProfileActivity : BaseActivity() {
                 Statuses.saveMine(app, bytes) { bmp ->
                     if (isDestroyed) return@saveMine
                     if (bmp == null) {
-                        toast("Не удалось сохранить статус")
+                        toast("Не удалось сохранить статус: " + Statuses.lastError)
                     } else {
                         renderStatusRow(bmp)
                         showMyName()

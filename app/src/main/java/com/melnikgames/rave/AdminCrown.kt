@@ -27,21 +27,29 @@ object AdminCrown {
         if (bmp != null) known[uid] = bmp else known.remove(uid)
         Profiles.invalidate(uid)
     }
+    private fun clearBadge(tv: TextView) {
+        touches.remove(tv)?.release()
+        tv.setOnTouchListener(null)
+        tv.setCompoundDrawablesRelative(null, null, null, null)
+    }
+    private fun fallback(tv: TextView, admin: Boolean, hasOwnBadge: Boolean) {
+        if (hasOwnBadge) showBadge(tv, admin) else clearBadge(tv)
+    }
+    /** Справа от имени: свой статус (у всех); если его нет, у владельцев короны / наручников они. */
     fun set(tv: TextView, name: String, uid: String?) {
         tv.text = name
         val admin = isAdmin(uid)
         val cuffs = !admin && uid != null && uid == HANDCUFFS_UID
-        if (!admin && !cuffs) {
+        val own = admin || cuffs
+        val id = uid
+        if (id == null || id.isEmpty()) {
             expect.remove(tv)
-            touches.remove(tv)?.release()
-            tv.setOnTouchListener(null)
-            tv.setCompoundDrawablesRelative(null, null, null, null)
+            clearBadge(tv)
             return
         }
-        val id = uid ?: return
         expect[tv] = id
         val st = known[id]
-        if (st != null) showStatus(tv, st) else showBadge(tv, admin)
+        if (st != null) showStatus(tv, st) else fallback(tv, admin, own)
         Profiles.get(id) { p ->
             if (expect[tv] != id) return@get
             val s = p.status
@@ -50,7 +58,7 @@ object AdminCrown {
                 showStatus(tv, s)
             } else if (p.statusUrl.isEmpty() && p.name.isNotEmpty()) {
                 known.remove(id)
-                if (tv.compoundDrawablesRelative[2] is StatusDrawable) showBadge(tv, admin)
+                if (tv.compoundDrawablesRelative[2] is StatusDrawable) fallback(tv, admin, own)
             }
         }
     }
