@@ -5,7 +5,8 @@ data class VideoInfo(
     val uri: String,
     val name: String,
     val size: Long,
-    val durationMs: Long
+    val durationMs: Long,
+    val cloud: Boolean = false
 ) {
     val hash: String
         get() = Util.sha256("$name|$size|${durationMs / 1000}")
@@ -54,6 +55,7 @@ fun Intent.putVideo(v: VideoInfo): Intent {
     putExtra("v_name", v.name)
     putExtra("v_size", v.size)
     putExtra("v_dur", v.durationMs)
+    putExtra("v_cloud", v.cloud)
     return this
 }
 fun Intent.getVideo(): VideoInfo? {
@@ -62,6 +64,7 @@ fun Intent.getVideo(): VideoInfo? {
         uri,
         getStringExtra("v_name") ?: "video",
         getLongExtra("v_size", 0L),
-        getLongExtra("v_dur", 0L)
+        getLongExtra("v_dur", 0L),
+        getBooleanExtra("v_cloud", false)
     )
 }

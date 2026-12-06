@@ -961,11 +961,12 @@ class JoinActivity : BaseActivity() {
         val dir = java.io.File(base, "cloud")
         dir.mkdirs()
         val dest = java.io.File(dir, "$code.$ext")
-        VideoTransfer.cleanupExcept(dir, dest.name)
         fun go() {
-            startWatch(
-                VideoInfo(android.net.Uri.fromFile(dest).toString(), m.videoName, dest.length(), m.durationMs)
+            val info = VideoInfo(
+                android.net.Uri.fromFile(dest).toString(), m.videoName, dest.length(), m.durationMs, true
             )
+            store.addRecent(info)
+            startWatch(info)
         }
         if (dest.exists() && dest.length() > 0L && (roomSize <= 0L || dest.length() == roomSize)) {
             go()

@@ -44,7 +44,7 @@ class Store(private val context: Context) {
             val arr = JSONArray(sp.getString("recents", "[]"))
             for (i in 0 until arr.length()) {
                 val o = arr.getJSONObject(i)
-                out.add(VideoInfo(o.getString("uri"), o.getString("name"), o.getLong("size"), o.getLong("dur")))
+                out.add(VideoInfo(o.getString("uri"), o.getString("name"), o.getLong("size"), o.getLong("dur"), o.optBoolean("cloud", false)))
             }
         } catch (e: Exception) {
         }
@@ -59,6 +59,7 @@ class Store(private val context: Context) {
                     .put("name", x.name)
                     .put("size", x.size)
                     .put("dur", x.durationMs)
+                    .put("cloud", x.cloud)
             )
         }
         sp.edit().putString("recents", arr.toString()).apply()
@@ -69,7 +70,17 @@ class Store(private val context: Context) {
         saveRecents(list)
     }
     fun removeRecent(hash: String) {
+        recents().filter { it.hash == hash && it.cloud }.forEach { deleteCloudFile(it) }
         saveRecents(recents().filter { it.hash != hash })
+    }
+    /** Файл облачного видео стираем только когда человек сам убрал его из «Недавних». */
+    private fun deleteCloudFile(v: VideoInfo) {
+        try {
+            val p = android.net.Uri.parse(v.uri).path ?: return
+            val f = java.io.File(p)
+            if (f.parentFile?.name == "cloud") f.delete()
+        } catch (e: Exception) {
+        }
     }
     fun findByHash(hash: String): VideoInfo? = recents().firstOrNull { it.hash == hash }
     /** Видео из недавних для комнаты: совпадают размер и длительность (±1 сек), имя файла не важно. */
@@ -102,6 +113,7 @@ class Store(private val context: Context) {
                     .put("code", x.code)
                     .put("name", x.videoName)
                     .put("dur", x.durationMs)
+                    .put("cloud", x.cloud)
                     .put("ts", x.ts)
             )
         }

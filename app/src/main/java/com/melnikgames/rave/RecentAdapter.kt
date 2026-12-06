@@ -72,6 +72,7 @@ class RecentAdapter(
         val v = items[position]
         h.b.txtName.text = v.name
         h.b.txtInfo.text = Util.formatTime(v.durationMs) + " · " + Util.formatSize(v.size)
+        h.b.txtCloud.visibility = if (v.cloud) View.VISIBLE else View.GONE
         Thumbs.load(h.itemView.context, v.uri, h.b.imgThumb)
         ViewCompat.setTransitionName(h.b.cardRecent, "video_" + v.hash)
         h.b.cardRecent.setOnClickListener { onClick(v, h.b.cardRecent) }

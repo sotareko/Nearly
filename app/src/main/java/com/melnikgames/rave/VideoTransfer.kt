@@ -571,10 +571,8 @@ object VideoTransfer {
         if (!part.renameTo(dest)) throw RuntimeException("Не удалось сохранить файл")
     }
 
-    /** Оставляет только файл keepName (и его .part), остальное в папке удаляет. */
+    /** Больше не используется: кэш облачных видео не чистится автоматически. */
     fun cleanupExcept(dir: File, keepName: String) {
-        dir.listFiles()?.forEach {
-            if (!it.name.startsWith(keepName)) it.delete()
-        }
+        // Ничего не удаляем: облачные видео остаются на устройстве
     }
 }
