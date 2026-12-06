@@ -3,214 +3,259 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/bg_screen">
+    android:background="@drawable/nm_bg">
+
+    <!-- Декор старой версии. Код на него ещё ссылается, поэтому он остаётся, но скрыт -->
     <ImageView
         android:id="@+id/orbPink"
-        android:layout_width="340dp"
-        android:layout_height="340dp"
-        android:layout_gravity="top|start"
-        android:layout_marginStart="-120dp"
-        android:layout_marginTop="-100dp"
+        android:layout_width="8dp"
+        android:layout_height="8dp"
         android:importantForAccessibility="no"
-        android:src="@drawable/bg_orb_pink" />
+        android:src="@drawable/bg_orb_pink"
+        android:visibility="gone" />
+
     <ImageView
         android:id="@+id/orbPurple"
-        android:layout_width="360dp"
-        android:layout_height="360dp"
-        android:layout_gravity="bottom|end"
-        android:layout_marginEnd="-140dp"
-        android:layout_marginBottom="-120dp"
+        android:layout_width="8dp"
+        android:layout_height="8dp"
         android:importantForAccessibility="no"
-        android:src="@drawable/bg_orb_purple" />
+        android:src="@drawable/bg_orb_purple"
+        android:visibility="gone" />
+
     <com.melnikgames.rave.ParticlesView
         android:id="@+id/particles"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:importantForAccessibility="no" />
+        android:importantForAccessibility="no"
+        android:visibility="gone" />
+
     <ScrollView
-        android:id="@+id/scroll" android:clipChildren="false" android:clipToPadding="false"
+        android:id="@+id/scroll"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
+        android:clipChildren="false"
+        android:clipToPadding="false"
         android:fillViewport="true"
         android:overScrollMode="never">
+
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:clipChildren="false"
+            android:clipToPadding="false"
             android:orientation="vertical"
-            android:padding="20dp" android:clipChildren="false" android:clipToPadding="false">
-            <ImageButton
-                android:id="@+id/btnBack"
-                android:layout_width="46dp"
-                android:layout_height="46dp"
-                android:background="@drawable/bg_icon_circle"
-                android:contentDescription="@string/back"
-                android:padding="11dp"
-                android:src="@drawable/ic_back" />
+            android:paddingStart="16dp"
+            android:paddingTop="8dp"
+            android:paddingEnd="16dp"
+            android:paddingBottom="24dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <ImageButton
+                    android:id="@+id/btnBack"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/back"
+                    android:padding="12dp"
+                    android:src="@drawable/ic_back"
+                    android:tint="@color/nm_text" />
+            </LinearLayout>
+
             <FrameLayout
                 android:id="@+id/heroBox"
-                android:layout_width="184dp"
-                android:layout_height="184dp"
-                android:layout_gravity="center_horizontal"
-                android:layout_marginTop="4dp"
-                android:clipChildren="false"
-                android:clipToPadding="false">
+                android:layout_width="8dp"
+                android:layout_height="8dp"
+                android:visibility="gone">
+
                 <ImageView
                     android:id="@+id/heroOrb"
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
                     android:importantForAccessibility="no"
                     android:src="@drawable/bg_orb_pink" />
+
                 <View
                     android:id="@+id/heroCard"
-                    android:layout_width="96dp"
-                    android:layout_height="96dp"
-                    android:layout_gravity="center"
-                    android:background="@drawable/bg_card_join"
-                    android:elevation="8dp" />
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent" />
+
                 <com.melnikgames.rave.KeyView3D
                     android:id="@+id/keyView"
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
-                    android:contentDescription="@string/join_big"
-                    android:elevation="12dp" />
+                    android:contentDescription="@string/join_big" />
             </FrameLayout>
+
             <TextView
                 android:id="@+id/txtJoinBig"
-                android:layout_width="match_parent"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:gravity="center"
+                android:layout_marginTop="16dp"
+                android:fontFamily="sans-serif-medium"
+                android:letterSpacing="-0.02"
                 android:text="@string/join_big"
-                android:textColor="@color/text_primary"
-                android:textSize="28sp"
-                android:textStyle="bold" />
+                android:textColor="@color/nm_text"
+                android:textSize="32sp" />
+
             <TextView
                 android:id="@+id/txtJoinHint"
-                style="@style/TextBody"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="12dp"
-                android:layout_marginTop="8dp"
-                android:layout_marginEnd="12dp"
-                android:gravity="center"
-                android:text="@string/join_hint" />
+                android:layout_marginTop="4dp"
+                android:lineSpacingExtra="2dp"
+                android:text="@string/join_hint"
+                android:textColor="@color/nm_text_dim"
+                android:textSize="14sp" />
+
             <com.google.android.material.textfield.TextInputLayout
-                android:id="@+id/layoutCode" android:clipChildren="false" android:clipToPadding="false" app:errorIconDrawable="@null"
-                style="@style/NearlyInputLayout"
+                android:id="@+id/layoutCode"
+                style="@style/NmInput"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="28dp"
-                android:hint="@string/code_hint">
+                android:layout_marginTop="24dp"
+                android:clipChildren="false"
+                android:clipToPadding="false"
+                android:hint="@string/code_hint"
+                app:errorIconDrawable="@null">
+
                 <com.google.android.material.textfield.TextInputEditText
                     android:id="@+id/inputCode"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:gravity="center"
+                    android:fontFamily="sans-serif-medium"
                     android:imeOptions="actionGo"
                     android:inputType="textCapCharacters|textNoSuggestions"
-                    android:letterSpacing="0.25"
+                    android:letterSpacing="0.2"
                     android:maxLength="6"
-                    android:paddingTop="22dp"
-                    android:paddingBottom="22dp" android:paddingStart="23dp" android:paddingEnd="16dp"
+                    android:paddingStart="16dp"
+                    android:paddingTop="20dp"
+                    android:paddingEnd="16dp"
+                    android:paddingBottom="20dp"
                     android:singleLine="true"
-                    android:textColor="@color/white"
-                    android:textSize="28sp"
-                    android:textStyle="bold" />
+                    android:textColor="@color/nm_text"
+                    android:textSize="26sp" />
             </com.google.android.material.textfield.TextInputLayout>
+
             <Button
                 android:id="@+id/btnConnect"
-                style="@style/NearlyButtonRaised"
+                style="@style/NmButton"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="18dp"
+                android:layout_marginTop="12dp"
                 android:text="@string/connect" />
+
             <ProgressBar
                 android:id="@+id/progress"
-                android:layout_width="36dp"
-                android:layout_height="36dp"
+                android:layout_width="32dp"
+                android:layout_height="32dp"
                 android:layout_gravity="center_horizontal"
-                android:layout_marginTop="18dp"
-                android:indeterminateTint="@color/purple_light"
+                android:layout_marginTop="16dp"
+                android:indeterminateTint="@color/nm_accent"
                 android:visibility="gone" />
+
+            <!-- Комната найдена -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/cardRoom"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="24dp"
+                android:layout_marginTop="16dp"
                 android:visibility="gone"
-                app:cardBackgroundColor="#4D2A2150"
-                app:cardCornerRadius="24dp"
+                app:cardBackgroundColor="@color/nm_surface"
+                app:cardCornerRadius="16dp"
                 app:cardElevation="0dp"
-                app:strokeColor="@color/purple_primary"
-                app:strokeWidth="1dp">
+                app:strokeWidth="0dp">
+
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:padding="18dp">
+                    android:padding="16dp">
+
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:gravity="center_vertical"
                         android:orientation="horizontal">
+
                         <View
                             android:id="@+id/dotFound"
                             android:layout_width="8dp"
                             android:layout_height="8dp"
-                            android:background="@drawable/bg_dot_green" />
+                            android:background="@drawable/nm_dot" />
+
                         <TextView
-                            style="@style/TextCaption"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginStart="8dp"
                             android:text="@string/room_found"
-                            android:textColor="#FF34D399" />
+                            android:textColor="@color/nm_accent"
+                            android:textSize="13sp" />
                     </LinearLayout>
+
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="14dp"
+                        android:layout_marginTop="16dp"
                         android:gravity="center_vertical"
                         android:orientation="horizontal">
-                        <ImageView
-                            android:layout_width="48dp"
-                            android:layout_height="48dp"
-                            android:background="@drawable/bg_card_create"
-                            android:importantForAccessibility="no"
-                            android:padding="12dp"
-                            android:src="@drawable/ic_video" />
+
+                        <FrameLayout
+                            android:layout_width="56dp"
+                            android:layout_height="56dp"
+                            android:background="@drawable/nm_thumb">
+
+                            <ImageView
+                                android:layout_width="24dp"
+                                android:layout_height="24dp"
+                                android:layout_gravity="center"
+                                android:importantForAccessibility="no"
+                                android:src="@drawable/ic_video"
+                                android:tint="@color/nm_text_dim" />
+                        </FrameLayout>
+
                         <LinearLayout
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:layout_marginStart="14dp"
+                            android:layout_marginStart="16dp"
                             android:layout_weight="1"
                             android:orientation="vertical">
+
                             <TextView
-                                style="@style/TextCaption"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="@string/room_video" />
+                                android:text="@string/room_video"
+                                android:textColor="@color/nm_text_dim"
+                                android:textSize="13sp" />
+
                             <TextView
                                 android:id="@+id/txtRoomVideo"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:layout_marginTop="3dp"
+                                android:layout_marginTop="2dp"
                                 android:ellipsize="middle"
+                                android:fontFamily="sans-serif-medium"
                                 android:maxLines="3"
-                                android:textColor="@color/text_primary"
-                                android:textSize="15sp"
-                                android:textStyle="bold" />
+                                android:textColor="@color/nm_text"
+                                android:textSize="16sp" />
                         </LinearLayout>
                     </LinearLayout>
+
                     <TextView
-                        style="@style/TextBody"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="14dp"
-                        android:text="@string/room_pick_hint" />
+                        android:layout_marginTop="16dp"
+                        android:text="@string/room_pick_hint"
+                        android:textColor="@color/nm_text_dim"
+                        android:textSize="14sp" />
+
                     <Button
                         android:id="@+id/btnPick"
-                        style="@style/NearlyGlassButton"
+                        style="@style/NmButtonTonal"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="16dp"
@@ -219,44 +264,53 @@
                         app:iconGravity="textStart" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
+
+            <!-- Эти пять элементов код сам переносит во вкладки «Твои» и «Недавние» -->
             <TextView
                 android:id="@+id/txtRoomsTitle"
-                style="@style/TextTitle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="28dp"
+                android:layout_marginTop="24dp"
+                android:fontFamily="sans-serif-medium"
                 android:text="@string/rooms_list_title"
-                android:textSize="18sp" />
+                android:textColor="@color/nm_text"
+                android:textSize="16sp" />
+
             <TextView
                 android:id="@+id/txtRoomsEmpty"
-                style="@style/TextBody"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
+                android:layout_marginTop="12dp"
                 android:text="@string/rooms_list_empty"
+                android:textColor="@color/nm_text_dim"
+                android:textSize="14sp"
                 android:visibility="gone" />
+
             <LinearLayout
                 android:id="@+id/roomsContainer"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
+                android:layout_marginTop="8dp"
                 android:orientation="vertical" />
-        <TextView
-            android:id="@+id/txtRecentRoomsTitle"
-            style="@style/TextTitle"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="24dp"
-            android:text="@string/recent_rooms_title"
-            android:textSize="18sp"
-            android:visibility="gone" />
-        <LinearLayout
-            android:id="@+id/recentRoomsContainer"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:orientation="vertical"
-            android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/txtRecentRoomsTitle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="24dp"
+                android:fontFamily="sans-serif-medium"
+                android:text="@string/recent_rooms_title"
+                android:textColor="@color/nm_text"
+                android:textSize="16sp"
+                android:visibility="gone" />
+
+            <LinearLayout
+                android:id="@+id/recentRoomsContainer"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:orientation="vertical"
+                android:visibility="gone" />
         </LinearLayout>
     </ScrollView>
 </FrameLayout>

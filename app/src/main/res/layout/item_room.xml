@@ -3,138 +3,157 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginBottom="12dp"
+    android:layout_marginBottom="8dp"
     android:clickable="true"
     android:focusable="true"
-    app:cardBackgroundColor="@color/glass"
-    app:cardCornerRadius="26dp"
+    app:cardBackgroundColor="@color/nm_surface"
+    app:cardCornerRadius="16dp"
     app:cardElevation="0dp"
-    app:strokeColor="@color/glass_stroke"
-    app:strokeWidth="1dp">
+    app:strokeWidth="0dp">
+
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
         android:padding="16dp">
+
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
             android:orientation="horizontal">
+
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:orientation="vertical">
+
                 <TextView
-                    style="@style/TextCaption"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="@string/code_short" />
+                    android:text="@string/code_short"
+                    android:textColor="@color/nm_text_dim"
+                    android:textSize="12sp" />
+
                 <TextView
                     android:id="@+id/txtCode"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
-                    android:letterSpacing="0.2"
-                    android:textColor="@color/white"
-                    android:textSize="26sp"
-                    android:textStyle="bold" />
+                    android:fontFamily="sans-serif-medium"
+                    android:letterSpacing="0.12"
+                    android:textColor="@color/nm_text"
+                    android:textSize="22sp" />
             </LinearLayout>
+
             <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:background="@drawable/bg_chip"
                 android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:paddingStart="10dp"
-                android:paddingTop="5dp"
-                android:paddingEnd="12dp"
-                android:paddingBottom="5dp">
+                android:orientation="horizontal">
+
                 <View
                     android:id="@+id/dotOnline"
                     android:layout_width="8dp"
                     android:layout_height="8dp"
-                    android:background="@drawable/bg_dot_green" />
+                    android:background="@drawable/nm_dot" />
+
                 <TextView
                     android:id="@+id/txtOnline"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="7dp"
-                    android:textSize="13sp"
-                    android:textStyle="bold" />
+                    android:layout_marginStart="8dp"
+                    android:textSize="13sp" />
             </LinearLayout>
+
             <ImageButton
                 android:id="@+id/btnDelete"
                 android:layout_width="40dp"
                 android:layout_height="40dp"
-                android:layout_marginStart="6dp"
+                android:layout_marginStart="8dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:contentDescription="@string/room_delete"
                 android:padding="10dp"
                 android:src="@drawable/ic_delete"
-                android:visibility="gone"
-                app:tint="@color/accent" />
+                android:tint="@color/nm_text_dim"
+                android:visibility="gone" />
         </LinearLayout>
+
         <View
             android:layout_width="match_parent"
             android:layout_height="1dp"
-            android:layout_marginTop="14dp"
-            android:background="#1FFFFFFF" />
+            android:layout_marginTop="12dp"
+            android:background="@color/nm_stroke"
+            android:importantForAccessibility="no" />
+
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
+            android:layout_marginTop="12dp"
             android:gravity="center_vertical"
             android:orientation="horizontal">
-            <ImageView
+
+            <FrameLayout
                 android:layout_width="44dp"
                 android:layout_height="44dp"
-                android:background="@drawable/bg_card_create"
-                android:importantForAccessibility="no"
-                android:padding="11dp"
-                android:src="@drawable/ic_video" />
+                android:background="@drawable/nm_thumb">
+
+                <ImageView
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:layout_gravity="center"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_video"
+                    android:tint="@color/nm_text_dim" />
+            </FrameLayout>
+
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="12dp"
                 android:layout_weight="1"
                 android:orientation="vertical">
+
                 <TextView
                     android:id="@+id/txtVideo"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
+                    android:fontFamily="sans-serif-medium"
                     android:maxLines="2"
-                    android:textColor="@color/text_primary"
-                    android:textSize="15sp"
-                    android:textStyle="bold" />
+                    android:textColor="@color/nm_text"
+                    android:textSize="15sp" />
+
                 <TextView
                     android:id="@+id/txtInfo"
-                    style="@style/TextCaption"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
+                    android:layout_marginTop="2dp"
                     android:ellipsize="end"
-                    android:maxLines="1" />
+                    android:maxLines="1"
+                    android:textColor="@color/nm_text_dim"
+                    android:textSize="13sp" />
             </LinearLayout>
         </LinearLayout>
+
         <LinearLayout
             android:id="@+id/btnJoin"
             android:layout_width="match_parent"
-            android:layout_height="46dp"
-            android:layout_marginTop="14dp"
-            android:background="@drawable/bg_join_pill"
+            android:layout_height="44dp"
+            android:layout_marginTop="12dp"
+            android:background="@drawable/nm_btn_soft"
             android:gravity="center"
             android:orientation="horizontal">
+
             <TextView
                 android:id="@+id/txtJoin"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-medium"
                 android:text="@string/room_join_action"
-                android:textColor="@color/white"
-                android:textSize="15sp"
-                android:textStyle="bold" />
+                android:textColor="@color/nm_accent"
+                android:textSize="15sp" />
         </LinearLayout>
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

@@ -121,8 +121,6 @@ class JoinActivity : BaseActivity() {
             }
         }
         setupInteractions()
-        startIdleAnimations()
-        startTitleShimmer()
         if (savedInstanceState != null) {
             val hash = savedInstanceState.getString("m_hash")
             if (hash != null) {
@@ -353,7 +351,7 @@ class JoinActivity : BaseActivity() {
     }
     private fun startTitleShimmer() {
         val tv = b.txtJoinBig
-        val base = ContextCompat.getColor(this, R.color.text_primary)
+        val base = ContextCompat.getColor(this, R.color.nm_text)
         val hi = 0xFFF9A8D4.toInt()
         val anim = ValueAnimator.ofFloat(0f, 1f).apply {
             duration = 4800
@@ -397,7 +395,7 @@ class JoinActivity : BaseActivity() {
         val prevFocus = b.inputCode.onFocusChangeListener
         b.inputCode.setOnFocusChangeListener { v, hasFocus ->
             prevFocus?.onFocusChange(v, hasFocus)
-            val s = if (hasFocus) 1.03f else 1f
+            val s = 1f
             b.layoutCode.animate().scaleX(s).scaleY(s).setDuration(240)
                 .setInterpolator(OvershootInterpolator(2f)).start()
         }
@@ -409,7 +407,6 @@ class JoinActivity : BaseActivity() {
             override fun onTextChanged(s: CharSequence?, st: Int, bf: Int, c: Int) {}
             override fun afterTextChanged(s: Editable?) {
                 val len = s?.length ?: 0
-                if (len > prevLen) popView(b.inputCode, 1.07f)
                 if (len > 0 && b.layoutCode.error != null) b.layoutCode.error = null
                 updateConnectPulse()
             }
@@ -422,6 +419,7 @@ class JoinActivity : BaseActivity() {
         }
     }
     private fun updateConnectPulse() {
+        if (true) return
         val ready = !loading && (b.inputCode.text?.length ?: 0) == 6
         if (ready) {
             if (connectPulse == null) {
@@ -480,7 +478,7 @@ class JoinActivity : BaseActivity() {
         contentRoot = parent
         val ref = b.roomsContainer.layoutParams as LinearLayout.LayoutParams
         val emptyLp = b.txtRoomsEmpty.layoutParams as? LinearLayout.LayoutParams
-        val base = ContextCompat.getColor(this, R.color.text_primary)
+        val base = ContextCompat.getColor(this, R.color.nm_text)
         val pad = (4 * d).toInt()
         val matchW = ViewGroup.LayoutParams.MATCH_PARENT
         val wrapH = ViewGroup.LayoutParams.WRAP_CONTENT
@@ -488,14 +486,14 @@ class JoinActivity : BaseActivity() {
         val at = parent.indexOfChild(anchor)
         val bar = FrameLayout(this)
         bar.background = GradientDrawable().apply {
-            cornerRadius = 24 * d
-            setColor(if (NewYearTheme.isOn(this@JoinActivity)) glassFill(true) else if (HalloweenTheme.isOn(this@JoinActivity)) hwGlassFill(true) else ColorUtils.setAlphaComponent(base, 30))
+            cornerRadius = 14 * d
+            setColor(if (NewYearTheme.isOn(this@JoinActivity)) glassFill(true) else if (HalloweenTheme.isOn(this@JoinActivity)) hwGlassFill(true) else 0xFF16191C.toInt())
         }
         val ind = View(this)
         ind.background = GradientDrawable(
             GradientDrawable.Orientation.LEFT_RIGHT,
-            intArrayOf(0xFFEC4899.toInt(), 0xFF8B5CF6.toInt())
-        ).apply { cornerRadius = 20 * d }
+            intArrayOf(0xFF4CC2A1.toInt(), 0xFF4CC2A1.toInt())
+        ).apply { cornerRadius = 11 * d }
         bar.addView(ind, FrameLayout.LayoutParams(0, matchW).apply { setMargins(pad, pad, pad, pad) })
         val row = LinearLayout(this)
         row.orientation = LinearLayout.HORIZONTAL
@@ -578,8 +576,8 @@ class JoinActivity : BaseActivity() {
         }
     }
     private fun styleTabs(sel: Int, animate: Boolean) {
-        val base = ContextCompat.getColor(this, R.color.text_primary)
-        val act = 0xFFFFFFFF.toInt()
+        val base = ContextCompat.getColor(this, R.color.nm_text)
+        val act = 0xFF08201A.toInt()
         val inact = ColorUtils.setAlphaComponent(base, 170)
         val ev = ArgbEvaluator()
         for (k in 0 until tabViews.size) {
@@ -1001,7 +999,7 @@ class JoinActivity : BaseActivity() {
         if (animate && firstShow) smoothLayout()
         b.cardRoom.visibility = View.VISIBLE
         b.txtRoomVideo.text = m.videoName + " · " + Util.formatTime(m.durationMs)
-        if (foundDotAnim == null) {
+        if (false) {
             foundDotAnim = loop(
                 ObjectAnimator.ofPropertyValuesHolder(
                     b.dotFound,
@@ -1026,7 +1024,7 @@ class JoinActivity : BaseActivity() {
                 .scaleY(1f)
                 .translationY(0f)
                 .setDuration(520)
-                .setInterpolator(OvershootInterpolator(1.15f))
+                .setInterpolator(DecelerateInterpolator(1.6f))
                 .start()
             val inner = c.getChildAt(0) as? ViewGroup
             if (inner != null) {

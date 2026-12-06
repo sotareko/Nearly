@@ -145,15 +145,15 @@ class CreateRoomActivity : BaseActivity() {
         val d = resources.displayMetrics.density
         fun px(v: Int) = (v * d).toInt()
         val card = com.google.android.material.card.MaterialCardView(this).apply {
-            radius = px(22).toFloat()
-            setCardBackgroundColor(android.graphics.Color.parseColor("#4D2A2150"))
+            radius = px(16).toFloat()
+            setCardBackgroundColor(android.graphics.Color.parseColor("#FF16191C"))
             cardElevation = 0f
-            strokeColor = ContextCompat.getColor(this@CreateRoomActivity, R.color.outline)
-            strokeWidth = px(1)
+            strokeColor = ContextCompat.getColor(this@CreateRoomActivity, R.color.nm_stroke)
+            strokeWidth = 0
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = px(16) }
+            ).apply { topMargin = px(8) }
         }
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -161,12 +161,12 @@ class CreateRoomActivity : BaseActivity() {
         }
         val title = TextView(this).apply {
             text = "Формат просмотра"
-            setTextColor(ContextCompat.getColor(this@CreateRoomActivity, R.color.text_primary))
+            setTextColor(ContextCompat.getColor(this@CreateRoomActivity, R.color.nm_text))
             textSize = 16f
             setTypeface(typeface, Typeface.BOLD)
         }
         val hint = TextView(this).apply {
-            setTextColor(ContextCompat.getColor(this@CreateRoomActivity, R.color.purple_light))
+            setTextColor(ContextCompat.getColor(this@CreateRoomActivity, R.color.nm_text_dim))
             textSize = 13f
             alpha = 0.85f
             layoutParams = LinearLayout.LayoutParams(
@@ -186,8 +186,8 @@ class CreateRoomActivity : BaseActivity() {
             text = label
             gravity = Gravity.CENTER
             textSize = 14f
-            setTextColor(ContextCompat.getColor(this@CreateRoomActivity, R.color.white))
-            setBackgroundResource(R.drawable.bg_max_chip)
+            setTextColor(ContextCompat.getColor(this@CreateRoomActivity, R.color.nm_text))
+            setBackgroundResource(R.drawable.nm_chip_select)
             isClickable = true
             isFocusable = true
             layoutParams = LinearLayout.LayoutParams(0, px(52), 1f).apply {
@@ -220,8 +220,8 @@ class CreateRoomActivity : BaseActivity() {
             val sel = (i == 1) == cloud
             c.isSelected = sel
             c.setTypeface(null, if (sel) Typeface.BOLD else Typeface.NORMAL)
-            c.alpha = if (sel) 1f else 0.7f
-            if (sel && animate) {
+            c.alpha = 1f
+            if (false) {
                 c.animate().cancel()
                 c.scaleX = 0.92f
                 c.scaleY = 0.92f
@@ -273,8 +273,8 @@ class CreateRoomActivity : BaseActivity() {
             val sel = c.tag.toString().toInt() == n
             c.isSelected = sel
             c.setTypeface(null, if (sel) Typeface.BOLD else Typeface.NORMAL)
-            c.alpha = if (sel) 1f else 0.7f
-            if (sel && animate) {
+            c.alpha = 1f
+            if (false) {
                 c.animate().cancel()
                 c.scaleX = 0.86f
                 c.scaleY = 0.86f
@@ -405,10 +405,10 @@ class CreateRoomActivity : BaseActivity() {
             val tile = TextView(this).apply {
                 text = ch.toString()
                 gravity = Gravity.CENTER
-                setTextColor(ContextCompat.getColor(this@CreateRoomActivity, R.color.white))
+                setTextColor(ContextCompat.getColor(this@CreateRoomActivity, R.color.nm_text))
                 textSize = 28f
                 setTypeface(typeface, Typeface.BOLD)
-                setBackgroundResource(R.drawable.bg_code_tile)
+                setBackgroundResource(R.drawable.nm_code_tile)
                 layoutParams = LinearLayout.LayoutParams(0, dp(60), 1f).apply {
                     setMargins(dp(3), 0, dp(3), 0)
                 }

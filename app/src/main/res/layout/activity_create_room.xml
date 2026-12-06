@@ -3,147 +3,160 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/bg_screen">
-    <ImageView
-        android:layout_width="340dp"
-        android:layout_height="340dp"
-        android:layout_gravity="top|end"
-        android:layout_marginTop="-120dp"
-        android:layout_marginEnd="-120dp"
-        android:importantForAccessibility="no"
-        android:src="@drawable/bg_orb_purple" />
-    <ImageView
-        android:layout_width="360dp"
-        android:layout_height="360dp"
-        android:layout_gravity="bottom|start"
-        android:layout_marginStart="-140dp"
-        android:layout_marginBottom="-120dp"
-        android:importantForAccessibility="no"
-        android:src="@drawable/bg_orb_pink" />
-    <com.melnikgames.rave.FireworksView
-        android:id="@+id/fireworks"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:importantForAccessibility="no" />
-    <ScrollView android:id="@+id/scroll"
+    android:background="@drawable/nm_bg">
+
+    <ScrollView
+        android:id="@+id/scroll"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:fillViewport="true"
         android:overScrollMode="never">
+
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:padding="20dp">
+            android:paddingStart="16dp"
+            android:paddingTop="8dp"
+            android:paddingEnd="16dp"
+            android:paddingBottom="24dp">
+
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
+
                 <ImageButton
                     android:id="@+id/btnBack"
-                    android:layout_width="46dp"
-                    android:layout_height="46dp"
-                    android:background="@drawable/bg_icon_circle"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
                     android:contentDescription="@string/back"
-                    android:padding="11dp"
-                    android:src="@drawable/ic_back" />
-                <TextView
-                    style="@style/TextTitle"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="14dp"
-                    android:text="@string/create_title" />
+                    android:padding="12dp"
+                    android:src="@drawable/ic_back"
+                    android:tint="@color/nm_text" />
             </LinearLayout>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:fontFamily="sans-serif-medium"
+                android:letterSpacing="-0.02"
+                android:text="@string/create_title"
+                android:textColor="@color/nm_text"
+                android:textSize="32sp" />
+
+            <!-- Выбранное видео -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/cardVideo"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="24dp"
-                app:cardBackgroundColor="#4D2A2150"
-                app:cardCornerRadius="22dp"
+                app:cardBackgroundColor="@color/nm_surface"
+                app:cardCornerRadius="16dp"
                 app:cardElevation="0dp"
-                app:strokeColor="@color/outline"
-                app:strokeWidth="1dp">
+                app:strokeWidth="0dp">
+
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
-                    android:padding="14dp">
-                    <ImageView
-                        android:layout_width="54dp"
-                        android:layout_height="54dp"
-                        android:background="@drawable/bg_card_create"
-                        android:importantForAccessibility="no"
-                        android:padding="14dp"
-                        android:src="@drawable/ic_video" />
+                    android:padding="16dp">
+
+                    <FrameLayout
+                        android:layout_width="56dp"
+                        android:layout_height="56dp"
+                        android:background="@drawable/nm_thumb">
+
+                        <ImageView
+                            android:layout_width="24dp"
+                            android:layout_height="24dp"
+                            android:layout_gravity="center"
+                            android:importantForAccessibility="no"
+                            android:src="@drawable/ic_video"
+                            android:tint="@color/nm_text_dim" />
+                    </FrameLayout>
+
                     <LinearLayout
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="14dp"
+                        android:layout_marginStart="16dp"
                         android:layout_weight="1"
                         android:orientation="vertical">
+
                         <TextView
                             android:id="@+id/txtVideoName"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:ellipsize="middle"
+                            android:fontFamily="sans-serif-medium"
                             android:maxLines="2"
-                            android:textColor="@color/text_primary"
-                            android:textSize="15sp"
-                            android:textStyle="bold" />
+                            android:textColor="@color/nm_text"
+                            android:textSize="16sp" />
+
                         <TextView
                             android:id="@+id/txtVideoInfo"
-                            style="@style/TextCaption"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="3dp" />
+                            android:layout_marginTop="4dp"
+                            android:textColor="@color/nm_text_dim"
+                            android:textSize="13sp" />
                     </LinearLayout>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
+
+            <!-- Настройки. Карточку «Формат просмотра» код вставляет сам вторым элементом -->
             <LinearLayout
                 android:id="@+id/layoutSettings"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical">
+
                 <com.google.android.material.card.MaterialCardView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="16dp"
-                    app:cardBackgroundColor="#4D2A2150"
-                    app:cardCornerRadius="22dp"
+                    android:layout_marginTop="8dp"
+                    app:cardBackgroundColor="@color/nm_surface"
+                    app:cardCornerRadius="16dp"
                     app:cardElevation="0dp"
-                    app:strokeColor="@color/outline"
-                    app:strokeWidth="1dp">
+                    app:strokeWidth="0dp">
+
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:orientation="vertical"
                         android:padding="16dp">
+
                         <TextView
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
+                            android:fontFamily="sans-serif-medium"
                             android:text="@string/room_name_title"
-                            android:textColor="@color/text_primary"
-                            android:textSize="16sp"
-                            android:textStyle="bold" />
+                            android:textColor="@color/nm_text"
+                            android:textSize="16sp" />
+
                         <TextView
-                            style="@style/TextCaption"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="3dp"
-                            android:text="@string/room_name_hint" />
+                            android:layout_marginTop="2dp"
+                            android:text="@string/room_name_hint"
+                            android:textColor="@color/nm_text_dim"
+                            android:textSize="13sp" />
+
                         <com.google.android.material.textfield.TextInputLayout
                             android:id="@+id/layoutRoomName"
-                            style="@style/NearlyInputLayout"
+                            style="@style/NmInput"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="12dp"
+                            android:layout_marginTop="16dp"
                             android:hint="@string/room_name_field"
                             app:endIconMode="clear_text"
-                            app:endIconTint="@color/purple_light"
+                            app:endIconTint="@color/nm_text_dim"
                             app:errorIconDrawable="@null">
+
                             <com.google.android.material.textfield.TextInputEditText
                                 android:id="@+id/inputRoomName"
                                 android:layout_width="match_parent"
@@ -154,57 +167,64 @@
                                 android:paddingTop="18dp"
                                 android:paddingBottom="18dp"
                                 android:singleLine="true"
-                                android:textColor="@color/white"
+                                android:textColor="@color/nm_text"
                                 android:textSize="16sp" />
                         </com.google.android.material.textfield.TextInputLayout>
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
+
                 <com.google.android.material.card.MaterialCardView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="16dp"
-                    app:cardBackgroundColor="#4D2A2150"
-                    app:cardCornerRadius="22dp"
+                    android:layout_marginTop="8dp"
+                    app:cardBackgroundColor="@color/nm_surface"
+                    app:cardCornerRadius="16dp"
                     app:cardElevation="0dp"
-                    app:strokeColor="@color/outline"
-                    app:strokeWidth="1dp">
+                    app:strokeWidth="0dp">
+
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:orientation="vertical"
                         android:padding="16dp">
+
                         <TextView
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
+                            android:fontFamily="sans-serif-medium"
                             android:text="@string/room_max_title"
-                            android:textColor="@color/text_primary"
-                            android:textSize="16sp"
-                            android:textStyle="bold" />
+                            android:textColor="@color/nm_text"
+                            android:textSize="16sp" />
+
                         <TextView
-                            style="@style/TextCaption"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="3dp"
-                            android:text="@string/room_max_hint" />
+                            android:layout_marginTop="2dp"
+                            android:text="@string/room_max_hint"
+                            android:textColor="@color/nm_text_dim"
+                            android:textSize="13sp" />
+
                         <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="14dp"
+                            android:layout_marginTop="16dp"
                             android:orientation="horizontal">
+
                             <TextView
                                 android:id="@+id/chipMax2"
                                 android:layout_width="0dp"
                                 android:layout_height="52dp"
                                 android:layout_marginEnd="4dp"
                                 android:layout_weight="1"
-                                android:background="@drawable/bg_max_chip"
+                                android:background="@drawable/nm_chip_select"
                                 android:clickable="true"
                                 android:focusable="true"
                                 android:gravity="center"
                                 android:tag="2"
                                 android:text="2"
-                                android:textColor="@color/white"
-                                android:textSize="20sp" />
+                                android:textColor="@color/nm_text"
+                                android:textSize="18sp" />
+
                             <TextView
                                 android:id="@+id/chipMax3"
                                 android:layout_width="0dp"
@@ -212,14 +232,15 @@
                                 android:layout_marginStart="4dp"
                                 android:layout_marginEnd="4dp"
                                 android:layout_weight="1"
-                                android:background="@drawable/bg_max_chip"
+                                android:background="@drawable/nm_chip_select"
                                 android:clickable="true"
                                 android:focusable="true"
                                 android:gravity="center"
                                 android:tag="3"
                                 android:text="3"
-                                android:textColor="@color/white"
-                                android:textSize="20sp" />
+                                android:textColor="@color/nm_text"
+                                android:textSize="18sp" />
+
                             <TextView
                                 android:id="@+id/chipMax4"
                                 android:layout_width="0dp"
@@ -227,95 +248,106 @@
                                 android:layout_marginStart="4dp"
                                 android:layout_marginEnd="4dp"
                                 android:layout_weight="1"
-                                android:background="@drawable/bg_max_chip"
+                                android:background="@drawable/nm_chip_select"
                                 android:clickable="true"
                                 android:focusable="true"
                                 android:gravity="center"
                                 android:tag="4"
                                 android:text="4"
-                                android:textColor="@color/white"
-                                android:textSize="20sp" />
+                                android:textColor="@color/nm_text"
+                                android:textSize="18sp" />
+
                             <TextView
                                 android:id="@+id/chipMax5"
                                 android:layout_width="0dp"
                                 android:layout_height="52dp"
                                 android:layout_marginStart="4dp"
                                 android:layout_weight="1"
-                                android:background="@drawable/bg_max_chip"
+                                android:background="@drawable/nm_chip_select"
                                 android:clickable="true"
                                 android:focusable="true"
                                 android:gravity="center"
                                 android:tag="5"
                                 android:text="5"
-                                android:textColor="@color/white"
-                                android:textSize="20sp" />
+                                android:textColor="@color/nm_text"
+                                android:textSize="18sp" />
                         </LinearLayout>
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
+
                 <com.google.android.material.card.MaterialCardView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    app:cardBackgroundColor="#4D2A2150"
-                    app:cardCornerRadius="22dp"
+                    android:layout_marginTop="8dp"
+                    app:cardBackgroundColor="@color/nm_surface"
+                    app:cardCornerRadius="16dp"
                     app:cardElevation="0dp"
-                    app:strokeColor="@color/outline"
-                    app:strokeWidth="1dp">
+                    app:strokeWidth="0dp">
+
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:orientation="vertical"
                         android:padding="16dp">
+
                         <LinearLayout
                             android:id="@+id/rowPassword"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:gravity="center_vertical"
                             android:orientation="horizontal">
+
                             <LinearLayout
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
                                 android:layout_weight="1"
                                 android:orientation="vertical">
+
                                 <TextView
                                     android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
+                                    android:fontFamily="sans-serif-medium"
                                     android:text="@string/room_password_switch"
-                                    android:textColor="@color/text_primary"
-                                    android:textSize="16sp"
-                                    android:textStyle="bold" />
+                                    android:textColor="@color/nm_text"
+                                    android:textSize="16sp" />
+
                                 <TextView
-                                    style="@style/TextCaption"
                                     android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
-                                    android:layout_marginTop="3dp"
-                                    android:text="@string/room_password_switch_sub" />
+                                    android:layout_marginTop="2dp"
+                                    android:text="@string/room_password_switch_sub"
+                                    android:textColor="@color/nm_text_dim"
+                                    android:textSize="13sp" />
                             </LinearLayout>
+
                             <com.google.android.material.switchmaterial.SwitchMaterial
                                 android:id="@+id/switchPassword"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginStart="12dp"
-                                app:thumbTint="@color/rave_switch_thumb"
-                                app:trackTint="@color/rave_switch_track"
+                                app:thumbTint="@color/nm_switch_thumb"
+                                app:trackTint="@color/nm_switch_track"
                                 app:useMaterialThemeColors="false" />
                         </LinearLayout>
+
                         <LinearLayout
                             android:id="@+id/layoutPasswordBox"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:orientation="vertical"
                             android:visibility="gone">
+
                             <com.google.android.material.textfield.TextInputLayout
                                 android:id="@+id/layoutPassword"
-                                style="@style/NearlyInputLayout"
+                                style="@style/NmInput"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:layout_marginTop="14dp"
+                                android:layout_marginTop="16dp"
                                 android:hint="@string/room_password_hint"
                                 app:endIconMode="password_toggle"
-                                app:endIconTint="@color/purple_light"
+                                app:endIconTint="@color/nm_text_dim"
                                 app:errorIconDrawable="@null">
+
                                 <com.google.android.material.textfield.TextInputEditText
                                     android:id="@+id/inputPassword"
                                     android:layout_width="match_parent"
@@ -326,26 +358,30 @@
                                     android:paddingTop="18dp"
                                     android:paddingBottom="18dp"
                                     android:singleLine="true"
-                                    android:textColor="@color/white"
-                                    android:textSize="17sp" />
+                                    android:textColor="@color/nm_text"
+                                    android:textSize="16sp" />
                             </com.google.android.material.textfield.TextInputLayout>
+
                             <TextView
-                                style="@style/TextCaption"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="8dp"
-                                android:text="@string/room_password_note" />
+                                android:text="@string/room_password_note"
+                                android:textColor="@color/nm_text_dim"
+                                android:textSize="13sp" />
                         </LinearLayout>
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
+
                 <Button
                     android:id="@+id/btnCreate"
-                    style="@style/NearlyButtonRaised"
+                    style="@style/NmButton"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="24dp"
                     android:text="@string/room_create_action" />
             </LinearLayout>
+
             <LinearLayout
                 android:id="@+id/layoutLoading"
                 android:layout_width="match_parent"
@@ -354,64 +390,71 @@
                 android:gravity="center_horizontal"
                 android:orientation="vertical"
                 android:visibility="gone">
+
                 <ProgressBar
                     android:id="@+id/progress"
-                    android:layout_width="48dp"
-                    android:layout_height="48dp"
-                    android:indeterminateTint="@color/purple_light" />
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:indeterminateTint="@color/nm_accent" />
+
                 <TextView
                     android:id="@+id/txtStatus"
-                    style="@style/TextBody"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="16dp"
                     android:gravity="center"
-                    android:text="@string/creating_room" />
+                    android:text="@string/creating_room"
+                    android:textColor="@color/nm_text_dim"
+                    android:textSize="15sp" />
             </LinearLayout>
+
+            <!-- Комната создана -->
             <LinearLayout
                 android:id="@+id/layoutResult"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
                 android:visibility="gone">
+
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="32dp"
-                    android:gravity="center"
+                    android:layout_marginTop="24dp"
+                    android:fontFamily="sans-serif-medium"
                     android:text="@string/room_ready"
-                    android:textColor="@color/text_primary"
-                    android:textSize="26sp"
-                    android:textStyle="bold" />
+                    android:textColor="@color/nm_text"
+                    android:textSize="22sp" />
+
                 <TextView
-                    style="@style/TextBody"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
-                    android:gravity="center"
-                    android:text="@string/room_ready_sub" />
+                    android:layout_marginTop="4dp"
+                    android:text="@string/room_ready_sub"
+                    android:textColor="@color/nm_text_dim"
+                    android:textSize="14sp" />
+
                 <TextView
                     android:id="@+id/txtRoomSettings"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_gravity="center_horizontal"
                     android:layout_marginTop="12dp"
-                    android:background="@drawable/bg_chip"
-                    android:paddingStart="14dp"
+                    android:background="@drawable/nm_chip"
+                    android:paddingStart="12dp"
                     android:paddingTop="6dp"
-                    android:paddingEnd="14dp"
+                    android:paddingEnd="12dp"
                     android:paddingBottom="6dp"
-                    android:textColor="@color/purple_light"
-                    android:textSize="13sp"
-                    android:textStyle="bold" />
+                    android:textColor="@color/nm_text_dim"
+                    android:textSize="13sp" />
+
                 <FrameLayout
                     android:id="@+id/layoutCodeBox"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="20dp"
-                    android:background="@drawable/bg_code_box"
+                    android:layout_marginTop="24dp"
+                    android:background="@drawable/nm_code_box"
                     android:foreground="?attr/selectableItemBackground"
-                    android:padding="14dp">
+                    android:padding="12dp">
+
                     <LinearLayout
                         android:id="@+id/layoutCodeTiles"
                         android:layout_width="match_parent"
@@ -419,30 +462,31 @@
                         android:gravity="center"
                         android:orientation="horizontal" />
                 </FrameLayout>
+
                 <TextView
-                    style="@style/TextCaption"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:gravity="center"
-                    android:text="@string/tap_to_copy" />
+                    android:text="@string/tap_to_copy"
+                    android:textColor="@color/nm_text_dim"
+                    android:textSize="12sp" />
+
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="22dp"
-                    android:background="@drawable/bg_link_pill"
+                    android:layout_marginTop="16dp"
+                    android:background="@drawable/nm_link_pill"
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
-                    android:paddingStart="16dp"
-                    android:paddingTop="14dp"
-                    android:paddingEnd="16dp"
-                    android:paddingBottom="14dp">
+                    android:padding="16dp">
+
                     <ImageView
                         android:layout_width="20dp"
                         android:layout_height="20dp"
                         android:importantForAccessibility="no"
                         android:src="@drawable/ic_link"
-                        app:tint="@color/purple_light" />
+                        android:tint="@color/nm_text_dim" />
+
                     <TextView
                         android:id="@+id/txtLink"
                         android:layout_width="0dp"
@@ -451,51 +495,56 @@
                         android:layout_weight="1"
                         android:ellipsize="end"
                         android:singleLine="true"
-                        android:textColor="@color/purple_light"
+                        android:textColor="@color/nm_accent"
                         android:textIsSelectable="true"
                         android:textSize="15sp" />
                 </LinearLayout>
+
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="16dp"
+                    android:layout_marginTop="8dp"
                     android:orientation="horizontal">
+
                     <Button
                         android:id="@+id/btnCopyCode"
-                        style="@style/NearlyGlassButton"
+                        style="@style/NmButtonTonal"
                         android:layout_width="0dp"
-                        android:layout_height="54dp"
-                        android:layout_marginEnd="6dp"
+                        android:layout_height="56dp"
+                        android:layout_marginEnd="4dp"
                         android:layout_weight="1"
                         android:text="@string/code_short"
                         app:icon="@drawable/ic_copy"
                         app:iconGravity="textStart" />
+
                     <Button
                         android:id="@+id/btnCopyLink"
-                        style="@style/NearlyGlassButton"
+                        style="@style/NmButtonTonal"
                         android:layout_width="0dp"
-                        android:layout_height="54dp"
-                        android:layout_marginStart="6dp"
+                        android:layout_height="56dp"
+                        android:layout_marginStart="4dp"
                         android:layout_weight="1"
                         android:text="@string/link_short"
                         app:icon="@drawable/ic_link"
                         app:iconGravity="textStart" />
                 </LinearLayout>
+
                 <Button
                     android:id="@+id/btnShare"
-                    style="@style/NearlyGlassButton"
+                    style="@style/NmButtonTonal"
                     android:layout_width="match_parent"
-                    android:layout_height="54dp"
-                    android:layout_marginTop="12dp"
+                    android:layout_height="56dp"
+                    android:layout_marginTop="8dp"
                     android:text="@string/share"
                     app:icon="@drawable/ic_share"
                     app:iconGravity="textStart" />
+
                 <Button
                     android:id="@+id/btnStart"
-                    style="@style/NearlyButtonRaised"
+                    style="@style/NmButton"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="28dp"
+                    android:layout_marginTop="24dp"
                     android:text="@string/start_watching" />
             </LinearLayout>
         </LinearLayout>

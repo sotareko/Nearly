@@ -81,7 +81,7 @@ class RoomCards(
             .alpha(1f).scaleX(1f).scaleY(1f).translationY(0f)
             .setStartDelay(delay)
             .setDuration(460)
-            .setInterpolator(OvershootInterpolator(1.1f))
+            .setInterpolator(android.view.animation.DecelerateInterpolator(1.6f))
             .start()
     }
     @SuppressLint("ClickableViewAccessibility")
@@ -95,7 +95,7 @@ class RoomCards(
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL ->
                     v.animate().scaleX(1f).scaleY(1f).setDuration(320)
-                        .setInterpolator(OvershootInterpolator(3f)).start()
+                        .setInterpolator(android.view.animation.DecelerateInterpolator(1.6f)).start()
             }
             false
         }
@@ -126,7 +126,7 @@ class RoomCards(
         }
         val on = r.online > 0
         b.txtOnline.text = ctx.getString(R.string.room_online_fmt, r.online)
-        b.txtOnline.setTextColor(if (on) 0xFF34D399.toInt() else 0x99FFFFFF.toInt())
+        b.txtOnline.setTextColor(if (on) 0xFF4CC2A1.toInt() else 0xFF959AA1.toInt())
         b.dotOnline.alpha = if (on) 1f else 0.35f
         val joinable = !r.broken
         b.btnJoin.visibility = if (joinable) View.VISIBLE else View.GONE
@@ -141,7 +141,7 @@ class RoomCards(
             b.txtOnline.scaleX = 1.35f
             b.txtOnline.scaleY = 1.35f
             b.txtOnline.animate().scaleX(1f).scaleY(1f).setDuration(420)
-                .setInterpolator(OvershootInterpolator(3f)).start()
+                .setInterpolator(android.view.animation.DecelerateInterpolator(1.6f)).start()
         }
     }
     private fun startLive(h: Holder) {
