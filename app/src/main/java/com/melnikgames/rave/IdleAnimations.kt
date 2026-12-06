@@ -11,8 +11,6 @@ object IdleAnimations {
     fun start(b: ActivityMainBinding): List<ObjectAnimator> {
         val out = ArrayList<ObjectAnimator>()
         unclip(b.tutorialCard)
-        b.cardStatTime.findViewById<View>(R.id.clockMinHand)?.let { spin(it, 6000, out) }
-        b.cardStatTime.findViewById<View>(R.id.clockHourHand)?.let { spin(it, 72000, out) }
         if (!Store(b.root.context).tutorialSeen()) pulse(b.tutorialCard, 1f, 1.06f, 1200, out)
         return out
     }

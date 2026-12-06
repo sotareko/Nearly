@@ -39,7 +39,7 @@ class RecentAdapter(
                 gravity = Gravity.CENTER
                 textSize = 15f
                 setTypeface(typeface, Typeface.BOLD)
-                setTextColor(ContextCompat.getColor(ctx, R.color.purple_light))
+                setTextColor(ContextCompat.getColor(ctx, R.color.nm_accent))
                 val tvOut = android.util.TypedValue()
                 if (ctx.theme.resolveAttribute(android.R.attr.selectableItemBackground, tvOut, true)) {
                     setBackgroundResource(tvOut.resourceId)

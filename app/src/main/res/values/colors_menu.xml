@@ -1,15 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="nm_bg">#FF08060F</color>
-    <color name="nm_surface">#FF130F20</color>
-    <color name="nm_surface2">#FF1D1733</color>
-    <color name="nm_stroke">#FF2D2450</color>
-    <color name="nm_text_dim">#FF9A93B8</color>
-    <color name="nm_accent">#FFA78BFA</color>
-    <color name="nm_accent_soft">#33A78BFA</color>
-    <color name="nm_on_accent">#FFFFFFFF</color>
-    <color name="nm_on_accent_dim">#BFFFFFFF</color>
+    <!-- Поверхности: холодный графит, без фиолетового подтона -->
+    <color name="nm_bg">#FF0F1113</color>
+    <color name="nm_surface">#FF16191C</color>
+    <color name="nm_surface2">#FF1E2226</color>
+    <color name="nm_stroke">#FF272C31</color>
+
+    <!-- Текст -->
+    <color name="nm_text">#FFECEAE4</color>
+    <color name="nm_text_dim">#FF959AA1</color>
+
+    <!-- Акцент один: «синхрон». Тёплый оранжевый остаётся только у огонька -->
+    <color name="nm_accent">#FF4CC2A1</color>
+    <color name="nm_accent_soft">#1F4CC2A1</color>
+    <color name="nm_on_accent">#FF08201A</color>
+    <color name="nm_on_accent_dim">#B308201A</color>
+
     <color name="nm_graphite">#FF2A2E36</color>
+
     <color name="sd_surface">#FF120D22</color>
     <color name="sd_surface2">#FF1D1733</color>
     <color name="sd_on_surface">#FFF1ECFF</color>

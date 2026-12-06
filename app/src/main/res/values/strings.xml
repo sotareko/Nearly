@@ -47,10 +47,10 @@
     <string name="sticker_failed">Не удалось отправить стикер</string>
     <string name="sticker_too_large">Стикер слишком большой (максимум 100 КБ)</string>
     <string name="sticker_label">Стикер</string>
-    <string name="greeting_morning">Доброе утро 👋</string>
-    <string name="greeting_day">Добрый день 👋</string>
-    <string name="greeting_evening">Добрый вечер 👋</string>
-    <string name="greeting_night">Доброй ночи 🌙</string>
+    <string name="greeting_morning">Доброе утро</string>
+    <string name="greeting_day">Добрый день</string>
+    <string name="greeting_evening">Добрый вечер</string>
+    <string name="greeting_night">Доброй ночи</string>
     <string name="remove_recent_title">Убрать из списка?</string>
     <string name="remove_recent_msg">Видео «%1$s» останется на устройстве, пропадёт только из недавних.</string>
     <string name="remove">Убрать</string>
@@ -67,4 +67,15 @@
     <string name="change_banner">Сменить баннер</string>
     <string name="remove_banner">Убрать баннер</string>
     <string name="profile_edit_hint">Нажми на фото или баннер, чтобы изменить</string>
+
+    <!-- Главное меню -->
+    <string name="menu_online_desc">Сейчас онлайн в комнатах</string>
+    <string name="menu_reports_desc">Жалобы</string>
+    <string name="menu_help_desc">Как это работает</string>
+    <string name="menu_admin_title">Управление аккаунтами</string>
+    <string name="menu_admin_sub">Имена, почты, время просмотра, огоньки</string>
+    <string name="menu_footer_credit">Nearly — совместный просмотр. Сделал Мельник, 2026</string>
+    <string name="menu_contact">Связаться с Мельником</string>
+    <string name="menu_terms">Условия пользования</string>
+    <string name="menu_privacy">Политика конфиденциальности</string>
 </resources>
