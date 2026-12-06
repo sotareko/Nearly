@@ -113,7 +113,6 @@ class Store(private val context: Context) {
                     .put("code", x.code)
                     .put("name", x.videoName)
                     .put("dur", x.durationMs)
-                    .put("cloud", x.cloud)
                     .put("ts", x.ts)
             )
         }
