@@ -85,6 +85,11 @@ class ProfileActivity : BaseActivity() {
         fx = ProfileFx(b, isMine)
         account = GoogleAccountUi(this, b, isMine)
         if (isMine) {
+            ProfileThemes.bind(this, b.themeRow)
+        } else {
+            b.themeRow.visibility = View.GONE
+        }
+        if (isMine) {
             if (savedInstanceState == null) {
                 b.inputName.setText(store.userName)
             }

@@ -141,7 +141,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_gravity="center_horizontal"
-                android:layout_marginTop="8dp"
+                android:layout_marginTop="12dp"
                 android:ellipsize="end"
                 android:fontFamily="sans-serif-medium"
                 android:letterSpacing="-0.02"
@@ -154,7 +154,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_gravity="center_horizontal"
-                android:layout_marginTop="8dp"
+                android:layout_marginTop="16dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
@@ -330,6 +330,15 @@
                 android:clipToPadding="false"
                 android:layoutAnimation="@anim/profile_layout_enter"
                 android:nestedScrollingEnabled="false" />
+
+            <!-- Темы: Новый год и Хеллоуин (кнопки строит ProfileThemes) -->
+            <LinearLayout
+                android:id="@+id/themeRow"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="24dp"
+                android:gravity="center"
+                android:orientation="horizontal" />
 
             <!-- Заглушка: GoogleAccountUi подменяет её карточкой из view_account_card.xml -->
             <com.google.android.material.card.MaterialCardView
