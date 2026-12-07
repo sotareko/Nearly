@@ -135,7 +135,7 @@
             "replyToText": { ".validate": "newData.isString() && newData.val().length <= 300" },
             "reactions": {
               "$emoji": {
-                ".validate": "$emoji.length <= 32",
+                ".validate": "$emoji.length <= 120",
                 "$ruid": {
                   ".write": "auth != null && auth.uid === $ruid && root.child('rooms').child($code).child('messages').child($mid).exists()",
                   ".validate": "newData.val() === true"
