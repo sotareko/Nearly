@@ -25,7 +25,7 @@ object StreakUi {
     private const val TAG = "streak_overlay"
     private const val STREAKS_KEY = "streaks_json"
     private const val CARD_TICK_MS = 30_000L
-    private val HOT = 0xFF9F6BFF.toInt()
+    private val HOT = 0xFF4CC2A1.toInt()
     private val WARN = 0xFFFF5252.toInt()
     private val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
     private val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
@@ -40,7 +40,7 @@ object StreakUi {
         val caption: TextView
     )
     private var ref: WeakReference<Holder>? = null
-    private var detailDlg: androidx.appcompat.app.AlertDialog? = null
+    private var detailDlg: android.app.Dialog? = null
     private var watchedPrefs: SharedPreferences? = null
     private var watcher: SharedPreferences.OnSharedPreferenceChangeListener? = null
     private fun sp(c: Context) = c.getSharedPreferences("rave_prefs", Context.MODE_PRIVATE)
@@ -185,8 +185,7 @@ object StreakUi {
             this.rank = rank
             this.active = active
         }
-    private fun onSurface(c: Context): Int =
-        MaterialColors.getColor(c, com.google.android.material.R.attr.colorOnSurface, 0xFFFFFFFF.toInt())
+    private fun onSurface(c: Context): Int = androidx.core.content.ContextCompat.getColor(c, R.color.nm_text)
     private fun label(c: Context, s: String, size: Float, color: Int, bold: Boolean = false): TextView =
         TextView(c).apply {
             text = s
@@ -202,13 +201,13 @@ object StreakUi {
     }
     private fun alert(a: Activity, title: String, msg: String, onOk: (() -> Unit)? = null) {
         if (a.isFinishing) return
-        MaterialAlertDialogBuilder(a, R.style.ThemeOverlay_Nearly_StreakDialog)
+        NearlyBuilder(a)
             .setTitle(title)
             .setMessage(msg)
             .setPositiveButton("Понятно") { _, _ -> onOk?.invoke() }
             .show()
     }
-    private fun startTicker(d: androidx.appcompat.app.AlertDialog, block: () -> Unit) {
+    private fun startTicker(d: android.app.Dialog, block: () -> Unit) {
         val hd = Handler(Looper.getMainLooper())
         val r = object : Runnable {
             override fun run() {
@@ -226,7 +225,7 @@ object StreakUi {
             textSize = 13f
             gravity = Gravity.CENTER
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(if (fill) 0xFFFFFFFF.toInt() else main)
+            setTextColor(if (fill) 0xFF08201A.toInt() else main)
             setPadding(a.dp(12), a.dp(8), a.dp(12), a.dp(8))
             background = GradientDrawable().apply {
                 cornerRadius = a.dp(14).toFloat()
@@ -274,7 +273,7 @@ object StreakUi {
             orientation = LinearLayout.VERTICAL
             setPadding(a.dp(20), a.dp(8), a.dp(20), a.dp(4))
         }
-        var dlg: androidx.appcompat.app.AlertDialog? = null
+        var dlg: android.app.Dialog? = null
         val subs = ArrayList<Pair<TextView, StreakStore.Streak>>()
         if (list.isEmpty() && inc.isEmpty() && out.isEmpty()) {
             col.addView(label(a,
@@ -307,7 +306,7 @@ object StreakUi {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
                     setPadding(a.dp(12), a.dp(10), a.dp(12), a.dp(10))
-                    background = android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x33FFFFFF), GradientDrawable().apply { cornerRadius = a.dp(18).toFloat(); setColor(0x26A78BFA); setStroke(a.dp(1), 0x33A78BFA) }, null)
+                    background = android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x33FFFFFF), GradientDrawable().apply { cornerRadius = a.dp(18).toFloat(); setColor(0xFF1E2226.toInt()); setStroke(a.dp(1), 0xFF272C31.toInt()) }, null)
                     isClickable = true
                     setOnClickListener {
                         dlg?.dismiss()
@@ -329,11 +328,11 @@ object StreakUi {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
                     setPadding(a.dp(12), a.dp(10), a.dp(12), a.dp(10))
-                    background = android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x33FFFFFF), GradientDrawable().apply { cornerRadius = a.dp(18).toFloat(); setColor(0x26A78BFA); setStroke(a.dp(1), 0x33A78BFA) }, null)
+                    background = android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x33FFFFFF), GradientDrawable().apply { cornerRadius = a.dp(18).toFloat(); setColor(0xFF1E2226.toInt()); setStroke(a.dp(1), 0xFF272C31.toInt()) }, null)
                     isClickable = true
                     alpha = 0.8f
                     setOnClickListener {
-                        MaterialAlertDialogBuilder(a, R.style.ThemeOverlay_Nearly_StreakDialog)
+                        NearlyBuilder(a)
                             .setTitle("Отменить запрос?")
                             .setMessage("Запрос" + (if (name.isEmpty()) "" else " для " + name) +
                                     " будет отозван.")
@@ -356,7 +355,7 @@ object StreakUi {
             }
         }
         val sv = ScrollView(a).apply { addView(col) }
-        val shown = MaterialAlertDialogBuilder(a, R.style.ThemeOverlay_Nearly_StreakDialog)
+        val shown = NearlyBuilder(a)
             .setTitle("Наши огоньки")
             .setView(sv)
             .setPositiveButton("Добавить друга") { _, _ -> pickFriend(h) }
@@ -388,7 +387,7 @@ object StreakUi {
             return
         }
         val names = avail.map { if (it.second.isEmpty()) "Без имени" else it.second }.toTypedArray()
-        MaterialAlertDialogBuilder(a, R.style.ThemeOverlay_Nearly_StreakDialog)
+        NearlyBuilder(a)
             .setTitle("Кому отправить запрос?")
             .setItems(names) { _, i ->
                 val p = avail[i]
@@ -660,7 +659,7 @@ object StreakUi {
             )
         }
         val title = if (s.name.isEmpty()) "Серия" else "Серия с " + s.name
-        val shown = MaterialAlertDialogBuilder(a, R.style.ThemeOverlay_Nearly_StreakDialog)
+        val shown = NearlyBuilder(a)
             .setTitle(title)
             .setView(ScrollView(a).apply { addView(col) })
             .setPositiveButton("К списку") { _, _ -> showList(h) }
@@ -676,7 +675,7 @@ object StreakUi {
     private fun confirmDelete(h: Holder, s: StreakStore.Streak) {
         val a = h.activity
         if (a.isFinishing) return
-        MaterialAlertDialogBuilder(a, R.style.ThemeOverlay_Nearly_StreakDialog)
+        NearlyBuilder(a)
             .setTitle("Удалить огонёк?")
             .setMessage("Общая серия " + (if (s.name.isEmpty()) "" else "с " + s.name + " ") +
                     "будет удалена у обоих вместе с рекордом.")
@@ -708,12 +707,20 @@ object StreakUi {
             inputType = android.text.InputType.TYPE_CLASS_NUMBER
             setText(def.toString())
             setSelection(text.length)
+            setTextColor(0xFFECEAE4.toInt())
+            setHintTextColor(0xFF959AA1.toInt())
+            setPadding(a.dp(14), a.dp(10), a.dp(14), a.dp(10))
+            background = GradientDrawable().apply {
+                cornerRadius = a.dp(14).toFloat()
+                setColor(0xFF1E2226.toInt())
+                setStroke(a.dp(1), 0xFF272C31.toInt())
+            }
         }
         val box = FrameLayout(a).apply {
             setPadding(a.dp(22), a.dp(8), a.dp(22), 0)
             addView(input, FrameLayout.LayoutParams(MATCH, WRAP))
         }
-        MaterialAlertDialogBuilder(a, R.style.ThemeOverlay_Nearly_StreakDialog)
+        NearlyBuilder(a)
             .setTitle("Восстановить огонёк")
             .setMessage(
                 "Длина серии (дней). Огонёк общий, поэтому восстановится сразу у обоих. " +

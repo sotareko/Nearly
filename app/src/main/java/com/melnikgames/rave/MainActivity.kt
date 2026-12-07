@@ -65,11 +65,13 @@ class MainActivity : BaseActivity() {
             if (isAdmin()) Reports.showAdmin(this) { Reports.refreshBadge(b.txtReportsBadge, true) }
         }
         b.cardOnline.setOnClickListener {
-            MaterialAlertDialogBuilder(this)
-                .setTitle("Онлайн в комнатах")
-                .setMessage("Это общее число людей, которые прямо сейчас находятся в комнатах совместного просмотра — во всех комнатах вместе. Число обновляется в реальном времени.")
-                .setPositiveButton("Понятно", null)
-                .show()
+            NearlyDialog.show(
+                this,
+                "Онлайн в комнатах",
+                "Это общее число людей, которые прямо сейчас находятся в комнатах совместного просмотра — во всех комнатах вместе. Число обновляется в реальном времени.",
+                null,
+                listOf(NearlyDialog.Action("Понятно"))
+            )
         }
         renderOnline()
     }

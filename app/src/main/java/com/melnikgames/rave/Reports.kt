@@ -44,6 +44,7 @@ object Reports {
     private const val BADGE_EVERY_MS = 60_000L
     private val WARN = 0xFFFFB74D.toInt()
     private val RED = 0xFFFF5252.toInt()
+    private val ACCENT = 0xFF4CC2A1.toInt()
     private val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
     private val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
     private var lastBadge = 0L
@@ -79,8 +80,7 @@ object Reports {
         return BuildConfig.ADMIN_UID.isNotEmpty() && u != null && u == BuildConfig.ADMIN_UID
     }
 
-    private fun onSurface(c: Context): Int =
-        MaterialColors.getColor(c, com.google.android.material.R.attr.colorOnSurface, 0xFFFFFFFF.toInt())
+    private fun onSurface(c: Context): Int = androidx.core.content.ContextCompat.getColor(c, R.color.nm_text)
 
     private fun label(c: Context, s: String, size: Float, color: Int, bold: Boolean = false): TextView =
         TextView(c).apply {
@@ -115,6 +115,8 @@ object Reports {
                 id = View.generateViewId()
                 text = r
                 textSize = 15f
+                setTextColor(main)
+                buttonTintList = android.content.res.ColorStateList.valueOf(ACCENT)
             }, RadioGroup.LayoutParams(MATCH, WRAP))
         }
         col.addView(group, LinearLayout.LayoutParams(MATCH, WRAP))
@@ -126,6 +128,14 @@ object Reports {
             maxLines = 4
             filters = arrayOf(InputFilter.LengthFilter(COMMENT_MAX))
             gravity = Gravity.TOP or Gravity.START
+            setTextColor(main)
+            setHintTextColor(soft)
+            setPadding(a.dp(14), a.dp(10), a.dp(14), a.dp(10))
+            background = GradientDrawable().apply {
+                cornerRadius = a.dp(14).toFloat()
+                setColor(0xFF1E2226.toInt())
+                setStroke(a.dp(1), 0xFF272C31.toInt())
+            }
         }
         col.addView(input, LinearLayout.LayoutParams(MATCH, WRAP).also { it.topMargin = a.dp(8) })
         val counter = TextView(a).apply {
@@ -136,26 +146,22 @@ object Reports {
         col.addView(counter, LinearLayout.LayoutParams(MATCH, WRAP).also { it.topMargin = a.dp(4) })
         CharCounter.attach(input, COMMENT_MAX, counter, false)
         val who = if (m.name.isNotEmpty()) m.name else "пользователя"
-        val dlg = MaterialAlertDialogBuilder(a)
+        NearlyBuilder(a)
             .setTitle("Пожаловаться")
             .setMessage("Сообщение от $who. Выбери причину жалобы:")
             .setView(ScrollView(a).apply { addView(col) })
-            .setPositiveButton("Отправить", null)
-            .setNegativeButton("Отмена", null)
-            .create()
-        dlg.setOnShowListener {
-            dlg.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener {
+            .setPositiveKeepOpen("Отправить") { d, _ ->
                 val checked = group.checkedRadioButtonId
                 if (checked == -1) {
                     toast(a, "Выбери причину")
                 } else {
                     val reason = group.findViewById<RadioButton>(checked).text.toString()
                     send(a, roomId, m, reason, input.text.toString().trim())
-                    dlg.dismiss()
+                    d.dismiss()
                 }
             }
-        }
-        dlg.show()
+            .setNegativeButton("Отмена", null)
+            .show()
     }
 
     private fun send(a: Activity, roomId: String, m: ChatMessage, reason: String, comment: String) {
@@ -240,7 +246,7 @@ object Reports {
             orientation = LinearLayout.VERTICAL
             setPadding(a.dp(20), a.dp(8), a.dp(20), a.dp(4))
         }
-        val dlg = MaterialAlertDialogBuilder(a)
+        val dlg = NearlyBuilder(a)
             .setTitle("Жалобы")
             .setView(ScrollView(a).apply { addView(box) })
             .setNegativeButton("Закрыть", null)
@@ -312,7 +318,7 @@ object Reports {
             "🗑 Удалить сообщение из комнаты",
             "✅ Закрыть жалобу"
         )
-        MaterialAlertDialogBuilder(a)
+        NearlyBuilder(a)
             .setTitle(nm(r.targetName, r.target))
             .setItems(items) { _, i ->
                 when (i) {
@@ -321,7 +327,7 @@ object Reports {
                         cm.setPrimaryClip(ClipData.newPlainText("uid", r.target))
                         toast(a, "ID скопирован")
                     }
-                    1 -> MaterialAlertDialogBuilder(a)
+                    1 -> NearlyBuilder(a)
                         .setTitle("Удалить сообщение?")
                         .setMessage("Сообщение будет удалено из комнаты ${r.room}, жалоба закроется.")
                         .setPositiveButton("Удалить") { _, _ -> deleteMessage(a, r, done) }
