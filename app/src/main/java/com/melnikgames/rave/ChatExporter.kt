@@ -587,7 +587,7 @@ object ChatExporter {
             }
             if (m.reactions.isNotEmpty()) {
                 val line = m.reactions.entries.sortedByDescending { it.value }
-                    .joinToString("  ") { it.key + " " + it.value }
+                    .joinToString("  ") { CustomReactions.label(it.key) + " " + it.value }
                 sb.append(para(txt(line, sz = 20)))
                 any = true
             }

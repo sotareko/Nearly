@@ -375,6 +375,14 @@ class ChatAdapter(
         v.btnReport.setOnClickListener { onReport?.invoke(m) }
     }
     private fun showPicker(ctx: Context, id: String) {
+        val act = ctx as? android.app.Activity
+        if (act == null) {
+            showPickerLegacy(ctx, id)
+            return
+        }
+        ReactionPicker.show(act, REACTIONS.toList()) { e -> onReact(id, e) }
+    }
+    private fun showPickerLegacy(ctx: Context, id: String) {
         val density = ctx.resources.displayMetrics.density
         val pad = (16 * density).toInt()
         val cell = (44 * density).toInt()
@@ -519,7 +527,9 @@ class ChatAdapter(
         for (en in sorted) {
             val e = en.key
             val c = en.value
-            val chip = makeChip(ctx, "$e $c", h, emojiColor(e), false)
+            val custom = CustomReactions.isCustom(e)
+            val chip = makeChip(ctx, if (custom) c.toString() else "$e $c", h, if (custom) 0xFFB8B8C8.toInt() else emojiColor(e), false)
+            if (custom) CustomReactions.attach(chip, e, (18 * d).toInt())
             chip.setOnClickListener { onReact(m.id, e) }
             box.addView(chip, ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, h))
             if (prev != null && prev[e] != c) pop(chip)
@@ -540,7 +550,7 @@ class ChatAdapter(
                         .start()
                 }
                 .start()
-            plus.postDelayed({ showPicker(ctx, m.id) }, 140)
+            showPicker(ctx, m.id)
         }
         box.addView(plus, ViewGroup.LayoutParams(h, h))
     }
