@@ -33,6 +33,7 @@ internal class WatchChat(private val a: WatchActivity) {
         )
         adapter.onQuoteClick = { id -> jumpTo(id) }
         adapter.onReport = { m -> Reports.report(a, a.roomId, m) }
+        adapter.onAvatar = { m -> UserCard.show(a, m.uid, m.name) }
         b.recyclerChat.layoutManager = LinearLayoutManager(a).apply { stackFromEnd = true }
         b.recyclerChat.adapter = adapter
         ItemTouchHelper(

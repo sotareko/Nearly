@@ -43,6 +43,7 @@ class ChatAdapter(
 ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
     var onQuoteClick: ((String) -> Unit)? = null
     var onReport: ((ChatMessage) -> Unit)? = null
+    var onAvatar: ((ChatMessage) -> Unit)? = null
     companion object {
     private val REACTIONS = arrayOf(
         "❤️", "💞", "💘", "❤️‍🔥", "💋", "🩵", "💜",
@@ -295,6 +296,7 @@ class ChatAdapter(
         when (holder) {
             is InHolder -> {
                 Avatars.bind(holder.b.imgAvatar, m.uid, m.name)
+                holder.b.imgAvatar.setOnClickListener { if (m.id.isNotEmpty() && !m.system && m.uid.isNotEmpty()) onAvatar?.invoke(m) }
                 AdminCrown.set(holder.b.txtName, m.name, m.uid)
                 bindContent(holder.b.txtText, holder.b.imgSticker, m)
                 bindReply(
