@@ -19,10 +19,19 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.content.ContextCompat
+import com.google.firebase.database.DataSnapshot
+import com.google.firebase.database.DatabaseError
+import com.google.firebase.database.FirebaseDatabase
+import com.google.firebase.database.ValueEventListener
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
 
 /**
  * Тёмный диалог профиля по нажатию на аватарку у сообщения в комнате:
- * баннер, аватарка, имя (со статусом / короной / наручниками), «Вместе просмотрено» и статус.
+ * баннер, аватарка, имя (со статусом / короной / наручниками), «в сети» или «был в сети»,
+ * «Вместе просмотрено» и статус.
  * Показывается поверх комнаты, из комнаты не выходит.
  */
 object UserCard {
@@ -60,11 +69,31 @@ object UserCard {
         return Pair(box, v)
     }
 
+    /** «только что», «5 мин назад», «сегодня в 10:12», «вчера в 21:30», «7 дек., 09:46». */
+    private fun lastSeenText(ms: Long): String {
+        val diff = System.currentTimeMillis() - ms
+        if (diff < 60_000L) return "только что"
+        if (diff < 3_600_000L) return (diff / 60_000L).toString() + " мин назад"
+        val cal = Calendar.getInstance()
+        cal.set(Calendar.HOUR_OF_DAY, 0)
+        cal.set(Calendar.MINUTE, 0)
+        cal.set(Calendar.SECOND, 0)
+        cal.set(Calendar.MILLISECOND, 0)
+        val today0 = cal.timeInMillis
+        val time = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(ms))
+        return when {
+            ms >= today0 -> "сегодня в " + time
+            ms >= today0 - 86_400_000L -> "вчера в " + time
+            else -> SimpleDateFormat("d MMM, HH:mm", Locale.getDefault()).format(Date(ms))
+        }
+    }
+
     fun show(a: Activity, uid: String, name: String) {
         if (a.isFinishing || a.isDestroyed || uid.isEmpty()) return
         if (current?.isShowing == true) return
         val d = a.resources.displayMetrics.density
         val textColor = ContextCompat.getColor(a, R.color.nm_text)
+        val dimColor = ContextCompat.getColor(a, R.color.nm_text_dim)
         val accent = ContextCompat.getColor(a, R.color.nm_accent)
         val surface2 = ContextCompat.getColor(a, R.color.nm_surface2)
         val width = NearlyDialog.dialogWidthPx(a)
@@ -123,6 +152,20 @@ object UserCard {
         nlp.topMargin = (8 * d).toInt()
         root.addView(nameTv, nlp)
 
+        // В сети / был в сети
+        val presTv = TextView(a)
+        presTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+        presTv.setTextColor(dimColor)
+        presTv.text = "…"
+        presTv.gravity = Gravity.CENTER_VERTICAL
+        presTv.maxLines = 1
+        presTv.ellipsize = TextUtils.TruncateAt.END
+        val plp = LinearLayout.LayoutParams(MATCH, WRAP)
+        plp.leftMargin = (24 * d).toInt()
+        plp.rightMargin = (24 * d).toInt()
+        plp.topMargin = (2 * d).toInt()
+        root.addView(presTv, plp)
+
         // Часы просмотров и статус
         val timeTile = tile(a, "Вместе просмотрено")
         val statusTile = tile(a, "Статус")
@@ -176,8 +219,48 @@ object UserCard {
             w.setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT)
             w.setGravity(Gravity.CENTER)
         }
-        dlg.setOnDismissListener { if (current === dlg) current = null }
         close.setOnClickListener { dlg.dismiss() }
+
+        // «В сети» = сейчас в комнате (roomOnline/{uid}); иначе «был в сети» по последней активности профиля
+        var online = false
+        var lastMs = 0L
+        val dotSize = (8 * d).toInt()
+        fun renderPresence() {
+            if (!dlg.isShowing) return
+            val dot = GradientDrawable()
+            dot.shape = GradientDrawable.OVAL
+            dot.setSize(dotSize, dotSize)
+            dot.setBounds(0, 0, dotSize, dotSize)
+            if (online) {
+                dot.setColor(accent)
+                presTv.setTextColor(accent)
+                presTv.text = "В сети"
+            } else {
+                dot.setColor(dimColor)
+                presTv.setTextColor(dimColor)
+                presTv.text = if (lastMs > 0L) "Был в сети " + lastSeenText(lastMs) else "Не в сети"
+            }
+            presTv.setCompoundDrawablesRelative(dot, null, null, null)
+            presTv.compoundDrawablePadding = (8 * d).toInt()
+        }
+        val presRef = FirebaseDatabase.getInstance().getReference("roomOnline").child(uid)
+        val presListener = object : ValueEventListener {
+            override fun onDataChange(s: DataSnapshot) {
+                online = s.exists()
+                renderPresence()
+            }
+
+            override fun onCancelled(error: DatabaseError) {
+                renderPresence()
+            }
+        }
+        dlg.setOnDismissListener {
+            try {
+                presRef.removeEventListener(presListener)
+            } catch (e: Exception) {
+            }
+            if (current === dlg) current = null
+        }
 
         val statusSize = (28 * d).toInt()
         fun fill(p: Profiles.Profile) {
@@ -201,6 +284,8 @@ object UserCard {
                     else -> "—"
                 }
             }
+            lastMs = p.lastMs
+            renderPresence()
         }
         fun load(attempt: Int) {
             Profiles.get(uid) { p ->
@@ -216,6 +301,11 @@ object UserCard {
 
         current = dlg
         dlg.show()
+        try {
+            presRef.addValueEventListener(presListener)
+        } catch (e: Exception) {
+            renderPresence()
+        }
         load(0)
     }
 }

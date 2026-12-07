@@ -297,6 +297,19 @@ class ChatAdapter(
             is InHolder -> {
                 Avatars.bind(holder.b.imgAvatar, m.uid, m.name)
                 holder.b.imgAvatar.setOnClickListener { if (m.id.isNotEmpty() && !m.system && m.uid.isNotEmpty()) onAvatar?.invoke(m) }
+                holder.b.imgAvatar.animate().cancel()
+                holder.b.imgAvatar.scaleX = 1f
+                holder.b.imgAvatar.scaleY = 1f
+                holder.b.imgAvatar.setOnTouchListener { v, ev ->
+                    if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
+                        v.animate().cancel()
+                        v.animate().scaleX(0.84f).scaleY(0.84f).setDuration(90).start()
+                    } else if (ev.actionMasked == MotionEvent.ACTION_UP || ev.actionMasked == MotionEvent.ACTION_CANCEL) {
+                        v.animate().cancel()
+                        v.animate().scaleX(1f).scaleY(1f).setDuration(160).setInterpolator(OvershootInterpolator(2f)).start()
+                    }
+                    false
+                }
                 AdminCrown.set(holder.b.txtName, m.name, m.uid)
                 bindContent(holder.b.txtText, holder.b.imgSticker, m)
                 bindReply(

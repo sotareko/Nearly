@@ -24,7 +24,8 @@ object Profiles {
         val stats: List<FriendStat> = emptyList(),
         val complete: Boolean = true,
         val statusUrl: String = "",
-        val status: Bitmap? = null
+        val status: Bitmap? = null,
+        val lastMs: Long = 0L
     )
 
     private const val MEDIA_PREFIX = "https://s3.twcstorage.ru/rave-media-2026/"
@@ -141,13 +142,14 @@ object Profiles {
                     val aUrl = snap.str("avatarUrl")
                     val bUrl = snap.str("bannerUrl")
                     val sUrl = snap.str("statusUrl")
+                    val seen = maxOf(snap.child("updatedAt").getValue(Long::class.java) ?: 0L, stats.maxOfOrNull { it.last } ?: 0L)
                     Thread {
                         val a = bitmapOf(aUrl, snap.str("avatar"))
                         val b = bitmapOf(bUrl, snap.str("banner"))
                         val st = if (sUrl.isNotEmpty()) fetchUrl(sUrl) else null
                         // Не запоминаем профиль, если картинка есть в облаке, но не скачалась: повторим позже
                         val complete = (aUrl.isEmpty() || a != null) && (bUrl.isEmpty() || b != null) && (sUrl.isEmpty() || st != null)
-                        main.post { finish(uid, Profile(uid, name, a, b, total, stats, complete, sUrl, st), true, complete) }
+                        main.post { finish(uid, Profile(uid, name, a, b, total, stats, complete, sUrl, st, seen), true, complete) }
                     }.start()
                 }
             )
