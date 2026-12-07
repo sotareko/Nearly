@@ -143,7 +143,7 @@ class NearlyBuilder(private val a: Activity) {
             if (bt == null) continue
             val l = bt.l
             actions.add(
-                NearlyDialog.Action(bt.label, { l?.onClick(ref[0], DialogInterface.BUTTON_POSITIVE) }, bt.keep)
+                NearlyDialog.Action(bt.label, bt.keep) { l?.onClick(ref[0], DialogInterface.BUTTON_POSITIVE) }
             )
         }
         if (actions.isEmpty()) actions.add(NearlyDialog.Action("Закрыть"))

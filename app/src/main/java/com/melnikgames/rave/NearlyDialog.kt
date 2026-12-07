@@ -15,7 +15,7 @@ import android.widget.TextView
 import androidx.core.content.ContextCompat
 object NearlyDialog {
     val BG_COLOR = 0xFF16191C.toInt()
-    class Action(val label: String, val onClick: (() -> Unit)? = null, val keepOpen: Boolean = false)
+    class Action(val label: String, val keepOpen: Boolean = false, val onClick: (() -> Unit)? = null)
     fun dialogWidthPx(a: Activity): Int {
         val dm = a.resources.displayMetrics
         return minOf(dm.widthPixels * 0.84f, 560f * dm.density).toInt()
