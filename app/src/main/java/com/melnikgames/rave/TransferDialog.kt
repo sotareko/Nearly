@@ -107,6 +107,30 @@ class TransferDialog(
         }
     }
 
+    /** Новый этап (сжатие / загрузка очередного качества): меняем заголовок и сбрасываем шкалу. */
+    fun stage(title: String) {
+        try {
+            dlg.setTitle(title)
+        } catch (e: Exception) {
+        }
+        txtPercent.text = "0%"
+        bar.isIndeterminate = false
+        bar.progress = 0
+        txtSize.text = "Подготовка…"
+        spdT = SystemClock.elapsedRealtime()
+        spdB = 0L
+        speed = 0.0
+    }
+
+    /** Проценты этапа без байтов (сжатие). */
+    fun stagePercent(pct: Int) {
+        val p = pct.coerceIn(0, 100)
+        txtPercent.text = p.toString() + "%"
+        bar.isIndeterminate = false
+        bar.progress = p * 10
+        txtSize.text = "Сжатие видео на телефоне"
+    }
+
     fun dismiss() {
         try {
             act.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)

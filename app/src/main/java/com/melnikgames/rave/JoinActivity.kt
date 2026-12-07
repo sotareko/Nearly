@@ -49,6 +49,7 @@ class JoinActivity : BaseActivity() {
     private var roomCode: String = ""
     private var roomSize: Long = 0L
     private var roomVideoUrl: String = ""
+    private var roomVariants: List<CloudPublisher.Variant> = emptyList()
     private var cloudXfer: VideoTransfer.Handle? = null
     private var cloudDlg: TransferDialog? = null
     private lateinit var roomCards: RoomCards
@@ -157,7 +158,8 @@ class JoinActivity : BaseActivity() {
         for (a in loops) if (a.isStarted && !a.isPaused) a.pause()
     }
     override fun onDestroy() {
-        cloudXfer?.cancel()
+        if (isFinishing) cloudXfer?.cancel()
+        DownloadService.detach()
         cloudDlg?.dismiss()
         cloudDlg = null
         roomCards.stopAll()
@@ -918,6 +920,17 @@ class JoinActivity : BaseActivity() {
                                     roomCode = code
                                     roomSize = snap.lng("videoSize")
                                     roomVideoUrl = if (snap.str("mode") == "cloud") snap.str("videoUrl") else ""
+                                    val vl = ArrayList<CloudPublisher.Variant>()
+                                    if (roomVideoUrl.isNotEmpty()) {
+                                        for (c in snap.child("variants").children) {
+                                            val k = c.key ?: continue
+                                            val vu = c.str("url")
+                                            if (vu.isEmpty()) continue
+                                            vl.add(CloudPublisher.Variant(k, c.lng("h").toInt(), vu, c.lng("size")))
+                                        }
+                                        vl.sortByDescending { if (it.side <= 0) 100000 else it.side }
+                                    }
+                                    roomVariants = vl
                                     onMetaLoaded(m)
                                 }
                             )
@@ -944,16 +957,40 @@ class JoinActivity : BaseActivity() {
         }
         showRoomCard(m, animate = true)
     }
-    private fun startCloud(m: RoomMeta) {
-        val code = roomCode
-        val url = roomVideoUrl
-        if (code.isEmpty() || url.isEmpty() || cloudXfer != null) return
+    private fun cloudDest(url: String, key: String?): java.io.File {
         val rawExt = url.substringBefore('?').substringAfterLast('.', "mp4").lowercase()
         val ext = if (rawExt.length in 2..5 && rawExt.all { it.isLetterOrDigit() }) rawExt else "mp4"
         val base = externalMediaDirs.firstOrNull { it != null } ?: getExternalFilesDir(null) ?: filesDir
         val dir = java.io.File(base, "cloud")
         dir.mkdirs()
-        val dest = java.io.File(dir, "$code.$ext")
+        return java.io.File(dir, if (key == null) "$roomCode.$ext" else "$roomCode-$key.$ext")
+    }
+    private fun startCloud(m: RoomMeta) {
+        val vs = roomVariants
+        if (vs.size <= 1) {
+            startCloudVariant(m, vs.firstOrNull())
+            return
+        }
+        for (v in vs) {
+            val f = cloudDest(v.url, v.key)
+            if (f.exists() && f.length() == v.size) {
+                startCloudVariant(m, v)
+                return
+            }
+        }
+        showRoomCard(m, animate = true)
+        val items = ArrayList<Pair<String, () -> Unit>>()
+        for (v in vs) {
+            items.add(Pair(v.label + " · " + Util.formatSize(v.size), { startCloudVariant(m, v) }))
+        }
+        NearlyDialog.list(this, "Качество видео", "Чем выше качество, тем больше скачивать", items)
+    }
+    private fun startCloudVariant(m: RoomMeta, v: CloudPublisher.Variant?) {
+        val code = roomCode
+        val url = if (v != null) v.url else roomVideoUrl
+        val expected = if (v != null) v.size else roomSize
+        if (code.isEmpty() || url.isEmpty() || cloudXfer != null) return
+        val dest = cloudDest(url, v?.key)
         fun go() {
             val info = VideoInfo(
                 android.net.Uri.fromFile(dest).toString(), m.videoName, dest.length(), m.durationMs, true
@@ -961,7 +998,7 @@ class JoinActivity : BaseActivity() {
             store.addRecent(info)
             startWatch(info)
         }
-        if (dest.exists() && dest.length() > 0L && (roomSize <= 0L || dest.length() == roomSize)) {
+        if (dest.exists() && dest.length() > 0L && (expected <= 0L || dest.length() == expected)) {
             go()
             return
         }
@@ -970,7 +1007,7 @@ class JoinActivity : BaseActivity() {
         cloudDlg = dlg
         dlg.show()
         VideoTransfer.bindContext(applicationContext)
-        cloudXfer = VideoTransfer.download(url, dest, roomSize,
+        cloudXfer = DownloadService.download(this, url, dest, expected, m.videoName,
             { done, total -> dlg.update(done, total) }
         ) { err ->
             dlg.dismiss()
