@@ -80,7 +80,8 @@ internal class StickerPanel(private val a: WatchActivity) {
     // клавиатура открылась (нажали на поле ввода): панель закрываем сразу
     private val imeListener = ViewTreeObserver.OnGlobalLayoutListener {
         if (!shown || SystemClock.uptimeMillis() - shownAt < 700) return@OnGlobalLayoutListener
-        val ins = ViewCompat.getRootWindowInsets(b.chatHost)
+        val hostView = b.chatHost ?: return@OnGlobalLayoutListener
+        val ins = ViewCompat.getRootWindowInsets(hostView)
         if (ins != null && ins.isVisible(WindowInsetsCompat.Type.ime())) hide(false)
     }
 
@@ -309,7 +310,7 @@ internal class StickerPanel(private val a: WatchActivity) {
 
     private fun show() {
         if (shown || a.isFinishing || a.isDestroyed) return
-        val host = b.chatHost
+        val host = b.chatHost ?: return
         val ph = minOf(dp(320), maxOf(dp(170), (host.height * 0.62f).toInt()))
         panelH = ph
         var r = root
@@ -344,8 +345,8 @@ internal class StickerPanel(private val a: WatchActivity) {
         if (!shown) return
         shown = false
         backCb.isEnabled = false
-        val vto = b.chatHost.viewTreeObserver
-        if (vto.isAlive) vto.removeOnGlobalLayoutListener(imeListener)
+        val vto = b.chatHost?.viewTreeObserver
+        if (vto != null && vto.isAlive) vto.removeOnGlobalLayoutListener(imeListener)
         if (animate) {
             animateTo(0f)
         } else {
