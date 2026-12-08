@@ -25,7 +25,8 @@ object Profiles {
         val complete: Boolean = true,
         val statusUrl: String = "",
         val status: Bitmap? = null,
-        val lastMs: Long = 0L
+        val lastMs: Long = 0L,
+        val about: String = ""
     )
 
     private const val MEDIA_PREFIX = "https://s3.twcstorage.ru/rave-media-2026/"
@@ -149,7 +150,7 @@ object Profiles {
                         val st = if (sUrl.isNotEmpty()) fetchUrl(sUrl) else null
                         // Не запоминаем профиль, если картинка есть в облаке, но не скачалась: повторим позже
                         val complete = (aUrl.isEmpty() || a != null) && (bUrl.isEmpty() || b != null) && (sUrl.isEmpty() || st != null)
-                        main.post { finish(uid, Profile(uid, name, a, b, total, stats, complete, sUrl, st, seen), true, complete) }
+                        main.post { finish(uid, Profile(uid, name, a, b, total, stats, complete, sUrl, st, seen, snap.str("about")), true, complete) }
                     }.start()
                 }
             )
@@ -294,7 +295,15 @@ object Profiles {
                     if (bannerUrl != null) map["bannerUrl"] = bannerUrl else if (banner != null) map["banner"] = banner
                     Statuses.carry(app, uid) { su ->
                         if (su != null) map["statusUrl"] = su
-                        Fb.db.getReference("profiles").child(uid).setValue(map)
+                        val ref = Fb.db.getReference("profiles").child(uid)
+                        ref.child("about").get().addOnCompleteListener { t ->
+                            if (t.isSuccessful) {
+                                (t.result?.value as? String)?.let { map["about"] = it }
+                                ref.setValue(map)
+                            } else {
+                                ref.updateChildren(map)
+                            }
+                        }
                     }
                     publishEmail(uid)
                     cache.remove(uid)

@@ -139,6 +139,7 @@ class ProfileActivity : BaseActivity() {
         b.btnChangeAvatar.setOnClickListener { pickAvatar() }
         b.btnChangeBanner.setOnClickListener { pickBanner() }
         if (isMine) setupStatusRow()
+        if (isMine) AboutUi.bindMine(this, b.txtProfileName)
         if (isMine) {
             b.imgBanner.setOnClickListener { pickBanner() }
             b.imgAvatar.setOnClickListener { pickAvatar() }
@@ -225,6 +226,7 @@ class ProfileActivity : BaseActivity() {
             if (isDestroyed) return@get
             b.inputName.setText(prof.name)
             if (prof.name.isNotEmpty()) AdminCrown.set(b.txtProfileName, prof.name, uid)
+            AboutUi.show(AboutUi.under(b.txtProfileName), prof.about)
             if (prof.avatar != null) {
                 b.imgAvatar.setImageDrawable(Avatars.circle(this, prof.avatar))
             } else {

@@ -165,6 +165,12 @@ object UserCard {
         plp.rightMargin = (24 * d).toInt()
         plp.topMargin = (2 * d).toInt()
         root.addView(presTv, plp)
+        val aboutTv = AboutUi.view(a, Gravity.START)
+        val ablp = LinearLayout.LayoutParams(MATCH, WRAP)
+        ablp.leftMargin = (24 * d).toInt()
+        ablp.rightMargin = (24 * d).toInt()
+        ablp.topMargin = (12 * d).toInt()
+        root.addView(aboutTv, ablp)
 
         // Часы просмотров и статус
         val timeTile = tile(a, "Вместе просмотрено")
@@ -284,6 +290,7 @@ object UserCard {
                     else -> "—"
                 }
             }
+            AboutUi.show(aboutTv, p.about)
             lastMs = p.lastMs
             renderPresence()
         }
@@ -306,6 +313,7 @@ object UserCard {
         } catch (e: Exception) {
             renderPresence()
         }
+        Profiles.invalidate(uid)
         load(0)
     }
 }
