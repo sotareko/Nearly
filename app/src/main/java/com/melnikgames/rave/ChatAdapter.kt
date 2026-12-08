@@ -612,7 +612,7 @@ class ChatAdapter(
         img.isClickable = false
         txt.setOnClickListener(null)
         txt.isClickable = false
-        val url = m.photoUrl ?: m.stickerUrl
+        val url = (m.photoUrl ?: m.stickerUrl)?.let { Stickers.chatUrl(it) }
         val legacy = m.photoBase64 ?: m.stickerBase64
         if (url != null) {
             val isPhoto = m.photoUrl != null
@@ -658,7 +658,7 @@ class ChatAdapter(
     private fun loadChatImage(txt: TextView, img: ImageView, m: ChatMessage, url: String) {
         img.tag = url
         val target = if (directBlocked) (proxyUrl(url) ?: url) else url
-        img.load(target) {
+        img.load(target, Stickers.loaderFor(img.context, url)) {
             listener(
                 onSuccess = { _, _ ->
                     if (img.tag == url) {

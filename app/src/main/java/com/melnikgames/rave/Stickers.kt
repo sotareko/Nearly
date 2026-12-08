@@ -4,11 +4,19 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.Base64
 import android.util.LruCache
+import coil.Coil
+import coil.ImageLoader
+import coil.decode.ImageDecoderDecoder
 import com.google.firebase.FirebaseApp
+import com.google.firebase.database.DataSnapshot
+import com.google.firebase.database.DatabaseError
+import com.google.firebase.database.ServerValue
+import com.google.firebase.database.ValueEventListener
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.net.HttpURLConnection
@@ -16,15 +24,16 @@ import java.net.URL
 import java.security.MessageDigest
 
 /**
- * Мои стикеры: картинка уменьшается до 320 px по длинной стороне, уходит в S3 через воркер
- * (как аватарки и свои реакции), а в сообщение пишется обычное поле stickerUrl.
- * Правила базы менять не нужно. Список моих стикеров хранится на телефоне.
+ * Мои стикеры лежат в Firebase: stickers/{uid}/{id} = {url, ts, anim}.
+ * Туда их кладёт и приложение (картинка из галереи), и телеграм-бот.
+ * Файлы в S3. Анимированные (из видеостикеров) лежат в папке sa/: рядом с file.webp
+ * есть file.png, первый кадр. Сетка в панели показывает кадры, а в чате на Android 9+ идёт анимация.
  */
 object Stickers {
     const val MAX = 60
-    private const val MEDIA_PREFIX = "https://s3.twcstorage.ru/rave-media-2026/"
+    const val MEDIA_PREFIX = "https://s3.twcstorage.ru/rave-media-2026/"
     private const val PROXY_PREFIX = "https://rave-upload.melnikovsko.workers.dev/f/"
-    private const val MAX_BYTES = 1024 * 1024
+    private const val MAX_BYTES = 2 * 1024 * 1024
     private const val SIDE = 320
     private const val SOFT_LIMIT = 450 * 1024
     private val main = Handler(Looper.getMainLooper())
@@ -35,35 +44,93 @@ object Stickers {
     }
     private val waiting = HashMap<String, ArrayList<(Bitmap?) -> Unit>>()
 
-    // ---------- мой список ----------
-    private fun prefs(ctx: Context) =
-        ctx.applicationContext.getSharedPreferences("rave_stickers", Context.MODE_PRIVATE)
+    class Item(val id: String, val url: String, val ts: Long)
 
-    fun list(ctx: Context): List<String> {
-        val s = prefs(ctx).getString("list", "") ?: ""
-        return if (s.isEmpty()) emptyList() else s.split("\n").filter { it.startsWith(MEDIA_PREFIX) }
-    }
+    @Volatile
+    var items: List<Item> = emptyList()
+        private set
 
-    private fun save(ctx: Context, l: List<String>) {
-        prefs(ctx).edit().putString("list", l.joinToString("\n")).apply()
-    }
+    // ---------- вид стикера ----------
+    fun isAnim(url: String): Boolean = url.startsWith(MEDIA_PREFIX + "sa/")
 
-    fun add(ctx: Context, url: String) {
-        val l = list(ctx).toMutableList()
-        if (!l.contains(url)) l.add(url)
-        save(ctx, l)
-    }
+    /** Первый кадр анимированного стикера (png рядом с webp). У обычных стикеров тот же адрес. */
+    fun posterOf(url: String): String =
+        if (isAnim(url) && url.endsWith(".webp")) url.substring(0, url.length - 5) + ".png" else url
 
-    fun remove(ctx: Context, url: String) {
-        save(ctx, list(ctx).filter { it != url })
-        mem.remove(url)
-        try {
-            File(cacheDir(), fileName(url)).delete()
-        } catch (e: Exception) {
+    /** Для чата: на Android 9+ играет анимация, на старых показываем кадр. */
+    fun chatUrl(url: String): String =
+        if (isAnim(url) && Build.VERSION.SDK_INT < 28) posterOf(url) else url
+
+    @Volatile
+    private var animLoader: ImageLoader? = null
+
+    /** Загрузчик Coil: для анимированных стикеров с системным декодером анимации. */
+    fun loaderFor(ctx: Context, url: String): ImageLoader {
+        val base = Coil.imageLoader(ctx)
+        if (!isAnim(url) || Build.VERSION.SDK_INT < 28 || !url.endsWith(".webp")) return base
+        var l = animLoader
+        if (l == null) {
+            l = base.newBuilder().components { add(ImageDecoderDecoder.Factory()) }.build()
+            animLoader = l
         }
+        return l!!
     }
 
-    // ---------- загрузка нового ----------
+    // ---------- Firebase ----------
+    private fun ref(uid: String) = Fb.db.getReference("stickers").child(uid)
+
+    fun idFor(url: String): String = sha1(url).substring(0, 20)
+
+    /** Следит за списком. Возвращает функцию, которая отключает слежение. */
+    fun listen(uid: String, cb: (List<Item>) -> Unit): () -> Unit {
+        val r = ref(uid)
+        val l = object : ValueEventListener {
+            override fun onDataChange(s: DataSnapshot) {
+                val out = ArrayList<Item>()
+                for (c in s.children) {
+                    val id = c.key ?: continue
+                    val u = c.child("url").value as? String ?: continue
+                    if (!u.startsWith(MEDIA_PREFIX)) continue
+                    out.add(Item(id, u, (c.child("ts").value as? Number)?.toLong() ?: 0L))
+                }
+                out.sortByDescending { it.ts }
+                items = out
+                cb(out)
+            }
+
+            override fun onCancelled(error: DatabaseError) {
+                cb(items)
+            }
+        }
+        r.addValueEventListener(l)
+        return { r.removeEventListener(l) }
+    }
+
+    fun save(uid: String, url: String) {
+        val m = hashMapOf<String, Any>(
+            "url" to url,
+            "ts" to ServerValue.TIMESTAMP,
+            "anim" to isAnim(url)
+        )
+        ref(uid).child(idFor(url)).setValue(m)
+    }
+
+    fun delete(uid: String, item: Item) {
+        ref(uid).child(item.id).removeValue()
+        mem.remove(item.url)
+        mem.remove(posterOf(item.url))
+    }
+
+    /** Стикеры, добавленные в прошлой версии (хранились на телефоне), переносим в Firebase. */
+    fun migrateLocal(ctx: Context, uid: String) {
+        val p = ctx.applicationContext.getSharedPreferences("rave_stickers", Context.MODE_PRIVATE)
+        val s = p.getString("list", "") ?: ""
+        if (s.isEmpty()) return
+        for (u in s.split("\n")) if (u.startsWith(MEDIA_PREFIX)) save(uid, u)
+        p.edit().remove("list").apply()
+    }
+
+    // ---------- загрузка нового из галереи ----------
     private fun scaled(src: Bitmap, side: Int): Bitmap {
         val m = maxOf(src.width, src.height)
         if (m <= side) return src
@@ -91,8 +158,8 @@ object Stickers {
         }
     }
 
-    /** Грузит в S3 и добавляет в мой список. done(url, ошибка) вызывается в главном потоке. */
-    fun addFrom(ctx: Context, uri: Uri, done: (String?, String?) -> Unit) {
+    /** Грузит в S3 и записывает в мой список. done(url, ошибка) вызывается в главном потоке. */
+    fun addFrom(ctx: Context, uid: String, uri: Uri, done: (String?, String?) -> Unit) {
         val app = ctx.applicationContext
         Thread {
             val bytes = try {
@@ -114,7 +181,7 @@ object Stickers {
                                 } catch (e: Exception) {
                                 }
                             }.start()
-                            add(app, url)
+                            save(uid, url)
                             done(url, null)
                         }
                     }
@@ -123,16 +190,18 @@ object Stickers {
         }.start()
     }
 
-    // ---------- показ ----------
+    // ---------- показ картинок в сетке ----------
     private fun cacheDir(): File =
         File(FirebaseApp.getInstance().applicationContext.cacheDir, "sticker_img").apply { mkdirs() }
 
-    private fun fileName(url: String): String {
-        val dg = MessageDigest.getInstance("SHA-1").digest(url.toByteArray(Charsets.UTF_8))
+    private fun sha1(s: String): String {
+        val dg = MessageDigest.getInstance("SHA-1").digest(s.toByteArray(Charsets.UTF_8))
         val sb = StringBuilder()
         for (x in dg) sb.append(String.format("%02x", x))
-        return sb.toString() + ".img"
+        return sb.toString()
     }
+
+    private fun fileName(url: String): String = sha1(url) + ".img"
 
     private fun httpGet(target: String): ByteArray? {
         return try {
@@ -183,7 +252,7 @@ object Stickers {
         return bmp
     }
 
-    /** cb вызывается в главном потоке (сразу, если картинка уже в памяти). */
+    /** Статичная картинка (для анимированных передавай posterOf). cb в главном потоке. */
     fun load(url: String, cb: (Bitmap?) -> Unit) {
         val hit = mem.get(url)
         if (hit != null) {

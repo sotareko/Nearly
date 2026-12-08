@@ -33,7 +33,7 @@ import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.firebase.database.ServerValue
 
-internal class StickerVH(val box: FrameLayout, val iv: ImageView) : RecyclerView.ViewHolder(box)
+internal class StickerVH(val box: FrameLayout, val iv: ImageView, val badge: TextView) : RecyclerView.ViewHolder(box)
 
 /**
  * Панель стикеров, выезжает снизу поверх чата (чат с полем ввода поднимается над ней).
@@ -60,7 +60,8 @@ internal class StickerPanel(private val a: WatchActivity) {
     private lateinit var delBtn: TextView
     private lateinit var hintTv: TextView
     private lateinit var emptyTv: TextView
-    private var selected: String? = null
+    private var selected: String? = null   // id выбранного стикера
+    private var unlisten: (() -> Unit)? = null
     private var uploading = false
     private val adapter = StickerAdapter()
 
@@ -187,17 +188,17 @@ internal class StickerPanel(private val a: WatchActivity) {
 
         delBtn.setOnClickListener {
             val s = selected
-            if (s == null) {
+            val item = if (s == null) null else Stickers.items.firstOrNull { it.id == s }
+            if (item == null) {
                 toast("Удерживай стикер, чтобы выбрать его")
             } else {
-                Stickers.remove(a, s)
+                Stickers.delete(a.uid, item)
                 selected = null
-                refresh()
             }
         }
         addBtn.setOnClickListener {
             if (uploading) return@setOnClickListener
-            if (Stickers.list(a).size >= Stickers.MAX) {
+            if (Stickers.items.size >= Stickers.MAX) {
                 toast("Можно не больше " + Stickers.MAX + " стикеров")
             } else {
                 pickImage()
@@ -207,9 +208,10 @@ internal class StickerPanel(private val a: WatchActivity) {
     }
 
     private fun refresh() {
-        val list = Stickers.list(a)
+        if (root == null) return
+        val list = Stickers.items
         val sel = selected
-        if (sel != null && !list.contains(sel)) selected = null
+        if (sel != null && list.none { it.id == sel }) selected = null
         adapter.items = list
         adapter.notifyDataSetChanged()
         emptyTv.visibility = if (list.isEmpty()) View.VISIBLE else View.GONE
@@ -218,13 +220,13 @@ internal class StickerPanel(private val a: WatchActivity) {
         delBtn.setTextColor(if (selected != null) red else dim)
     }
 
-    private fun toggleSelect(url: String) {
-        selected = if (selected == url) null else url
+    private fun toggleSelect(id: String) {
+        selected = if (selected == id) null else id
         refresh()
     }
 
-    private fun onTap(url: String) {
-        if (selected != null) toggleSelect(url) else send(url)
+    private fun onTap(item: Stickers.Item) {
+        if (selected != null) toggleSelect(item.id) else send(item.url)
     }
 
     private fun send(url: String) {
@@ -260,14 +262,12 @@ internal class StickerPanel(private val a: WatchActivity) {
         uploading = true
         addBtn.text = "Загрузка…"
         addBtn.alpha = 0.6f
-        Stickers.addFrom(a, uri) { url, err ->
+        Stickers.addFrom(a, a.uid, uri) { url, err ->
             uploading = false
             addBtn.text = "Добавить"
             addBtn.alpha = 1f
             if (url == null) {
                 toast("Не получилось добавить: " + (err ?: "ошибка"))
-            } else {
-                refresh()
             }
         }
     }
@@ -309,7 +309,7 @@ internal class StickerPanel(private val a: WatchActivity) {
     }
 
     private fun show() {
-        if (shown || a.isFinishing || a.isDestroyed) return
+        if (shown || a.isFinishing || a.isDestroyed || a.uid.isEmpty()) return
         val host = b.chatHost ?: return
         val ph = minOf(dp(320), maxOf(dp(170), (host.height * 0.62f).toInt()))
         panelH = ph
@@ -329,6 +329,9 @@ internal class StickerPanel(private val a: WatchActivity) {
         stickToBottom = a.wChat.isNearBottom()
         anim?.cancel()
         selected = null
+        Stickers.migrateLocal(a, a.uid)
+        unlisten?.invoke()
+        unlisten = Stickers.listen(a.uid) { refresh() }
         refresh()
         progress = 0f
         r.translationY = ph.toFloat()
@@ -345,6 +348,8 @@ internal class StickerPanel(private val a: WatchActivity) {
         if (!shown) return
         shown = false
         backCb.isEnabled = false
+        unlisten?.invoke()
+        unlisten = null
         val vto = b.chatHost?.viewTreeObserver
         if (vto != null && vto.isAlive) vto.removeOnGlobalLayoutListener(imeListener)
         if (animate) {
@@ -392,7 +397,7 @@ internal class StickerPanel(private val a: WatchActivity) {
 
     // ---------- сетка ----------
     private inner class StickerAdapter : RecyclerView.Adapter<StickerVH>() {
-        var items: List<String> = emptyList()
+        var items: List<Stickers.Item> = emptyList()
 
         override fun getItemCount(): Int = items.size
 
@@ -403,28 +408,43 @@ internal class StickerPanel(private val a: WatchActivity) {
             iv.scaleType = ImageView.ScaleType.FIT_CENTER
             iv.setPadding(dp(6), dp(6), dp(6), dp(6))
             box.addView(iv, FrameLayout.LayoutParams(MATCH, MATCH))
+            val badge = TextView(a)
+            badge.text = "▶"
+            badge.setTextColor(0xFFFFFFFF.toInt())
+            badge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9f)
+            badge.gravity = Gravity.CENTER
+            val bgb = GradientDrawable()
+            bgb.setColor(0x99000000.toInt())
+            bgb.cornerRadius = 8 * d
+            badge.background = bgb
+            val blp = FrameLayout.LayoutParams(dp(16), dp(16), Gravity.BOTTOM or Gravity.END)
+            blp.rightMargin = dp(4)
+            blp.bottomMargin = dp(4)
+            box.addView(badge, blp)
             box.isClickable = true
             box.isFocusable = true
-            return StickerVH(box, iv)
+            return StickerVH(box, iv, badge)
         }
 
         override fun onBindViewHolder(h: StickerVH, position: Int) {
-            val url = items[position]
+            val item = items[position]
+            val url = Stickers.posterOf(item.url)
             h.iv.setImageDrawable(null)
             h.iv.tag = url
+            h.badge.visibility = if (Stickers.isAnim(item.url)) View.VISIBLE else View.GONE
             Stickers.load(url) { bmp ->
                 if (bmp != null && h.iv.tag == url) h.iv.setImageBitmap(bmp)
             }
-            if (url == selected) {
+            if (item.id == selected) {
                 h.box.background = shape(accentSoft, accent, 12f)
             } else if (bgRes != 0) {
                 h.box.setBackgroundResource(bgRes)
             } else {
                 h.box.background = null
             }
-            h.box.setOnClickListener { onTap(url) }
+            h.box.setOnClickListener { onTap(item) }
             h.box.setOnLongClickListener {
-                toggleSelect(url)
+                toggleSelect(item.id)
                 true
             }
         }
