@@ -205,10 +205,12 @@ class WatchActivity : BaseActivity() {
         if (wMedia.cropOverlay != null) {
             wMedia.cropOverlay?.dismiss()
             wMedia.cropOverlay = null
+        } else if (wMedia.stickerPanel?.isOpen() == true) {
+            wMedia.stickerPanel?.hide(true)
         } else if (wPlayer.isFullscreen) {
             wPlayer.changeFullscreen(false)
         } else {
-            leaveRoom()
+            confirmLeave()
         }
     }
     @Suppress("DEPRECATION")
@@ -300,6 +302,18 @@ class WatchActivity : BaseActivity() {
             Fb.room(roomId).child("presence").child(uid).removeValue()
         }
         wPlayer.destroyPlayer()
+    }
+    private var leaveDlg: android.app.Dialog? = null
+    private fun confirmLeave() {
+        if (isFinishing || isDestroyed) return
+        if (leaveDlg?.isShowing == true) return
+        leaveDlg = NearlyDialog.show(
+            this, "Выйти из комнаты?", null, null,
+            listOf(
+                NearlyDialog.Action(getString(R.string.cancel)),
+                NearlyDialog.Action(getString(R.string.leave)) { leaveRoom() }
+            )
+        )
     }
     private fun leaveRoom() {
         wVoice.leave()

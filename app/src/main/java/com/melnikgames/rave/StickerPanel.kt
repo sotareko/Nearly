@@ -299,6 +299,8 @@ internal class StickerPanel(private val a: WatchActivity) {
     }
 
     // ---------- показ и скрытие ----------
+    fun isOpen(): Boolean = shown
+
     fun toggle() {
         if (shown) hide(true) else show()
     }
