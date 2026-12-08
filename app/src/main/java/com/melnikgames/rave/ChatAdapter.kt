@@ -44,6 +44,60 @@ class ChatAdapter(
     var onQuoteClick: ((String) -> Unit)? = null
     var onReport: ((ChatMessage) -> Unit)? = null
     var onAvatar: ((ChatMessage) -> Unit)? = null
+    // ---------- звезда: добавить стикер из чата себе / убрать свой ----------
+    private var stickersUnlisten: (() -> Unit)? = null
+    private var stickersLoaded = false
+    private var stickersUid = ""
+    private fun ensureStickerWatch() {
+        val uid = myUid()
+        if (uid.isEmpty()) return
+        if (stickersUnlisten != null && stickersUid == uid) return
+        stickersUnlisten?.invoke()
+        stickersUid = uid
+        stickersLoaded = false
+        stickersUnlisten = Stickers.listen(uid) {
+            stickersLoaded = true
+            for (i in items.indices) {
+                if (items[i].stickerUrl != null) notifyItemChanged(i, PAYLOAD_REACTIONS)
+            }
+        }
+    }
+    private fun toggleMySticker(ctx: Context, url: String) {
+        val uid = myUid()
+        if (uid.isEmpty()) return
+        val cur = Stickers.items.firstOrNull { it.url == url }
+        val msg: String
+        if (cur != null) {
+            Stickers.delete(uid, cur)
+            msg = "Стикер убран из твоих"
+        } else if (Stickers.items.size >= Stickers.MAX) {
+            msg = "Можно не больше " + Stickers.MAX + " стикеров"
+        } else {
+            Stickers.save(uid, url)
+            msg = "Стикер добавлен"
+        }
+        android.widget.Toast.makeText(ctx, msg, android.widget.Toast.LENGTH_SHORT).show()
+    }
+    private fun addStarChip(box: ReactionsLayout, ctx: Context, m: ChatMessage, h: Int) {
+        val url = m.stickerUrl ?: return
+        if (!url.startsWith(Stickers.MEDIA_PREFIX)) return
+        ensureStickerWatch()
+        if (!stickersLoaded) return
+        val have = Stickers.items.any { it.url == url }
+        val d = ctx.resources.displayMetrics.density
+        val star = makeChip(ctx, "", h, 0xFFFFFFFF.toInt(), true)
+        star.foreground = StarDrawable(ContextCompat.getColor(ctx, R.color.nm_text), 1.8f * d, 7.5f * d, have)
+        star.contentDescription = if (have) "Убрать стикер из моих" else "Добавить стикер себе"
+        star.setOnClickListener {
+            star.animate().cancel()
+            star.scaleX = 0.7f
+            star.scaleY = 0.7f
+            star.animate().scaleX(1f).scaleY(1f).setDuration(280)
+                .setInterpolator(OvershootInterpolator(3f)).start()
+            toggleMySticker(ctx, url)
+        }
+        box.addView(star, ViewGroup.LayoutParams(h, h))
+    }
     companion object {
     private val REACTIONS = arrayOf(
         "❤️", "💞", "💘", "❤️‍🔥", "💋", "🩵", "💜",
@@ -92,6 +146,8 @@ class ChatAdapter(
     }
     override fun onDetachedFromRecyclerView(recyclerView: RecyclerView) {
         if (recycler === recyclerView) recycler = null
+        stickersUnlisten?.invoke()
+        stickersUnlisten = null
     }
     fun getItem(position: Int): ChatMessage? = items.getOrNull(position)
     fun indexOf(id: String): Int = if (id.isEmpty()) -1 else items.indexOfFirst { it.id == id }
@@ -553,6 +609,7 @@ class ChatAdapter(
             showPicker(ctx, m.id)
         }
         box.addView(plus, ViewGroup.LayoutParams(h, h))
+        addStarChip(box, ctx, m, h)
     }
     private fun pop(v: View) {
         v.post {
