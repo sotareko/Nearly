@@ -8,6 +8,8 @@ import android.view.ViewGroup
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebView
+import android.webkit.ConsoleMessage
+import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import androidx.media3.common.C
 import androidx.media3.common.PlaybackParameters
@@ -60,7 +62,18 @@ internal class YtExoPlayer(
         w.settings.domStorageEnabled = true
         w.settings.mediaPlaybackRequiresUserGesture = false
         w.setBackgroundColor(Color.BLACK)
-        w.webChromeClient = WebChromeClient()
+        w.webChromeClient = object : WebChromeClient() {
+            override fun onConsoleMessage(m: ConsoleMessage): Boolean {
+                if (m.messageLevel() == ConsoleMessage.MessageLevel.ERROR) lastErr = m.message().take(90)
+                return true
+            }
+        }
+        w.webViewClient = object : WebViewClient() {
+            @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
+            override fun onReceivedError(view: WebView, errorCode: Int, description: String, failingUrl: String) {
+                lastErr = description + " (" + android.net.Uri.parse(failingUrl).host + ")"
+            }
+        }
         w.addJavascriptInterface(YtBridge(this), "App")
         box.addView(w, 0, FrameLayout.LayoutParams(-1, -1))
         web = w
@@ -81,7 +94,23 @@ function play(){if(p)p.playVideo();}
 function pause(){if(p)p.pauseVideo();}
 function seek(ms){if(p)p.seekTo(ms/1000,true);}
 </script></body></html>"""
-        w.loadDataWithBaseURL("https://nearly-app.web.app", html, "text/html", "utf-8", null)
+        lastHtml = html
+        load()
+    }
+
+    private var lastHtml = ""
+    private var lastErr = ""
+    private var tries = 0
+
+    private fun load() {
+        val w = web ?: return
+        tries++
+        w.loadDataWithBaseURL("https://nearly-app.web.app", lastHtml, "text/html", "utf-8", null)
+        w.postDelayed({
+            if (released || ready) return@postDelayed
+            if (tries < 3) load()
+            else a.wToast("Плеер YouTube не отвечает: " + lastErr.ifEmpty { "нет ответа от youtube.com" })
+        }, 9000L)
     }
 
     private fun js(s: String) {
