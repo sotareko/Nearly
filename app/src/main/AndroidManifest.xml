@@ -123,5 +123,6 @@
             android:exported="false"
             android:foregroundServiceType="dataSync" />
         <activity android:name=".YouTubeActivity" android:exported="false" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden" />
+        <activity android:name=".YouTubeSearchActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
     </application>
 </manifest>
