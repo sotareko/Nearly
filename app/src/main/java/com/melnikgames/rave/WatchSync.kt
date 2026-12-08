@@ -208,6 +208,10 @@ internal class WatchSync(private val a: WatchActivity) {
         val expected = expectedPosition(s, p)
         val diff = expected - p.currentPosition   // > 0: отстаю, < 0: убежал
         val absDiff = Math.abs(diff)
+        if (a.video.uri.startsWith("yt:") && absDiff >= 1200L && absDiff <= DRIFT_HARD_MS) {
+            hardSync(p, expected)
+            return
+        }
         when {
             absDiff < DRIFT_SOFT_MS -> resetSpeed()
             absDiff <= DRIFT_HARD_MS -> {

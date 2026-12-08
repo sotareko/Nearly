@@ -79,6 +79,10 @@ internal class WatchPlayer(private val a: WatchActivity) {
         })
     }
     fun createPlayer() {
+        if (a.video.uri.startsWith("yt:")) {
+            createYtPlayer()
+            return
+        }
         val p = ExoPlayer.Builder(a).build()
         a.wSync.onPlayerCreated()
         p.addListener(object : Player.Listener {
@@ -102,6 +106,13 @@ internal class WatchPlayer(private val a: WatchActivity) {
         p.setMediaItem(MediaItem.fromUri(Uri.parse(a.video.uri)))
         p.playWhenReady = false
         p.prepare()
+        player = p
+    }
+    private fun createYtPlayer() {
+        val p = YtExoPlayer(a, ExoPlayer.Builder(a).build(), a.video.uri.removePrefix("yt:"))
+        a.wSync.onPlayerCreated()
+        b.playerView.alpha = 0f
+        p.attachTo(b.playerContainer)
         player = p
     }
     fun destroyPlayer() {

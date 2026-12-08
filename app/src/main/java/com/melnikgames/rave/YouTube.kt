@@ -273,6 +273,7 @@ object YouTube {
                     val data = hashMapOf<String, Any>(
                         "meta" to hashMapOf<String, Any>(
                             "mode" to "yt", "ytId" to h.id, "videoHash" to "yt",
+                            "ytKey" to key(a),
                             "videoName" to h.title.take(250), "durationMs" to 0L,
                             "createdBy" to uid, "createdAt" to ServerValue.TIMESTAMP
                         ),
@@ -299,8 +300,9 @@ object YouTube {
     fun open(a: Activity, code: String, videoId: String, title: String = "") {
         if (!Regex("[A-Za-z0-9_-]{11}").matches(videoId)) return
         a.startActivity(
-            Intent(a, YouTubeActivity::class.java)
-                .putExtra("room", code).putExtra("video", videoId).putExtra("title", title)
+            Intent(a, WatchActivity::class.java)
+                .putExtra("v_uri", "yt:" + videoId).putExtra("v_name", title.ifEmpty { "YouTube" })
+                .putExtra("v_size", 0L).putExtra("v_dur", 0L).putExtra("v_cloud", false).putExtra("room", code)
         )
     }
 }
@@ -605,239 +607,13 @@ class YouTubeSearchActivity : AppCompatActivity() {
     }
 }
 
+// Старый вход: перенаправляет в обычную комнату
 class YouTubeActivity : AppCompatActivity() {
-    private lateinit var web: WebView
-    private lateinit var top: View
-    private lateinit var info: View
-    private lateinit var titleView: TextView
-    private lateinit var membersView: TextView
-    private var code = ""
-    private var uid = ""
-    private var ready = false
-    private var offset = 0L
-    private var last: DataSnapshot? = null
-
-    private val offsetRef = Fb.db.getReference(".info/serverTimeOffset")
-    private val offsetListener = object : ValueEventListener {
-        override fun onDataChange(s: DataSnapshot) {
-            offset = (s.value as? Number)?.toLong() ?: 0L
-        }
-        override fun onCancelled(e: DatabaseError) {}
-    }
-    private val stateListener = object : ValueEventListener {
-        override fun onDataChange(s: DataSnapshot) {
-            val first = last == null
-            last = s
-            if (first || s.child("updatedBy").value != uid) apply()
-        }
-        override fun onCancelled(e: DatabaseError) {
-            say("Нет доступа к комнате")
-        }
-    }
-    private val membersListener = object : ValueEventListener {
-        override fun onDataChange(s: DataSnapshot) {
-            val n = s.childrenCount
-            membersView.text = if (n <= 1L) "Пока ты один в комнате" else "Сейчас в комнате: $n"
-        }
-        override fun onCancelled(e: DatabaseError) {}
-    }
-
-    @SuppressLint("SetJavaScriptEnabled", "AddJavascriptInterface")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        code = intent.getStringExtra("room") ?: ""
+        val code = intent.getStringExtra("room") ?: ""
         val video = intent.getStringExtra("video") ?: ""
-        if (!Fb.isValidCode(code)) {
-            finish()
-            return
-        }
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        val text = ContextCompat.getColor(this, R.color.nm_text)
-        val box = LinearLayout(this)
-        box.orientation = LinearLayout.VERTICAL
-        box.setBackgroundColor(YT_BG)
-        box.fitsSystemWindows = true
-
-        val bar = LinearLayout(this)
-        bar.orientation = LinearLayout.HORIZONTAL
-        bar.gravity = Gravity.CENTER_VERTICAL
-        bar.setPadding(ytDp(4), ytDp(4), ytDp(16), ytDp(4))
-        val back = TextView(this)
-        back.text = "←"
-        back.textSize = 24f
-        back.setTextColor(text)
-        back.contentDescription = "Назад"
-        back.gravity = Gravity.CENTER
-        back.setOnClickListener { finish() }
-        bar.addView(back, LinearLayout.LayoutParams(ytDp(48), ytDp(48)))
-        val bt = TextView(this)
-        bt.text = "Комната YouTube"
-        bt.textSize = 17f
-        bt.typeface = Typeface.DEFAULT_BOLD
-        bt.setTextColor(text)
-        bar.addView(bt)
-        top = bar
-        box.addView(bar)
-
-        web = WebView(this)
-        web.settings.javaScriptEnabled = true
-        web.settings.domStorageEnabled = true
-        web.settings.mediaPlaybackRequiresUserGesture = false
-        web.setBackgroundColor(0xFF000000.toInt())
-        web.webChromeClient = WebChromeClient()
-        web.addJavascriptInterface(this, "App")
-        box.addView(web, LinearLayout.LayoutParams(-1, ytDp(220)))
-
-        val inf = LinearLayout(this)
-        inf.orientation = LinearLayout.VERTICAL
-        inf.setPadding(ytDp(20), ytDp(20), ytDp(20), ytDp(20))
-        titleView = TextView(this)
-        titleView.text = intent.getStringExtra("title") ?: ""
-        titleView.textSize = 18f
-        titleView.typeface = Typeface.DEFAULT_BOLD
-        titleView.maxLines = 3
-        titleView.ellipsize = TextUtils.TruncateAt.END
-        titleView.setTextColor(text)
-        inf.addView(titleView)
-        membersView = TextView(this)
-        membersView.textSize = 14f
-        membersView.setTextColor(YT_SUB)
-        membersView.setPadding(0, ytDp(6), 0, ytDp(20))
-        inf.addView(membersView)
-
-        val card = LinearLayout(this)
-        card.orientation = LinearLayout.VERTICAL
-        card.setPadding(ytDp(20), ytDp(16), ytDp(20), ytDp(16))
-        card.background = ytRound(YT_CARD, 20, YT_LINE)
-        val lab = TextView(this)
-        lab.text = "Код комнаты · нажми, чтобы скопировать"
-        lab.textSize = 13f
-        lab.setTextColor(YT_SUB)
-        card.addView(lab)
-        val cv = TextView(this)
-        cv.text = code
-        cv.textSize = 30f
-        cv.typeface = Typeface.DEFAULT_BOLD
-        cv.letterSpacing = 0.2f
-        cv.setTextColor(text)
-        cv.setPadding(0, ytDp(4), 0, ytDp(4))
-        card.addView(cv)
-        card.setOnClickListener {
-            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            cm.setPrimaryClip(ClipData.newPlainText("Nearly", code))
-            say("Код скопирован")
-        }
-        inf.addView(card)
-        val share = ytPill("Поделиться кодом", true) {
-            val i = Intent(Intent.ACTION_SEND).setType("text/plain")
-                .putExtra(Intent.EXTRA_TEXT, "Заходи в мою комнату в Nearly: $code")
-            startActivity(Intent.createChooser(i, null))
-        }
-        val sl = LinearLayout.LayoutParams(-1, -2)
-        sl.topMargin = ytDp(14)
-        inf.addView(share, sl)
-        info = inf
-        box.addView(inf)
-        setContentView(box)
-        layoutPlayer()
-
-        if (titleView.text.isEmpty()) {
-            Fb.room(code).child("meta").child("videoName").get().addOnSuccessListener {
-                titleView.text = (it.value as? String) ?: ""
-            }
-        }
-
-        val html = """<html><body style="margin:0;background:#000"><div id="p"></div>
-<script src="https://www.youtube.com/iframe_api"></script><script>
-var p,mute=Date.now()+4000,lt=0,lw=Date.now();
-function send(play){if(Date.now()>mute)App.changed(p.getCurrentTime(),play);}
-function onYouTubeIframeAPIReady(){p=new YT.Player('p',{width:'100%',height:'100%',videoId:'$video',
-playerVars:{playsinline:1,fs:0,rel:0},events:{onReady:function(){App.ready();setInterval(tick,500);},
-onError:function(e){App.fail(e.data);},
-onStateChange:function(e){if(e.data==1)send(true);if(e.data==2)send(false);}}});}
-function tick(){var t=p.getCurrentTime(),w=Date.now(),s=p.getPlayerState();
-var exp=lt+(s==1?(w-lw)/1000:0);if(Math.abs(t-exp)>2&&(s==1||s==2))send(s==1);lt=t;lw=w;}
-function sync(t,play){mute=Date.now()+1500;if(Math.abs(p.getCurrentTime()-t)>1.5)p.seekTo(t,true);
-if(play)p.playVideo();else if(p.getPlayerState()==1||p.getPlayerState()==3||t>0)p.pauseVideo();lt=t;lw=Date.now();}
-</script></body></html>"""
-        web.loadDataWithBaseURL("https://nearly-app.web.app", html, "text/html", "utf-8", null)
-        Fb.withUid({ id ->
-            if (!isDestroyed) {
-                uid = id
-                val me = Fb.room(code).child("members").child(id)
-                me.setValue(ServerValue.TIMESTAMP)
-                me.onDisconnect().removeValue()
-                offsetRef.addValueEventListener(offsetListener)
-                Fb.room(code).child("state").addValueEventListener(stateListener)
-                Fb.room(code).child("members").addValueEventListener(membersListener)
-            }
-        }, { _ -> say("Нужно войти в аккаунт") })
-    }
-
-    private fun layoutPlayer() {
-        val land = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-        top.visibility = if (land) View.GONE else View.VISIBLE
-        info.visibility = if (land) View.GONE else View.VISIBLE
-        web.layoutParams = if (land) LinearLayout.LayoutParams(-1, 0, 1f)
-        else LinearLayout.LayoutParams(-1, resources.displayMetrics.widthPixels * 9 / 16)
-    }
-
-    override fun onConfigurationChanged(newConfig: Configuration) {
-        super.onConfigurationChanged(newConfig)
-        if (::web.isInitialized) layoutPlayer()
-    }
-
-    private fun apply() {
-        val s = last ?: return
-        if (!ready) return
-        val play = s.child("isPlaying").value == true
-        var pos = (s.child("positionMs").value as? Number)?.toLong() ?: 0L
-        val at = (s.child("updatedAt").value as? Number)?.toLong() ?: 0L
-        if (play && at > 0L) pos += (System.currentTimeMillis() + offset - at).coerceAtLeast(0L)
-        web.evaluateJavascript("sync(${pos / 1000.0},$play)", null)
-    }
-
-    @JavascriptInterface
-    fun ready() = runOnUiThread {
-        ready = true
-        apply()
-    }
-
-    @JavascriptInterface
-    fun fail(c: Int) = runOnUiThread {
-        say(if (c == 101 || c == 150 || c == 153) "Автор запретил показ этого видео вне YouTube. Выбери другое" else "Видео не воспроизводится (ошибка $c)")
-    }
-
-    @JavascriptInterface
-    fun changed(seconds: Double, play: Boolean) = runOnUiThread {
-        if (uid.isNotEmpty() && last != null) {
-            Fb.room(code).child("state").setValue(
-                hashMapOf<String, Any>(
-                    "positionMs" to (seconds * 1000).toLong(), "isPlaying" to play,
-                    "updatedAt" to ServerValue.TIMESTAMP, "updatedBy" to uid
-                )
-            )
-        }
-    }
-
-    override fun onStop() {
-        if (ready) web.evaluateJavascript("mute=Infinity;p.pauseVideo()", null)
-        super.onStop()
-    }
-
-    override fun onStart() {
-        super.onStart()
-        if (::web.isInitialized) apply()
-    }
-
-    override fun onDestroy() {
-        if (::web.isInitialized) {
-            offsetRef.removeEventListener(offsetListener)
-            Fb.room(code).child("state").removeEventListener(stateListener)
-            Fb.room(code).child("members").removeEventListener(membersListener)
-            if (isFinishing && uid.isNotEmpty()) Fb.room(code).child("members").child(uid).removeValue()
-            web.destroy()
-        }
-        super.onDestroy()
+        if (Fb.isValidCode(code)) YouTube.open(this, code, video, intent.getStringExtra("title") ?: "")
+        finish()
     }
 }
