@@ -167,8 +167,8 @@ object UserCard {
         root.addView(presTv, plp)
         val aboutTv = AboutUi.view(a, Gravity.START)
         val ablp = LinearLayout.LayoutParams(MATCH, WRAP)
-        ablp.leftMargin = (24 * d).toInt()
-        ablp.rightMargin = (24 * d).toInt()
+        ablp.leftMargin = (20 * d).toInt()
+        ablp.rightMargin = (20 * d).toInt()
         ablp.topMargin = (12 * d).toInt()
         root.addView(aboutTv, ablp)
 

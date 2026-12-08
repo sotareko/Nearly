@@ -154,6 +154,13 @@ class MainActivity : BaseActivity() {
         b.layoutProfile.setOnClickListener(openProfile)
         b.tutorialCard.setOnClickListener { openScreen(Intent(this, TutorialActivity::class.java), R.anim.rave_fade_in, R.anim.rave_fade_out) }
         b.tutorialCard.pressScale(0.97f)
+        b.btnBot.setOnClickListener {
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://t.me/NearlyAgent")))
+            } catch (e: Exception) {
+            }
+        }
+        b.btnBot.pressScale(0.9f)
         b.btnWeb.setOnClickListener {
             try {
                 startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://nearly-app.web.app")))

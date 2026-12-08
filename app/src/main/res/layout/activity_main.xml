@@ -731,6 +731,24 @@
                         android:textSize="14sp" />
 
                     <FrameLayout
+                        android:id="@+id/btnBot"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:clickable="true"
+                        android:contentDescription="t.me/NearlyAgent"
+                        android:focusable="true">
+
+                        <ImageView
+                            android:layout_width="24dp"
+                            android:layout_height="24dp"
+                            android:layout_gravity="center"
+                            android:importantForAccessibility="no"
+                            android:src="@drawable/ic_bot"
+                            android:tint="@color/nm_text_dim" />
+                    </FrameLayout>
+
+                    <FrameLayout
                         android:id="@+id/btnWeb"
                         android:layout_width="48dp"
                         android:layout_height="48dp"

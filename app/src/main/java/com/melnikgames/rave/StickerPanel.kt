@@ -153,6 +153,19 @@ internal class StickerPanel(private val a: WatchActivity) {
         alp.rightMargin = dp(6)
         head.addView(addBtn, alp)
         head.addView(delBtn, LinearLayout.LayoutParams(WRAP, WRAP))
+        val bot = ImageButton(a)
+        bot.setImageResource(R.drawable.ic_bot)
+        bot.imageTintList = ColorStateList.valueOf(dim)
+        if (bgRes != 0) bot.setBackgroundResource(bgRes) else bot.background = null
+        bot.contentDescription = "Бот Nearly"
+        bot.setOnClickListener {
+            try {
+                a.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://t.me/NearlyAgent")))
+            } catch (e: Exception) {
+                toast("Не удалось открыть Telegram")
+            }
+        }
+        head.addView(bot, LinearLayout.LayoutParams(dp(40), dp(40)))
         val close = ImageButton(a)
         close.setImageResource(R.drawable.ic_close)
         if (bgRes != 0) close.setBackgroundResource(bgRes) else close.background = null

@@ -59,6 +59,10 @@ class ProfileActivity : BaseActivity() {
         if (intent.getStringExtra(EXTRA_UID) == null) b.cardBanner.alpha = 0f
         b.recyclerPartners.layoutManager = LinearLayoutManager(this)
         b.recyclerPartners.adapter = adapter
+        if (intent.getStringExtra(EXTRA_UID) == null) {
+            setupStatusRow()
+            AboutUi.bindMine(this, b.cardName)
+        }
         if (savedInstanceState == null) {
             val content = b.profileContent
             val dy = 24f * resources.displayMetrics.density
@@ -138,8 +142,6 @@ class ProfileActivity : BaseActivity() {
         CharCounter.attach(b.layoutName, b.inputName, 20)
         b.btnChangeAvatar.setOnClickListener { pickAvatar() }
         b.btnChangeBanner.setOnClickListener { pickBanner() }
-        if (isMine) setupStatusRow()
-        if (isMine) AboutUi.bindMine(this, b.txtProfileName)
         if (isMine) {
             b.imgBanner.setOnClickListener { pickBanner() }
             b.imgAvatar.setOnClickListener { pickAvatar() }
@@ -226,7 +228,7 @@ class ProfileActivity : BaseActivity() {
             if (isDestroyed) return@get
             b.inputName.setText(prof.name)
             if (prof.name.isNotEmpty()) AdminCrown.set(b.txtProfileName, prof.name, uid)
-            AboutUi.show(AboutUi.under(b.txtProfileName), prof.about)
+            AboutUi.show(AboutUi.under(b.cardName), prof.about)
             if (prof.avatar != null) {
                 b.imgAvatar.setImageDrawable(Avatars.circle(this, prof.avatar))
             } else {
