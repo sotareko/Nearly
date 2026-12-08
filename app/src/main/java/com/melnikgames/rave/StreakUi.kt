@@ -150,7 +150,7 @@ object StreakUi {
         val loading = !StreakStore.isLoaded()
         h.flameBox.removeAllViews()
         h.flameBox.addView(
-            fire(a, 52, anyAlive, true, FlameView.rankOf(top)).apply {
+            fire(a, 52, anyAlive, false, FlameView.rankOf(top)).apply {
                 layoutParams = FrameLayout.LayoutParams(MATCH, MATCH)
             }
         )

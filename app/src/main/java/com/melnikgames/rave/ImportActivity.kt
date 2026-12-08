@@ -28,6 +28,7 @@ class ImportActivity : BaseActivity() {
         b.btnBack.setOnClickListener { finish() }
         b.btnPick.setOnClickListener { pick() }
         b.cardPick.setOnClickListener { pick() }
+        YouTube.addButton(this, b.cardPick)
         b.btnNext.setOnClickListener {
             video?.let { v ->
                 openScreen(Intent(this, CreateRoomActivity::class.java).putVideo(v))

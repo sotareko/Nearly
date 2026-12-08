@@ -898,6 +898,10 @@ class JoinActivity : BaseActivity() {
                             store.removeRecentRoom(code)
                             renderRecentRooms()
                         } else {
+                            if (snap.str("mode") == "yt") {
+                                YouTube.open(this@JoinActivity, code, snap.str("ytId"))
+                                return@valueListener
+                            }
                             val m = RoomMeta(
                                 snap.str("videoHash"),
                                 snap.str("videoName"),
