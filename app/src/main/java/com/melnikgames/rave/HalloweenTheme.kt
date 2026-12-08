@@ -194,8 +194,9 @@ private class HwController(
 
     fun start() {
         val on = HalloweenTheme.isOn(ctx)
-        addToggle(on)
+        
         if (on) apply(true, false)
+        watch()
     }
 
     private fun addToggle(initial: Boolean) {
@@ -240,10 +241,34 @@ private class HwController(
         ThemeLink.addRow(hero, row, d)
     }
 
+    private var shown = false
+
+    /** Тему переключают в профиле: следим за настройкой и обновляем главный экран на лету. */
+    private fun watch() {
+        val p = ctx.getSharedPreferences("nearly_theme", Context.MODE_PRIVATE)
+        val l = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == "halloween_on") {
+                val want = HalloweenTheme.isOn(ctx)
+                if (want != shown) apply(want, false)
+            }
+        }
+        p.registerOnSharedPreferenceChangeListener(l)
+        root.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) {
+                p.registerOnSharedPreferenceChangeListener(l)
+            }
+
+            override fun onViewDetachedFromWindow(v: View) {
+                p.unregisterOnSharedPreferenceChangeListener(l)
+            }
+        })
+    }
+
     private fun grad(start: Int, end: Int): Drawable =
         GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(start, end)).apply { cornerRadius = 24f * d }
 
     private fun apply(on: Boolean, animate: Boolean) {
+        shown = on
         if (on) {
             if (!captured) {
                 captured = true

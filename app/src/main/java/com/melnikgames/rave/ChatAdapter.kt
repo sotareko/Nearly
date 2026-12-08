@@ -43,6 +43,7 @@ class ChatAdapter(
 ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
     var onQuoteClick: ((String) -> Unit)? = null
     var onReport: ((ChatMessage) -> Unit)? = null
+    var onAvatar: ((ChatMessage) -> Unit)? = null
     companion object {
     private val REACTIONS = arrayOf(
         "❤️", "💞", "💘", "❤️‍🔥", "💋", "🩵", "💜",
@@ -295,6 +296,20 @@ class ChatAdapter(
         when (holder) {
             is InHolder -> {
                 Avatars.bind(holder.b.imgAvatar, m.uid, m.name)
+                holder.b.imgAvatar.setOnClickListener { if (m.id.isNotEmpty() && !m.system && m.uid.isNotEmpty()) onAvatar?.invoke(m) }
+                holder.b.imgAvatar.animate().cancel()
+                holder.b.imgAvatar.scaleX = 1f
+                holder.b.imgAvatar.scaleY = 1f
+                holder.b.imgAvatar.setOnTouchListener { v, ev ->
+                    if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
+                        v.animate().cancel()
+                        v.animate().scaleX(0.84f).scaleY(0.84f).setDuration(90).start()
+                    } else if (ev.actionMasked == MotionEvent.ACTION_UP || ev.actionMasked == MotionEvent.ACTION_CANCEL) {
+                        v.animate().cancel()
+                        v.animate().scaleX(1f).scaleY(1f).setDuration(160).setInterpolator(OvershootInterpolator(2f)).start()
+                    }
+                    false
+                }
                 AdminCrown.set(holder.b.txtName, m.name, m.uid)
                 bindContent(holder.b.txtText, holder.b.imgSticker, m)
                 bindReply(
@@ -360,6 +375,14 @@ class ChatAdapter(
         v.btnReport.setOnClickListener { onReport?.invoke(m) }
     }
     private fun showPicker(ctx: Context, id: String) {
+        val act = ctx as? android.app.Activity
+        if (act == null) {
+            showPickerLegacy(ctx, id)
+            return
+        }
+        ReactionPicker.show(act, REACTIONS.toList()) { e -> onReact(id, e) }
+    }
+    private fun showPickerLegacy(ctx: Context, id: String) {
         val density = ctx.resources.displayMetrics.density
         val pad = (16 * density).toInt()
         val cell = (44 * density).toInt()
@@ -504,7 +527,9 @@ class ChatAdapter(
         for (en in sorted) {
             val e = en.key
             val c = en.value
-            val chip = makeChip(ctx, "$e $c", h, emojiColor(e), false)
+            val custom = CustomReactions.isCustom(e)
+            val chip = makeChip(ctx, if (custom) c.toString() else "$e $c", h, if (custom) 0xFFB8B8C8.toInt() else emojiColor(e), false)
+            if (custom) CustomReactions.attach(chip, e, (18 * d).toInt())
             chip.setOnClickListener { onReact(m.id, e) }
             box.addView(chip, ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, h))
             if (prev != null && prev[e] != c) pop(chip)
@@ -525,7 +550,7 @@ class ChatAdapter(
                         .start()
                 }
                 .start()
-            plus.postDelayed({ showPicker(ctx, m.id) }, 140)
+            showPicker(ctx, m.id)
         }
         box.addView(plus, ViewGroup.LayoutParams(h, h))
     }
@@ -587,7 +612,7 @@ class ChatAdapter(
         img.isClickable = false
         txt.setOnClickListener(null)
         txt.isClickable = false
-        val url = m.photoUrl ?: m.stickerUrl
+        val url = (m.photoUrl ?: m.stickerUrl)?.let { Stickers.chatUrl(it) }
         val legacy = m.photoBase64 ?: m.stickerBase64
         if (url != null) {
             val isPhoto = m.photoUrl != null
@@ -633,7 +658,7 @@ class ChatAdapter(
     private fun loadChatImage(txt: TextView, img: ImageView, m: ChatMessage, url: String) {
         img.tag = url
         val target = if (directBlocked) (proxyUrl(url) ?: url) else url
-        img.load(target) {
+        img.load(target, Stickers.loaderFor(img.context, url)) {
             listener(
                 onSuccess = { _, _ ->
                     if (img.tag == url) {

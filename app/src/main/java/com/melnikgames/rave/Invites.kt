@@ -1,14 +1,18 @@
 package com.melnikgames.rave
 import android.app.Activity
 import android.content.Intent
+import android.graphics.Color
+import android.graphics.Typeface
 import android.net.Uri
-import android.widget.Toast
-import android.widget.TextView
-import android.widget.ScrollView
-import android.widget.LinearLayout
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
 import android.widget.ImageView
-import android.view.LayoutInflater
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import android.widget.Toast
 import com.google.firebase.database.ChildEventListener
 import com.google.firebase.database.DataSnapshot
 import com.google.firebase.database.DatabaseError
@@ -16,55 +20,101 @@ import com.google.firebase.database.DatabaseReference
 import com.google.firebase.database.ServerValue
 object Invites {
     private const val MAX_AGE_MS = 30 * 60 * 1000L
+    private val TEXT = 0xFFECEAE4.toInt()
+    private val DIM = 0xFF959AA1.toInt()
+    private val ACCENT = 0xFF4CC2A1.toInt()
+    private val LINE = 0xFF272C31.toInt()
     private fun toast(a: Activity, msg: String) {
         Toast.makeText(a, msg, Toast.LENGTH_SHORT).show()
+    }
+    private fun selectable(a: Activity): Int {
+        val tv = TypedValue()
+        a.theme.resolveAttribute(android.R.attr.selectableItemBackground, tv, true)
+        return tv.resourceId
     }
     fun pick(a: Activity, store: Store, roomId: String, video: VideoInfo, myUid: String) {
         val list = store.partners()
             .filter { it.uid != myUid }
             .sortedByDescending { it.last }
-        val builder = MaterialAlertDialogBuilder(a).setTitle(R.string.invite_title)
+        val title = a.getString(R.string.invite_title)
         if (list.isEmpty()) {
-            builder.setMessage(R.string.invite_empty)
-                .setPositiveButton(android.R.string.ok, null)
-            builder.show()
+            NearlyDialog.show(
+                a, title, a.getString(R.string.invite_empty), null,
+                listOf(NearlyDialog.Action("Понятно"))
+            )
             return
         }
-        val container = LinearLayout(a).apply {
-            orientation = LinearLayout.VERTICAL
-            val pad = (16 * a.resources.displayMetrics.density).toInt(); setPadding(pad, pad / 2, pad, pad / 2)
-        }
-        val inflater = LayoutInflater.from(a)
-        var dialog: androidx.appcompat.app.AlertDialog? = null
-        for (partner in list) {
-            val itemView = inflater.inflate(R.layout.item_partner_invite, container, false)
-            val img = itemView.findViewById<ImageView>(R.id.imgAvatar)
-            val txt = itemView.findViewById<TextView>(R.id.txtLabel)
+        val d = a.resources.displayMetrics.density
+        val rippleRes = selectable(a)
+        val container = LinearLayout(a)
+        container.orientation = LinearLayout.VERTICAL
+        var dlg: android.app.Dialog? = null
+        for ((i, partner) in list.withIndex()) {
+            val row = LinearLayout(a)
+            row.orientation = LinearLayout.HORIZONTAL
+            row.gravity = Gravity.CENTER_VERTICAL
+            row.minimumHeight = (60 * d).toInt()
+            if (rippleRes != 0) row.setBackgroundResource(rippleRes)
+            row.isClickable = true
+            row.isFocusable = true
+            val img = ImageView(a)
+            img.scaleType = ImageView.ScaleType.CENTER_CROP
+            img.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             Avatars.bind(img, partner.uid, partner.name)
-            txt.text = a.getString(R.string.invite_partner_fmt, partner.name)
-            itemView.setOnClickListener {
-                dialog?.dismiss()
+            row.addView(img, LinearLayout.LayoutParams((40 * d).toInt(), (40 * d).toInt()))
+            val name = TextView(a)
+            name.text = partner.name
+            name.setTextColor(TEXT)
+            name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+            name.maxLines = 1
+            name.ellipsize = android.text.TextUtils.TruncateAt.END
+            val nlp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            nlp.marginStart = (14 * d).toInt()
+            row.addView(name, nlp)
+            val go = TextView(a)
+            go.text = "Позвать"
+            go.setTextColor(ACCENT)
+            go.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            go.setTypeface(go.typeface, Typeface.BOLD)
+            val glp = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+            glp.marginStart = (12 * d).toInt()
+            row.addView(go, glp)
+            row.setOnClickListener {
+                dlg?.dismiss()
                 send(a, store, roomId, video, partner)
             }
-            container.addView(itemView)
+            container.addView(
+                row,
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+                )
+            )
+            if (i < list.size - 1) {
+                val line = View(a)
+                line.setBackgroundColor(LINE)
+                val llp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1)
+                llp.marginStart = (54 * d).toInt()
+                container.addView(line, llp)
+            }
         }
-        val maxH = (a.resources.displayMetrics.heightPixels * 0.5f).toInt()
-        val scrollView = object : ScrollView(a) {
+        val maxH = (a.resources.displayMetrics.heightPixels * 0.45f).toInt()
+        val scroll = object : ScrollView(a) {
             override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
                 super.onMeasure(
                     widthMeasureSpec,
-                    android.view.View.MeasureSpec.makeMeasureSpec(maxH, android.view.View.MeasureSpec.AT_MOST)
+                    View.MeasureSpec.makeMeasureSpec(maxH, View.MeasureSpec.AT_MOST)
                 )
             }
         }
-        scrollView.isVerticalScrollBarEnabled = true
-        scrollView.overScrollMode = android.view.View.OVER_SCROLL_IF_CONTENT_SCROLLS
-        scrollView.addView(container)
-        dialog = builder
-            .setView(scrollView)
-            .setNegativeButton(R.string.back, null)
-            .create()
-        dialog.show()
+        scroll.isVerticalScrollBarEnabled = false
+        scroll.overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+        scroll.addView(container)
+        dlg = NearlyDialog.show(
+            a, title, "Кого позвать смотреть вместе", scroll,
+            listOf(NearlyDialog.Action(a.getString(R.string.back)))
+        )
     }
     private fun send(a: Activity, store: Store, roomId: String, video: VideoInfo, target: Partner) {
         Fb.withUid({ uid ->
@@ -171,21 +221,26 @@ object Invites {
             val inv = queue.poll() ?: return
             showing = true
             val who = if (inv.fromName.isNotEmpty()) inv.fromName else "Гость"
-            MaterialAlertDialogBuilder(a)
-                .setTitle(R.string.invite_received_title)
-                .setMessage(a.getString(R.string.invite_received_fmt, who, inv.videoName))
-                .setCancelable(false)
-                .setPositiveButton(R.string.invite_go) { _, _ ->
-                    showing = false
-                    remove(inv.id)
-                    go(a, inv)
-                }
-                .setNegativeButton(R.string.invite_decline) { _, _ ->
-                    showing = false
-                    remove(inv.id)
-                    next()
-                }
-                .show()
+            val dlg = NearlyDialog.show(
+                a,
+                a.getString(R.string.invite_received_title),
+                a.getString(R.string.invite_received_fmt, who, inv.videoName),
+                null,
+                listOf(
+                    NearlyDialog.Action(a.getString(R.string.invite_decline)) {
+                        showing = false
+                        remove(inv.id)
+                        next()
+                    },
+                    NearlyDialog.Action(a.getString(R.string.invite_go)) {
+                        showing = false
+                        remove(inv.id)
+                        go(a, inv)
+                    }
+                )
+            )
+            dlg.setCancelable(false)
+            dlg.setCanceledOnTouchOutside(false)
         }
         private fun remove(id: String) {
             if (myUid.isEmpty()) return
@@ -200,3 +255,5 @@ object Invites {
         }
     }
 }
+
+

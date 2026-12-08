@@ -1,5 +1,6 @@
 package com.melnikgames.rave
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -60,6 +61,7 @@ class WatchActivity : BaseActivity() {
     internal val wRestore = WatchRestore(this)
     internal val wSend = WatchSend(this)
     internal val wVoice = WatchVoice(this)
+    internal var videoPortrait: Boolean? = null
     init {
         lifecycle.addObserver(wPip.observer)
     }
@@ -79,6 +81,7 @@ class WatchActivity : BaseActivity() {
         override fun run() {
             wUi.updateUi()
             wStats.accumulateStats()
+            checkVideoOrientation()
             handler.postDelayed(this, 500)
         }
     }
@@ -89,6 +92,9 @@ class WatchActivity : BaseActivity() {
         setContentView(b.root)
         store = Store(this)
         joinedMessageShown = savedInstanceState?.getBoolean("joined") == true
+        if (savedInstanceState != null && savedInstanceState.containsKey("vp")) {
+            videoPortrait = savedInstanceState.getBoolean("vp")
+        }
         val v = intent.getVideo()
         val room = intent.getStringExtra("room")
         if (v == null || room == null || !Fb.isValidCode(room)) {
@@ -117,7 +123,6 @@ class WatchActivity : BaseActivity() {
         wMedia.setupPhotoButton()
         wVoice.bind()
         wTyping.setupTypingAndRead()
-        wStyle.setupGradientToggle()
         wSend.setupTelegramSend()
         b.editMessage.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_SEND) { wChat.sendMessage(); true } else false
@@ -142,6 +147,38 @@ class WatchActivity : BaseActivity() {
         super.onSaveInstanceState(outState)
         outState.putBoolean("fs", wPlayer.isFullscreen)
         outState.putBoolean("joined", joinedMessageShown)
+        videoPortrait?.let { outState.putBoolean("vp", it) }
+    }
+    /**
+     * Вертикальное видео (тикток/шортс/сторис) открываем на весь экран в портрете.
+     * Любой запрос ландшафта от полноэкранного режима превращаем в портрет.
+     */
+    override fun setRequestedOrientation(requestedOrientation: Int) {
+        var o = requestedOrientation
+        if (videoPortrait == true) {
+            o = when (o) {
+                ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE,
+                ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE,
+                ActivityInfo.SCREEN_ORIENTATION_USER_LANDSCAPE -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+                else -> o
+            }
+        }
+        super.setRequestedOrientation(o)
+    }
+    private fun checkVideoOrientation() {
+        val s = player?.videoSize ?: return
+        if (s.width <= 0 || s.height <= 0) return
+        val swap = s.unappliedRotationDegrees == 90 || s.unappliedRotationDegrees == 270
+        val w = if (swap) s.height else s.width
+        val h = if (swap) s.width else s.height
+        val portrait = h > w
+        if (videoPortrait == portrait) return
+        videoPortrait = portrait
+        // размер стал известен уже после входа в полный экран (или после пересоздания) — поворачиваем в портрет
+        if (portrait && wPlayer.isFullscreen) {
+            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT)
+        }
     }
     override fun onStart() {
         super.onStart()
@@ -160,6 +197,7 @@ class WatchActivity : BaseActivity() {
         if (!wMedia.pickingPhoto && !isInPictureInPictureMode) {
             detach()
             wRestore.wasStopped = true
+            wRestore.closeKeyboard()
         }
     }
     @Suppress("DEPRECATION")
@@ -211,7 +249,6 @@ class WatchActivity : BaseActivity() {
         handler.post(tick)
         wStyle.attachChatStyle(room)
         wTyping.attachTypingAndRead(room)
-        wStyle.startGradient()
         wSync.startDriftLoop()
         wChat.migrateOldReactions()
     }
@@ -251,7 +288,6 @@ class WatchActivity : BaseActivity() {
         attached = false
         handler.removeCallbacks(tick)
         wTyping.detachTypingAndRead()
-        wStyle.stopGradient()
         wSync.stopDriftLoop()
         wSync.resetCorrection()
         for (r in removers) r()

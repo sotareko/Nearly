@@ -78,7 +78,7 @@ object LegalSheet {
                     show(act, tab)
                 }
                 override fun updateDrawState(ds: TextPaint) {
-                    ds.color = 0xFFE9D5FF.toInt()
+                    ds.color = 0xFF4CC2A1.toInt()
                     ds.isUnderlineText = true
                     ds.isFakeBoldText = true
                 }

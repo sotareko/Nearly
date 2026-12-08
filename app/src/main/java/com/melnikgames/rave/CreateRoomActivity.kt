@@ -33,7 +33,13 @@ class CreateRoomActivity : BaseActivity() {
     private var creating = false
     private var cloudMode = false
     private var cloudUrl: String? = null
-    private var xfer: VideoTransfer.Handle? = null
+    private var xfer: CloudPublisher.Handle? = null
+    private var cloudVariants: List<CloudPublisher.Variant> = emptyList()
+    private var qualityCard: View? = null
+    private var qualityHint: TextView? = null
+    private var qualityRows: LinearLayout? = null
+    private var qualityOptions: List<VideoQuality.Option> = emptyList()
+    private val qualitySel = LinkedHashSet<String>()
     private var xferDlg: TransferDialog? = null
     private var fmtChips: List<TextView> = emptyList()
     private var fmtHint: TextView? = null
@@ -110,6 +116,7 @@ class CreateRoomActivity : BaseActivity() {
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
     private fun setupSettings() {
         buildFormatCard()
+        buildQualityCard()
         CharCounter.attach(b.layoutRoomName, b.inputRoomName, 100)
         CharCounter.attach(b.layoutPassword, b.inputPassword, 32)
         for (chip in chips) {
@@ -216,6 +223,7 @@ class CreateRoomActivity : BaseActivity() {
         }
         // CLOUD-LOCK-END
         cloudMode = cloud
+        qualityCard?.visibility = if (cloud) View.VISIBLE else View.GONE
         fmtChips.forEachIndexed { i, c ->
             val sel = (i == 1) == cloud
             c.isSelected = sel
@@ -243,20 +251,157 @@ class CreateRoomActivity : BaseActivity() {
         val dlg = TransferDialog(this, "Загрузка видео в облако") { xfer?.cancel() }
         xferDlg = dlg
         dlg.show()
-        xfer = UploadService.upload(this, android.net.Uri.parse(video.uri), video.size, null,
+        xfer = CloudPublisher.publish(this, android.net.Uri.parse(video.uri), video.size, selectedQualities(),
+            { title -> dlg.stage(title) },
+            { pct -> dlg.stagePercent(pct) },
             { done, total -> dlg.update(done, total) }
-        ) { url, err ->
+        ) { list, err ->
             dlg.dismiss()
             xferDlg = null
             xfer = null
-            if (isDestroyed) return@upload
-            if (url != null) {
-                cloudUrl = url
+            if (isDestroyed) return@publish
+            if (list != null && list.isNotEmpty()) {
+                cloudVariants = list
+                cloudUrl = list[0].url
                 createRoom(0)
             } else {
                 restoreSettings()
                 if (err != "CANCELLED") toast("Не удалось загрузить видео: " + (err ?: "ошибка"))
             }
+        }
+    }
+    private fun selectedQualities(): List<VideoQuality.Option> {
+        val l = qualityOptions.filter { qualitySel.contains(it.key) }
+        return if (l.isEmpty()) listOf(VideoQuality.originalOption(video.size)) else l
+    }
+    private fun buildQualityCard() {
+        val d = resources.displayMetrics.density
+        fun px(v: Int) = (v * d).toInt()
+        val card = com.google.android.material.card.MaterialCardView(this).apply {
+            radius = px(16).toFloat()
+            setCardBackgroundColor(android.graphics.Color.parseColor("#FF16191C"))
+            cardElevation = 0f
+            strokeWidth = 0
+            visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = px(12) }
+        }
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(px(16), px(16), px(16), px(16))
+        }
+        val title = TextView(this).apply {
+            text = "Качество видео"
+            setTextColor(ContextCompat.getColor(this@CreateRoomActivity, R.color.nm_text))
+            textSize = 16f
+            setTypeface(typeface, Typeface.BOLD)
+        }
+        val hint = TextView(this).apply {
+            setTextColor(ContextCompat.getColor(this@CreateRoomActivity, R.color.nm_text_dim))
+            textSize = 13f
+            alpha = 0.85f
+            text = "Определяю качество видео…"
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = px(3) }
+        }
+        val rows = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = px(14) }
+        }
+        col.addView(title)
+        col.addView(hint)
+        col.addView(rows)
+        card.addView(col)
+        b.layoutSettings.addView(card, 2)
+        qualityCard = card
+        qualityHint = hint
+        qualityRows = rows
+        val app = applicationContext
+        val u = android.net.Uri.parse(video.uri)
+        val dur = video.durationMs
+        val sz = video.size
+        Thread {
+            val src = VideoQuality.probe(app, u)
+            val opts = VideoQuality.options(src, dur, sz)
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                qualityOptions = opts
+                qualitySel.clear()
+                qualitySel.add("orig")
+                renderQuality()
+            }
+        }.start()
+    }
+    private fun toggleQuality(key: String) {
+        if (qualitySel.contains(key)) {
+            if (qualitySel.size <= 1) {
+                toast("Нужен хотя бы один вариант")
+                return
+            }
+            qualitySel.remove(key)
+        } else {
+            qualitySel.add(key)
+        }
+        renderQuality()
+    }
+    private fun renderQuality() {
+        val rows = qualityRows ?: return
+        val d = resources.displayMetrics.density
+        fun px(v: Int) = (v * d).toInt()
+        rows.removeAllViews()
+        var row: LinearLayout? = null
+        var total = 0L
+        for ((i, o) in qualityOptions.withIndex()) {
+            if (i % 3 == 0) {
+                val r = LinearLayout(this)
+                r.orientation = LinearLayout.HORIZONTAL
+                r.layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = if (i == 0) 0 else px(8) }
+                rows.addView(r)
+                row = r
+            }
+            val sel = qualitySel.contains(o.key)
+            if (sel) total += o.estBytes
+            val chip = TextView(this)
+            chip.text = o.label + "\n" + (if (o.side == 0) "" else "~") + Util.formatSize(o.estBytes)
+            chip.gravity = Gravity.CENTER
+            chip.textSize = 13f
+            chip.setTextColor(ContextCompat.getColor(this, R.color.nm_text))
+            chip.setBackgroundResource(R.drawable.nm_chip_select)
+            chip.isSelected = sel
+            chip.setTypeface(null, if (sel) Typeface.BOLD else Typeface.NORMAL)
+            chip.isClickable = true
+            chip.isFocusable = true
+            val lp = LinearLayout.LayoutParams(0, px(58), 1f)
+            lp.marginStart = px(3)
+            lp.marginEnd = px(3)
+            chip.layoutParams = lp
+            chip.setOnClickListener { toggleQuality(o.key) }
+            row?.addView(chip)
+        }
+        val rest = (3 - qualityOptions.size % 3) % 3
+        for (k in 0 until rest) {
+            val pad = View(this)
+            val lp = LinearLayout.LayoutParams(0, px(58), 1f)
+            lp.marginStart = px(3)
+            lp.marginEnd = px(3)
+            pad.layoutParams = lp
+            row?.addView(pad)
+        }
+        qualityHint?.text = if (qualityOptions.size <= 1) {
+            "Выше качества самого видео вариантов нет. Друзья скачают оригинал."
+        } else {
+            "Отметь одно или несколько: друзья выберут при входе. Выбрано " +
+                qualitySel.size + ", загрузится ~" + Util.formatSize(total) + "."
         }
     }
     private fun restoreSettings() {
@@ -343,6 +488,14 @@ class CreateRoomActivity : BaseActivity() {
             if (cloudMode && cu != null) {
                 meta["mode"] = "cloud"
                 meta["videoUrl"] = cu
+                val vs = cloudVariants
+                if (attempt < 2 && vs.isNotEmpty()) {
+                    val vm = hashMapOf<String, Any>()
+                    for (v in vs) {
+                        vm[v.key] = hashMapOf<String, Any>("url" to v.url, "size" to v.size, "h" to v.side)
+                    }
+                    meta["variants"] = vm
+                }
             }
             if (hasPassword) {
                 meta["passwordHash"] = RoomSecurity.hash(code, password)

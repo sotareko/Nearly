@@ -7,6 +7,7 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.ImageView
+import android.widget.LinearLayout
 import com.melnikgames.rave.WatchActivity.Companion.PHOTO_PICK_TIMEOUT_MS
 import com.melnikgames.rave.WatchActivity.Companion.REQUEST_PHOTO
 import com.melnikgames.rave.WatchActivity.Companion.STICKER_MAX_BASE64
@@ -15,6 +16,8 @@ internal class WatchMedia(private val a: WatchActivity) {
     private val handler get() = a.handler
     var pickingPhoto = false
     var photoBtn: ImageButton? = null
+    var stickerBtn: ImageButton? = null
+    var stickerPanel: StickerPanel? = null
     var cropOverlay: ChatCropOverlay? = null
     val pickTimeoutRunnable = Runnable {
         pickingPhoto = false
@@ -33,6 +36,47 @@ internal class WatchMedia(private val a: WatchActivity) {
         btn.contentDescription = a.getString(R.string.send_photo)
         btn.setOnClickListener { openPhotoPicker() }
         photoBtn = btn
+        setupStickerButton()
+    }
+    /** Кнопка стикеров в строке ввода, справа от кнопки фото. */
+    private fun setupStickerButton() {
+        if (stickerBtn?.parent != null) return
+        val row = b.btnSend.parent as? LinearLayout ?: return
+        val density = a.resources.displayMetrics.density
+        val btn = ImageButton(a)
+        btn.setImageResource(R.drawable.ic_chat_sticker)
+        val pAttr = TypedValue()
+        a.theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, pAttr, true)
+        if (pAttr.resourceId != 0) btn.setBackgroundResource(pAttr.resourceId) else btn.background = null
+        btn.scaleType = ImageView.ScaleType.CENTER_INSIDE
+        val pad = (10 * density).toInt()
+        btn.setPadding(pad, pad, pad, pad)
+        btn.contentDescription = "Стикеры"
+        btn.setOnClickListener { toggleStickers() }
+        stickerBtn = btn
+        val pl = photoBtn?.layoutParams
+        val w = if (pl != null && pl.width > 0) pl.width else (44 * density).toInt()
+        val h = if (pl != null && pl.height > 0) pl.height else (44 * density).toInt()
+        row.addView(btn, row.indexOfChild(b.btnSend), LinearLayout.LayoutParams(w, h))
+        // кнопку фото activity может добавить в строку позже: следим, чтобы стикеры оказались правее
+        for (delay in longArrayOf(0L, 300L, 1000L)) {
+            handler.postDelayed({ orderStickerButton() }, delay)
+        }
+    }
+    private fun orderStickerButton() {
+        val btn = stickerBtn ?: return
+        val photo = photoBtn ?: return
+        val row = btn.parent as? ViewGroup ?: return
+        if (photo.parent !== row) return
+        if (row.indexOfChild(btn) < row.indexOfChild(photo)) {
+            val lp = btn.layoutParams
+            row.removeView(btn)
+            row.addView(btn, row.indexOfChild(photo) + 1, lp)
+        }
+    }
+    private fun toggleStickers() {
+        val p = stickerPanel ?: StickerPanel(a).also { stickerPanel = it }
+        p.toggle()
     }
     private fun openPhotoPicker() {
         pickingPhoto = true

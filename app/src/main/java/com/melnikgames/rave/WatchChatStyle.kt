@@ -1,15 +1,13 @@
 package com.melnikgames.rave
-import android.animation.ArgbEvaluator
-import android.animation.ValueAnimator
+
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
-import android.graphics.Bitmap
+import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.PorterDuff
 import android.graphics.drawable.GradientDrawable
-import android.media.MediaMetadataRetriever
-import android.net.Uri
-import android.os.Build
+import android.graphics.drawable.RippleDrawable
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -19,6 +17,7 @@ import android.widget.LinearLayout
 import com.google.firebase.database.DatabaseReference
 import com.google.firebase.database.ServerValue
 import com.melnikgames.rave.WatchActivity.Companion.PHOTO_PICK_TIMEOUT_MS
+
 internal class WatchChatStyle(private val a: WatchActivity) {
     companion object {
         const val REQUEST_WALLPAPER = 4102
@@ -35,7 +34,7 @@ internal class WatchChatStyle(private val a: WatchActivity) {
     private var wallpaperB64: String? = null
     private var wallpaperToken = 0
     private var myBubbleColor: Int? = null
-    private var bubbleButton: StyleIconView? = null
+    private var bubbleButton: ImageView? = null
     fun setupChatStyle() {
         val d = a.resources.displayMetrics.density
         val prefs = a.getSharedPreferences("rave_ui", Context.MODE_PRIVATE)
@@ -66,15 +65,10 @@ internal class WatchChatStyle(private val a: WatchActivity) {
         val gap = (6 * d).toInt()
         val row = LinearLayout(a)
         row.orientation = LinearLayout.HORIZONTAL
-        row.addView(styleIcon(StyleIconView.WALLPAPER, "Обои чата", size, 0) { showWallpaperMenu() })
-        val bb = styleIcon(StyleIconView.BUBBLE, "Цвет пузырей", size, gap) { showBubbleColorDialog() }
+        row.addView(styleButton(R.drawable.ic_style_wallpaper, "Обои чата", size, 0) { showWallpaperMenu() })
+        val bb = styleButton(R.drawable.ic_style_bubble, "Цвет пузырей", size, gap) { showBubbleColorDialog() }
         bubbleButton = bb
         row.addView(bb)
-        val gb = styleIcon(StyleIconView.GRADIENT, "Градиентный фон", size, gap) {
-            setGradientEnabled(!gradientEnabled)
-        }
-        gradientToggleView = gb
-        row.addView(gb)
         val rowLp = FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT,
             ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -83,26 +77,47 @@ internal class WatchChatStyle(private val a: WatchActivity) {
         rowLp.topMargin = gap
         rowLp.marginEnd = gap
         frame.addView(row, rowLp)
-        refreshGradientToggle()
         refreshBubbleButton()
     }
-    private fun styleIcon(
-        kind: Int,
+    private fun styleButton(
+        iconRes: Int,
         desc: String,
         size: Int,
         gap: Int,
         onClick: () -> Unit
-    ): StyleIconView {
-        val v = StyleIconView(a, kind)
+    ): ImageView {
+        val v = ImageView(a)
+        v.setImageResource(iconRes)
+        v.scaleType = ImageView.ScaleType.CENTER_INSIDE
+        val pad = (size * 0.24f).toInt()
+        v.setPadding(pad, pad, pad, pad)
         v.contentDescription = desc
         val lp = LinearLayout.LayoutParams(size, size)
         lp.marginStart = gap
         v.layoutParams = lp
         v.setOnClickListener { onClick() }
+        paintStyleButton(v, null)
         return v
     }
+    private fun paintStyleButton(v: ImageView, fill: Int?) {
+        val d = a.resources.displayMetrics.density
+        val shape = GradientDrawable()
+        shape.shape = GradientDrawable.OVAL
+        shape.setColor(fill ?: 0x99000000.toInt())
+        if (fill != null) shape.setStroke((1 * d).toInt().coerceAtLeast(1), 0x33FFFFFF)
+        val mask = GradientDrawable()
+        mask.shape = GradientDrawable.OVAL
+        mask.setColor(Color.WHITE)
+        v.background = RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), shape, mask)
+        v.setColorFilter(if (fill != null) contrastOn(fill) else Color.WHITE, PorterDuff.Mode.SRC_IN)
+    }
+    private fun contrastOn(c: Int): Int {
+        val lum = (0.299f * Color.red(c) + 0.587f * Color.green(c) + 0.114f * Color.blue(c)) / 255f
+        return if (lum > 0.62f) 0xFF111111.toInt() else Color.WHITE
+    }
     private fun refreshBubbleButton() {
-        bubbleButton?.setAccent(myBubbleColor)
+        val v = bubbleButton ?: return
+        paintStyleButton(v, myBubbleColor)
     }
     fun attachChatStyle(room: DatabaseReference) {
         a.listen(room.child("wallpaper"), a.wValueListener { s ->
@@ -251,158 +266,5 @@ internal class WatchChatStyle(private val a: WatchActivity) {
         if (a.uid.isEmpty()) return
         val ref = Fb.room(a.roomId).child("style").child("bubble").child(a.uid)
         if (c == null) ref.removeValue() else ref.setValue(c)
-    }
-    private val GRADIENT_INTERVAL_MS = 3000L
-    private var gradientEnabled = false
-    private var gradientToggleView: StyleIconView? = null
-    private var gradDrawable: GradientDrawable? = null
-    private var gradAnim: ValueAnimator? = null
-    private var gradCur = intArrayOf(0xFF0F1113.toInt(), 0xFF0F1113.toInt())
-    private var gradExecutor: java.util.concurrent.ExecutorService? = null
-    @Volatile private var gradSampling = false
-    private var gradLastBucket = -1L
-    private val gradientRunnable = object : Runnable {
-        override fun run() {
-            sampleGradient()
-            handler.postDelayed(this, GRADIENT_INTERVAL_MS)
-        }
-    }
-    fun setupGradientToggle() {
-        val prefs = a.getSharedPreferences("rave_ui", Context.MODE_PRIVATE)
-        gradientEnabled = prefs.getBoolean("chat_gradient", false)
-        refreshGradientToggle()
-    }
-    private fun refreshGradientToggle() {
-        gradientToggleView?.alpha = if (gradientEnabled) 1f else 0.35f
-    }
-    private fun setGradientEnabled(on: Boolean) {
-        gradientEnabled = on
-        a.getSharedPreferences("rave_ui", Context.MODE_PRIVATE).edit().putBoolean("chat_gradient", on).apply()
-        refreshGradientToggle()
-        if (on) {
-            a.wToast("Градиентный фон: вкл")
-            if (a.attached) startGradient()
-        } else {
-            a.wToast("Градиентный фон: выкл")
-            stopGradient()
-            backdrop.setBase(null)
-            gradDrawable = null
-            gradientToggleView?.setGradient(0, 0)
-            gradCur = intArrayOf(0xFF0F1113.toInt(), 0xFF0F1113.toInt())
-        }
-    }
-    fun startGradient() {
-        if (!gradientEnabled) return
-        gradLastBucket = -1L
-        handler.removeCallbacks(gradientRunnable)
-        handler.post(gradientRunnable)
-    }
-    fun stopGradient() {
-        handler.removeCallbacks(gradientRunnable)
-        gradAnim?.cancel()
-        gradAnim = null
-        gradLastBucket = -1L
-        gradSampling = false
-        gradExecutor?.shutdownNow()
-        gradExecutor = null
-    }
-    private fun sampleGradient() {
-        if (!gradientEnabled || !a.attached || gradSampling) return
-        val p = a.player ?: return
-        val posMs = maxOf(0L, p.currentPosition)
-        val bucket = posMs / 2000L
-        if (bucket == gradLastBucket) return
-        gradLastBucket = bucket
-        gradSampling = true
-        val uri = Uri.parse(a.video.uri)
-        val app = a.applicationContext
-        val ex = gradExecutor ?: java.util.concurrent.Executors.newSingleThreadExecutor()
-            .also { gradExecutor = it }
-        try {
-            ex.execute {
-                var colors: IntArray? = null
-                val r = MediaMetadataRetriever()
-                try {
-                    r.setDataSource(app, uri)
-                    val frame: Bitmap? = if (Build.VERSION.SDK_INT >= 27) {
-                        r.getScaledFrameAtTime(
-                            posMs * 1000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 48, 48
-                        )
-                    } else {
-                        r.getFrameAtTime(posMs * 1000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
-                    }
-                    if (frame != null) {
-                        colors = frameColors(frame)
-                        frame.recycle()
-                    }
-                } catch (e: Exception) {
-                } catch (e: OutOfMemoryError) {
-                } finally {
-                    try { r.release() } catch (e: Exception) { }
-                }
-                gradSampling = false
-                val c = colors
-                if (c != null) {
-                    a.runOnUiThread {
-                        if (!a.isFinishing && !a.isDestroyed) applyGradient(c[0], c[1])
-                    }
-                }
-            }
-        } catch (e: Exception) {
-            gradSampling = false
-        }
-    }
-    private fun frameColors(src: Bitmap): IntArray {
-        val s = Bitmap.createScaledBitmap(src, 8, 8, true)
-        val px = IntArray(64)
-        s.getPixels(px, 0, 8, 0, 0, 8, 8)
-        if (s !== src) s.recycle()
-        val hsv = FloatArray(3)
-        val acc = FloatArray(8) // top r,g,b,w, bottom r,g,b,w
-        for (i in 0 until 64) {
-            val c = px[i]
-            Color.colorToHSV(c, hsv)
-            val w = 0.15f + hsv[1] * hsv[2]
-            val o = if (i < 32) 0 else 4
-            acc[o] += Color.red(c) * w
-            acc[o + 1] += Color.green(c) * w
-            acc[o + 2] += Color.blue(c) * w
-            acc[o + 3] += w
-        }
-        return intArrayOf(
-            muteColor(acc[0] / acc[3], acc[1] / acc[3], acc[2] / acc[3]),
-            muteColor(acc[4] / acc[7], acc[5] / acc[7], acc[6] / acc[7])
-        )
-    }
-    private fun muteColor(r: Float, g: Float, bl: Float): Int {
-        val hsv = FloatArray(3)
-        Color.colorToHSV(Color.rgb(r.toInt(), g.toInt(), bl.toInt()), hsv)
-        hsv[1] = minOf(1f, hsv[1] * 1.15f)
-        hsv[2] = hsv[2].coerceIn(0.14f, 0.40f)
-        return Color.HSVToColor(hsv)
-    }
-    private fun applyGradient(top: Int, bottom: Int) {
-        if (!gradientEnabled || !a.attached) return
-        val gd = gradDrawable ?: GradientDrawable(
-            GradientDrawable.Orientation.TOP_BOTTOM, gradCur.copyOf()
-        ).also { gradDrawable = it }
-        backdrop.setBase(gd)
-        gradAnim?.cancel()
-        val from = gradCur.copyOf()
-        val ev = ArgbEvaluator()
-        val anim = ValueAnimator.ofFloat(0f, 1f)
-        anim.duration = 1500L
-        anim.addUpdateListener { va ->
-            val f = va.animatedFraction
-            val cur = intArrayOf(
-                ev.evaluate(f, from[0], top) as Int,
-                ev.evaluate(f, from[1], bottom) as Int
-            )
-            gradCur = cur
-            gd.setColors(cur)
-            gradientToggleView?.setGradient(cur[0], cur[1])
-        }
-        gradAnim = anim
-        anim.start()
     }
 }

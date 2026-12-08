@@ -2,9 +2,10 @@ package com.melnikgames.rave
 import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.AnimatorSet
+import android.animation.ObjectAnimator
 import android.app.Activity
-import android.content.Intent
 import android.content.Context
+import android.content.Intent
 import android.graphics.Typeface
 import android.graphics.drawable.Animatable
 import android.os.Build
@@ -13,18 +14,33 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.animation.PathInterpolator
 import android.widget.FrameLayout
 import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
 import kotlin.random.Random
 object SplashAnimator {
     private const val RING_DONE_MS = 1000L
-    private const val SWAP_DELAY_MS = 250L
-    private const val SWAP_DURATION_MS = 350L
-    private const val PHRASE_HOLD_MS = 1000L
-    private const val EXIT_FADE_MS = 300L
+    private const val LOGO_SIZE_DP = 240
+    private const val LOGO_UP_DP = 64f
+    private const val LOGO_SCALE = 0.92f
+    private const val TITLE_Y_DP = 30f
+    private const val LINE_Y_DP = 72f
+    private const val PHRASE_Y_DP = 104f
+    private const val F_LOGO_DUR = 520L
+    private const val F_LETTER_AT = 160L
+    private const val F_LETTER_STEP = 60L
+    private const val F_LETTER_DUR = 520L
+    private const val F_TINT_DUR = 900L
+    private const val F_LINE_AT = 760L
+    private const val F_LINE_DUR = 520L
+    private const val F_PHRASE_AT = 1100L
+    private const val F_PHRASE_DUR = 520L
+    private const val F_FADE_AT = 2250L
+    private const val F_FADE_DUR = 400L
     private val PHRASES = listOf(
         "Смотрим вместе в любой точке мира",
         "Расстояния нет, когда есть кино",
@@ -106,91 +122,114 @@ object SplashAnimator {
             installOverlay(activity, onFinished)
         }
     }
-    private const val F_LOGO_DUR = 900L        // уменьшение логотипа и подъём
-    private const val F_GLOW_IN = 1200L        // плавное появление свечения
-    private const val F_GLOW_OUT_LEAD = 800L   // за сколько до конца начинает гаснуть свечение
-    private const val F_TITLE_AT = 250L        // появление Nearly (та же анимация, что в главном меню)
-    private const val F_BURST_AT = 1800L       // разлёт букв, как при тапе (после появления всех букв)
-    private const val F_SWAP_AT = 3100L        // логотип и Nearly начинают прятаться
-    private const val F_OUT_DUR = 450L         // скрытие логотипа и букв
-    private const val F_PHRASE_DUR = 650L      // появление фразы
-    private const val F_FADE_AT = 4500L        // старт финального растворения
-    private const val F_FADE_DUR = 500L        // длительность растворения
     private fun playFinale(
         activity: Activity,
         container: ViewGroup,
         logo: View,
-        logoUp: Float,      // dp, на сколько логотип уходит вверх
-        textFinalY: Float,  // dp, итоговое положение текста относительно центра
         onDone: () -> Unit
     ) {
         val d = activity.resources.displayMetrics.density
-        val ease = android.view.animation.PathInterpolator(0.22f, 1f, 0.36f, 1f)
-        val soft = android.view.animation.PathInterpolator(0.4f, 0f, 0.15f, 1f)
-        val sine = android.view.animation.PathInterpolator(0.37f, 0f, 0.63f, 1f)
-        fun pv(p: android.util.Property<View, Float>, vararg v: Float) =
-            android.animation.PropertyValuesHolder.ofFloat(p, *v)
-        fun a(
-            v: View,
-            delay: Long,
-            dur: Long,
-            ip: android.animation.TimeInterpolator,
-            vararg p: android.animation.PropertyValuesHolder
-        ): android.animation.ObjectAnimator =
-            android.animation.ObjectAnimator.ofPropertyValuesHolder(v, *p).also {
-                it.startDelay = delay
-                it.duration = dur
-                it.interpolator = ip
+        val textColor = ContextCompat.getColor(activity, R.color.nm_text)
+        val dimColor = ContextCompat.getColor(activity, R.color.nm_text_dim)
+        val accent = ContextCompat.getColor(activity, R.color.nm_accent)
+        val ease = PathInterpolator(0.22f, 1f, 0.36f, 1f)
+        val sine = PathInterpolator(0.37f, 0f, 0.63f, 1f)
+        val anims = ArrayList<Animator>()
+        // Логотип почти не уменьшается: чуть поднимается, освобождая место слову
+        anims.add(
+            ObjectAnimator.ofPropertyValuesHolder(
+                logo,
+                android.animation.PropertyValuesHolder.ofFloat(View.TRANSLATION_Y, 0f, -LOGO_UP_DP * d),
+                android.animation.PropertyValuesHolder.ofFloat(View.SCALE_X, 1f, LOGO_SCALE),
+                android.animation.PropertyValuesHolder.ofFloat(View.SCALE_Y, 1f, LOGO_SCALE)
+            ).also {
+                it.duration = F_LOGO_DUR
+                it.interpolator = sine
             }
-        val glowSize = (300 * d).toInt()
-        val glow = View(activity).apply {
-            background = android.graphics.drawable.GradientDrawable().apply {
-                gradientType = android.graphics.drawable.GradientDrawable.RADIAL_GRADIENT
-                gradientRadius = glowSize / 2f
-                setGradientCenter(0.5f, 0.5f)
-                colors = intArrayOf(0x668B5CF6, 0x33EC4899, 0x00000000)
-            }
-            alpha = 0f
-            scaleX = 0.6f
-            scaleY = 0.6f
-        }
-        container.addView(
-            glow, 0,
-            FrameLayout.LayoutParams(glowSize, glowSize, Gravity.CENTER)
         )
-        // Тот же вью, что и заголовок главного меню: градиент, свечение, падение букв и разлёт по тапу
-        val title = NearlyTitleView(activity).apply {
-            text = activity.getString(R.string.app_name)
-            setTextColor(0xFFFFFFFF.toInt())
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 46f)
-            setTypeface(typeface, Typeface.BOLD)
-            setPadding((8 * d).toInt(), (8 * d).toInt(), (8 * d).toInt(), (8 * d).toInt())
-            translationY = textFinalY * d
+        // Слово: буквы по одной поднимаются снизу, по ним пробегает акцентный цвет
+        val word = LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            translationY = TITLE_Y_DP * d
         }
-        container.postDelayed({
-            // t0 вью берётся при добавлении в окно — появление стартует ровно в этот момент
-            container.addView(
-                title,
-                FrameLayout.LayoutParams(
+        val name = activity.getString(R.string.app_name)
+        for ((i, ch) in name.withIndex()) {
+            val tv = TextView(activity).apply {
+                text = ch.toString()
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 44f)
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                includeFontPadding = false
+                setTextColor(accent)
+                alpha = 0f
+                translationY = 22f * d
+            }
+            word.addView(
+                tv,
+                LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                    Gravity.CENTER
+                    ViewGroup.LayoutParams.WRAP_CONTENT
                 )
             )
-        }, F_TITLE_AT)
-        container.postDelayed({
-            if (title.isAttachedToWindow) title.burst(true)
-        }, F_BURST_AT)
+            val at = F_LETTER_AT + i * F_LETTER_STEP
+            anims.add(
+                ObjectAnimator.ofPropertyValuesHolder(
+                    tv,
+                    android.animation.PropertyValuesHolder.ofFloat(View.ALPHA, 0f, 1f),
+                    android.animation.PropertyValuesHolder.ofFloat(View.TRANSLATION_Y, 22f * d, 0f)
+                ).also {
+                    it.startDelay = at
+                    it.duration = F_LETTER_DUR
+                    it.interpolator = ease
+                }
+            )
+            anims.add(
+                ObjectAnimator.ofArgb(tv, "textColor", accent, textColor).also {
+                    it.startDelay = at + 120
+                    it.duration = F_TINT_DUR
+                    it.interpolator = sine
+                }
+            )
+        }
+        container.addView(
+            word,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER
+            )
+        )
+        // Тонкая линия «синхрона» расходится от центра
+        val line = View(activity).apply {
+            setBackgroundColor(accent)
+            scaleX = 0f
+            alpha = 0f
+            translationY = LINE_Y_DP * d
+        }
+        container.addView(
+            line,
+            FrameLayout.LayoutParams((112 * d).toInt(), (2 * d).toInt().coerceAtLeast(2), Gravity.CENTER)
+        )
+        anims.add(
+            ObjectAnimator.ofPropertyValuesHolder(
+                line,
+                android.animation.PropertyValuesHolder.ofFloat(View.SCALE_X, 0f, 1f),
+                android.animation.PropertyValuesHolder.ofFloat(View.ALPHA, 0f, 1f)
+            ).also {
+                it.startDelay = F_LINE_AT
+                it.duration = F_LINE_DUR
+                it.interpolator = ease
+            }
+        )
         val phrase = TextView(activity).apply {
             text = pickPhrase(activity)
-            setTextColor(0xFFC4B5FD.toInt())
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+            setTextColor(dimColor)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
             gravity = Gravity.CENTER
             textAlignment = View.TEXT_ALIGNMENT_CENTER
             includeFontPadding = false
             setLineSpacing(0f, 1.15f)
             alpha = 0f
-            translationY = 16 * d
+            translationY = (PHRASE_Y_DP + 12f) * d
         }
         val phraseLp = FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -200,28 +239,26 @@ object SplashAnimator {
         phraseLp.leftMargin = (32 * d).toInt()
         phraseLp.rightMargin = (32 * d).toInt()
         container.addView(phrase, phraseLp)
-        val up = -logoUp * d
-        val total = F_FADE_AT + F_FADE_DUR
-        val anims = ArrayList<Animator>()
-        anims.add(a(logo, 0, F_LOGO_DUR, soft,
-            pv(View.SCALE_X, 1f, 0.5f), pv(View.SCALE_Y, 1f, 0.5f),
-            pv(View.TRANSLATION_Y, 0f, up)))
-        anims.add(a(glow, 0, F_GLOW_IN, sine, pv(View.ALPHA, 0f, 1f)))
-        anims.add(a(glow, 0, total, sine,
-            pv(View.SCALE_X, 0.6f, 1.25f), pv(View.SCALE_Y, 0.6f, 1.25f)))
-        anims.add(a(glow, 0, F_LOGO_DUR, soft, pv(View.TRANSLATION_Y, 0f, up)))
-        anims.add(a(glow, F_FADE_AT - F_GLOW_OUT_LEAD, F_GLOW_OUT_LEAD + F_FADE_DUR, sine,
-            pv(View.ALPHA, 1f, 0f)))
-        anims.add(a(title, F_SWAP_AT, F_OUT_DUR, sine,
-            pv(View.ALPHA, 1f, 0f)))
-        anims.add(a(logo, F_SWAP_AT, F_OUT_DUR, sine,
-            pv(View.ALPHA, 1f, 0f)))
-        anims.add(a(phrase, F_SWAP_AT + 150, F_PHRASE_DUR, ease,
-            pv(View.ALPHA, 0f, 1f), pv(View.TRANSLATION_Y, 16 * d, 0f)))
-        anims.add(a(container, F_FADE_AT, F_FADE_DUR, sine,
-            pv(View.ALPHA, 1f, 0f), pv(View.SCALE_X, 1f, 1.03f), pv(View.SCALE_Y, 1f, 1.03f)))
+        anims.add(
+            ObjectAnimator.ofPropertyValuesHolder(
+                phrase,
+                android.animation.PropertyValuesHolder.ofFloat(View.ALPHA, 0f, 1f),
+                android.animation.PropertyValuesHolder.ofFloat(View.TRANSLATION_Y, (PHRASE_Y_DP + 12f) * d, PHRASE_Y_DP * d)
+            ).also {
+                it.startDelay = F_PHRASE_AT
+                it.duration = F_PHRASE_DUR
+                it.interpolator = ease
+            }
+        )
+        anims.add(
+            ObjectAnimator.ofFloat(container, View.ALPHA, 1f, 0f).also {
+                it.startDelay = F_FADE_AT
+                it.duration = F_FADE_DUR
+                it.interpolator = sine
+            }
+        )
         container.setLayerType(View.LAYER_TYPE_HARDWARE, null)
-        android.animation.AnimatorSet().apply {
+        AnimatorSet().apply {
             playTogether(anims)
             addListener(object : AnimatorListenerAdapter() {
                 override fun onAnimationEnd(animation: Animator) {
@@ -236,7 +273,7 @@ object SplashAnimator {
     private fun installSystemExit(activity: Activity, onFinished: (() -> Unit)?) {
         activity.splashScreen.setOnExitAnimationListener { splash ->
             splash.iconView?.visibility = View.INVISIBLE
-            val size = (288 * activity.resources.displayMetrics.density).toInt()
+            val size = (LOGO_SIZE_DP * activity.resources.displayMetrics.density).toInt()
             val logo = ImageView(activity).apply {
                 setImageResource(R.drawable.splash_icon_animated)
             }
@@ -248,8 +285,6 @@ object SplashAnimator {
                         activity = activity,
                         container = splash,
                         logo = logo,
-                        logoUp = 50f,
-                        textFinalY = 28f,
                         onDone = {
                             splash.remove()
                             onFinished?.invoke()
@@ -261,12 +296,12 @@ object SplashAnimator {
     }
     private fun installOverlay(activity: Activity, onFinished: (() -> Unit)?) {
         val decor = activity.window.decorView as ViewGroup
-        val size = (120 * activity.resources.displayMetrics.density).toInt()
+        val size = (LOGO_SIZE_DP * activity.resources.displayMetrics.density).toInt()
         val logo = ImageView(activity).apply {
             setImageResource(R.drawable.splash_icon_animated)
         }
         val overlay = FrameLayout(activity).apply {
-            setBackgroundColor(ContextCompat.getColor(activity, R.color.bg_dark))
+            setBackgroundColor(ContextCompat.getColor(activity, R.color.nm_bg))
             isClickable = true
             addView(logo, FrameLayout.LayoutParams(size, size, Gravity.CENTER))
         }
@@ -284,8 +319,6 @@ object SplashAnimator {
                     activity = activity,
                     container = overlay,
                     logo = logo,
-                    logoUp = 36f,
-                    textFinalY = 24f,
                     onDone = {
                         decor.removeView(overlay)
                         onFinished?.invoke()

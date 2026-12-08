@@ -33,6 +33,7 @@ internal class WatchChat(private val a: WatchActivity) {
         )
         adapter.onQuoteClick = { id -> jumpTo(id) }
         adapter.onReport = { m -> Reports.report(a, a.roomId, m) }
+        adapter.onAvatar = { m -> UserCard.show(a, m.uid, m.name) }
         b.recyclerChat.layoutManager = LinearLayoutManager(a).apply { stackFromEnd = true }
         b.recyclerChat.adapter = adapter
         ItemTouchHelper(
@@ -272,6 +273,13 @@ internal class WatchChat(private val a: WatchActivity) {
         return r
     }
     private fun playReactionFx(emoji: String, delta: Long) {
+        if (CustomReactions.isCustom(emoji)) {
+            val strength = delta.coerceIn(1L, 3L).toInt()
+            CustomReactions.load(emoji) { bmp ->
+                if (bmp != null && !a.isDestroyed && !a.isFinishing) b.reactionFx.burstBitmap(bmp, strength)
+            }
+            return
+        }
         RfxLog.d("2 activity " + emoji + " vis=" + b.reactionFx.visibility + " size=" + b.reactionFx.width + "x" + b.reactionFx.height)
         b.reactionFx.burst(emoji, delta.coerceIn(1L, 3L).toInt())
     }

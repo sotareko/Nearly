@@ -46,6 +46,43 @@ class UploadService : Service() {
         private var uiDone: ((String?, String?) -> Unit)? = null
         private var pending: Pair<String?, String?>? = null
         private var instance: UploadService? = null
+        var batchActive = false
+            private set
+        private var batchTitle = ""
+        private var batchText = ""
+        private var batchPct = 0
+        private var batchCancel: (() -> Unit)? = null
+
+        /** Пакетная работа (сжатие + загрузка нескольких качеств): сервис и уведомление живут до batchEnd. */
+        fun batchStart(ctx: Context, onCancel: () -> Unit) {
+            val app = ctx.applicationContext
+            batchActive = true
+            batchTitle = "Подготовка…"
+            batchText = ""
+            batchPct = 0
+            batchCancel = onCancel
+            cancelling = false
+            openClass = (ctx as? Activity)?.javaClass
+            try {
+                ContextCompat.startForegroundService(app, Intent(app, UploadService::class.java))
+            } catch (e: Exception) {
+                // без уведомления всё равно пойдёт
+            }
+        }
+
+        fun batchUpdate(title: String, pct: Int, text: String) {
+            batchTitle = title
+            batchPct = pct
+            batchText = text
+            instance?.refresh(false)
+        }
+
+        fun batchEnd(app: Context, ok: Boolean, err: String?) {
+            batchActive = false
+            batchCancel = null
+            instance?.stopWork()
+            if (err != "CANCELLED") showResult(app, if (ok) "ok" else null, err)
+        }
 
         /** Замена VideoTransfer.upload: те же аргументы, тот же результат. */
         fun upload(
@@ -108,6 +145,7 @@ class UploadService : Service() {
         fun cancel() {
             cancelling = true
             handle?.cancel()
+            batchCancel?.invoke()
             instance?.refresh(true)
         }
 
@@ -178,7 +216,7 @@ class UploadService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_CANCEL) {
-            if (running) cancel() else stopSelf()
+            if (running || batchActive) cancel() else stopSelf()
             return START_NOT_STICKY
         }
         ensureChannel(this)
@@ -188,7 +226,7 @@ class UploadService : Service() {
         } else {
             startForeground(ID_PROGRESS, n)
         }
-        if (!running) stopWork()
+        if (!running && !batchActive) stopWork()
         return START_NOT_STICKY
     }
 
@@ -213,12 +251,15 @@ class UploadService : Service() {
     private fun build(): Notification {
         val total = totalBytes
         val done = doneBytes
-        val pct = if (total > 0L) (done * 100L / total).toInt().coerceIn(0, 100) else 0
+        val pct = if (batchActive) batchPct.coerceIn(0, 100)
+        else if (total > 0L) (done * 100L / total).toInt().coerceIn(0, 100) else 0
+        val text = if (batchActive) batchText else "$pct% · ${done / MB} из ${total / MB} МБ"
+        val ttl = if (cancelling) "Отмена загрузки…" else if (batchActive) batchTitle else "Видео загружается"
         val b = NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.stat_sys_upload)
-            .setContentTitle(if (cancelling) "Отмена загрузки…" else "Видео загружается")
-            .setContentText("$pct% · ${done / MB} из ${total / MB} МБ")
-            .setProgress(100, pct, total <= 0L)
+            .setContentTitle(ttl)
+            .setContentText(text)
+            .setProgress(100, pct, !batchActive && total <= 0L)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setContentIntent(openIntent(this))

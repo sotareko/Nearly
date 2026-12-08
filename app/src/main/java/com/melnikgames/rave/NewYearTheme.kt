@@ -45,6 +45,11 @@ object NewYearTheme {
 
     fun isOn(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_ON, false)
 
+    fun setOn(ctx: Context, on: Boolean) {
+        prefs(ctx).edit().putBoolean(KEY_ON, on).apply()
+    }
+
+
     /** Зовётся при старте приложения: заранее готовит ёлку, чтобы на экранах она была сразу. */
     fun preload(app: Context) = TreeArt.warm(app, isOn(app))
 
@@ -150,8 +155,9 @@ object NewYearTheme {
 
         fun start() {
             val on = isOn(ctx)
-            addToggle(on)
+            
             if (on) apply(true, false)
+            watch()
         }
 
         private fun addToggle(initial: Boolean) {
@@ -192,10 +198,34 @@ object NewYearTheme {
             ThemeLink.ny = java.lang.ref.WeakReference(sw)
         }
 
+        private var shown = false
+
+        /** Тему переключают в профиле: следим за настройкой и обновляем главный экран на лету. */
+        private fun watch() {
+            val p = prefs(ctx)
+            val l = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+                if (key == KEY_ON) {
+                    val want = isOn(ctx)
+                    if (want != shown) apply(want, false)
+                }
+            }
+            p.registerOnSharedPreferenceChangeListener(l)
+            root.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(v: View) {
+                    p.registerOnSharedPreferenceChangeListener(l)
+                }
+
+                override fun onViewDetachedFromWindow(v: View) {
+                    p.unregisterOnSharedPreferenceChangeListener(l)
+                }
+            })
+        }
+
         private fun blueGrad(start: Int, end: Int): Drawable =
             GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(start, end)).apply { cornerRadius = 24f * d }
 
         private fun apply(on: Boolean, animate: Boolean) {
+            shown = on
             if (on) {
                 if (back == null) {
                     back = NewYearBackView(ctx).also { root.addView(it, 0, fill()) }
