@@ -1,0 +1,60 @@
+name: tg-notify
+
+# Запускается после workflow "Test build" на ветке test.
+# Файл должен лежать в основной ветке репозитория, иначе GitHub его не увидит.
+on:
+  workflow_run:
+    workflows: ["Test build"]
+    types: [completed]
+    branches: [test]
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Скачать APK
+        if: github.event.workflow_run.conclusion == 'success'
+        uses: actions/download-artifact@v4
+        with:
+          name: nearly-test-apk
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: apk
+      - name: Отправить в Telegram
+        env:
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          CHAT: "5799899840"
+          CONCL: ${{ github.event.workflow_run.conclusion }}
+          MSG: ${{ github.event.workflow_run.head_commit.message }}
+          NUM: ${{ github.event.workflow_run.run_number }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+        run: |
+          set -eu
+          [ -n "$TG_BOT_TOKEN" ] || { echo "нет секрета TG_BOT_TOKEN"; exit 1; }
+          TITLE="$(printf '%s' "$MSG" | head -n1 | cut -c1-200)"
+          API="https://api.telegram.org/bot${TG_BOT_TOKEN}"
+          if [ "$CONCL" = "success" ]; then
+            APK="$(find apk -name '*.apk' | head -n1)"
+            if [ -n "$APK" ]; then
+              curl -fsS "$API/sendDocument" \
+                -F "chat_id=$CHAT" \
+                -F "document=@$APK" \
+                --form-string "caption=✅ Сборка #$NUM готова
+          $TITLE" >/dev/null
+            else
+              curl -fsS "$API/sendMessage" \
+                --data-urlencode "chat_id=$CHAT" \
+                --data-urlencode "text=Сборка #$NUM прошла, но APK не найден: $RUN_URL" >/dev/null
+            fi
+          else
+            curl -fsS "$API/sendMessage" \
+              --data-urlencode "chat_id=$CHAT" \
+              --data-urlencode "text=❌ Сборка #$NUM не собралась ($CONCL)
+          $TITLE
+          $RUN_URL" >/dev/null
+          fi
+          echo "отправлено"
