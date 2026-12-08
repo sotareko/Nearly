@@ -18,6 +18,7 @@ import traceback
 from concurrent.futures import ThreadPoolExecutor
 
 import requests
+import release_cmd
 
 TOKEN = os.environ.get("TG_BOT_TOKEN", "").strip()
 SA_JSON = os.environ.get("FIREBASE_SA_JSON", "").strip()
@@ -310,6 +311,10 @@ def on_message(fb, m):
     uid_tg = (m.get("from") or {}).get("id", chat_id)
     text = (m.get("text") or "").strip()
     st = m.get("sticker")
+    release_cmd.remember(fb, m["chat"])
+    if text.startswith("/release"):
+        release_cmd.handle(fb, uid_tg, chat_id)
+        return
     if st:
         if st.get("is_animated"):
             say(chat_id, "Анимированные стикеры (.tgs) пока не поддерживаются. Обычные и видеостикеры подходят.")

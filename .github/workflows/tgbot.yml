@@ -6,6 +6,10 @@ on:
   workflow_dispatch:
 
 # Один бот за раз: следующий запуск ждёт, пока закончится предыдущий, и подхватывает его работу.
+permissions:
+  contents: read
+  actions: write
+
 concurrency:
   group: tgbot
   cancel-in-progress: false
@@ -32,3 +36,7 @@ jobs:
           S3_KEY: ${{ secrets.S3_KEY }}
           S3_SECRET: ${{ secrets.S3_SECRET }}
           RUN_MINUTES: "345"
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TG_ADMIN_IDS: ${{ secrets.TG_ADMIN_IDS }}
+          RELEASE_WORKFLOW: "release.yml"
+          RELEASE_REF: "test"
