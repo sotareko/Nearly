@@ -25,7 +25,8 @@ data class ChatMessage(
     val replyToName: String? = null,
     val replyToText: String? = null,
     val photoUrl: String? = null,
-    val stickerUrl: String? = null
+    val stickerUrl: String? = null,
+    val edited: Long = 0L
 )
 fun ChatMessage.previewText(ctx: Context): String = when {
     photoBase64 != null || photoUrl != null -> ctx.getString(R.string.photo_label)

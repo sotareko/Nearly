@@ -34,6 +34,7 @@ internal class WatchChat(private val a: WatchActivity) {
         adapter.onQuoteClick = { id -> jumpTo(id) }
         adapter.onReport = { m -> Reports.report(a, a.roomId, m) }
         adapter.onAvatar = { m -> UserCard.show(a, m.uid, m.name) }
+        adapter.onMessageMenu = { m -> showMessageMenu(m) }
         b.recyclerChat.layoutManager = LinearLayoutManager(a).apply { stackFromEnd = true }
         b.recyclerChat.adapter = adapter
         ItemTouchHelper(
@@ -117,6 +118,7 @@ internal class WatchChat(private val a: WatchActivity) {
             override fun onChildChanged(snapshot: DataSnapshot, previousChildName: String?) {
                 val key = snapshot.key ?: return
                 handleReactionsChanged(key, snapshot)
+                handleEdited(key, snapshot)
             }
             override fun onChildRemoved(snapshot: DataSnapshot) {}
             override fun onChildMoved(snapshot: DataSnapshot, previousChildName: String?) {}
@@ -164,6 +166,7 @@ internal class WatchChat(private val a: WatchActivity) {
                     override fun onChildChanged(snapshot: DataSnapshot, previousChildName: String?) {
                         val key = snapshot.key ?: return
                         handleReactionsChanged(key, snapshot)
+                        handleEdited(key, snapshot)
                     }
                     override fun onChildRemoved(snapshot: DataSnapshot) {}
                     override fun onChildMoved(snapshot: DataSnapshot, previousChildName: String?) {}
@@ -221,7 +224,8 @@ internal class WatchChat(private val a: WatchActivity) {
             replyToName = snapshot.child("replyToName").value as? String,
             replyToText = snapshot.child("replyToText").value as? String,
             photoUrl = (snapshot.child("photoUrl").value as? String)?.takeIf { it.isNotEmpty() },
-            stickerUrl = (snapshot.child("stickerUrl").value as? String)?.takeIf { it.isNotEmpty() }
+            stickerUrl = (snapshot.child("stickerUrl").value as? String)?.takeIf { it.isNotEmpty() },
+            edited = a.wLng(snapshot, "edited")
         )
     }
     private fun startReply(m: ChatMessage) {
@@ -242,6 +246,75 @@ internal class WatchChat(private val a: WatchActivity) {
         msg["replyToId"] = r.id
         msg["replyToName"] = r.name
         msg["replyToText"] = r.previewText(a)
+    }
+    private fun handleEdited(key: String, snapshot: DataSnapshot) {
+        adapter.updateText(key, a.wStr(snapshot, "text"), a.wLng(snapshot, "edited"))
+    }
+    private fun canEdit(m: ChatMessage): Boolean =
+        m.id.isNotEmpty() && !m.system && a.uid.isNotEmpty() && m.uid == a.uid && m.text.isNotEmpty() &&
+            m.photoUrl == null && m.photoBase64 == null && m.stickerUrl == null && m.stickerBase64 == null
+    fun showMessageMenu(m: ChatMessage) {
+        if (m.id.isEmpty() || m.system || a.isFinishing || a.isDestroyed) return
+        val items = ArrayList<Pair<String, () -> Unit>>()
+        items.add(Pair("Ответить", { startReply(m) }))
+        if (m.text.isNotEmpty()) items.add(Pair("Скопировать текст", { copyText(m.text) }))
+        if (canEdit(m)) items.add(Pair("Изменить", { showEditDialog(m) }))
+        NearlyDialog.list(a, "Сообщение", m.previewText(a), items)
+    }
+    private fun copyText(text: String) {
+        val cm = a.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+        cm.setPrimaryClip(android.content.ClipData.newPlainText("Nearly", text))
+        a.wToast("Скопировано")
+    }
+    private fun showEditDialog(m: ChatMessage) {
+        val et = android.widget.EditText(a)
+        et.setText(m.text)
+        et.setSelection(et.text.length)
+        et.setTextColor(0xFFECEAE4.toInt())
+        et.setHintTextColor(androidx.core.content.ContextCompat.getColor(a, R.color.nm_text_dim))
+        et.hint = "Сообщение"
+        et.backgroundTintList = android.content.res.ColorStateList.valueOf(
+            androidx.core.content.ContextCompat.getColor(a, R.color.nm_accent)
+        )
+        et.filters = arrayOf<android.text.InputFilter>(android.text.InputFilter.LengthFilter(1000))
+        et.inputType = android.text.InputType.TYPE_CLASS_TEXT or
+            android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or
+            android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+        et.maxLines = 6
+        val imm = a.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+        var dlg: android.app.Dialog? = null
+        dlg = NearlyDialog.show(
+            a, "Изменить сообщение", null, et,
+            listOf(
+                NearlyDialog.Action("Отмена"),
+                NearlyDialog.Action("Сохранить", true) {
+                    val t = et.text.toString().trim().take(1000)
+                    if (t.isEmpty()) {
+                        a.wToast("Сообщение не может быть пустым")
+                    } else {
+                        imm.hideSoftInputFromWindow(et.windowToken, 0)
+                        dlg?.dismiss()
+                        if (t != m.text) saveEdit(m, t)
+                    }
+                }
+            )
+        )
+        dlg?.window?.setSoftInputMode(
+            android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE or
+                android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+        )
+        et.requestFocus()
+        et.post { imm.showSoftInput(et, InputMethodManager.SHOW_IMPLICIT) }
+    }
+    private fun saveEdit(m: ChatMessage, t: String) {
+        if (a.uid.isEmpty() || m.id.isEmpty()) return
+        val ref = Fb.room(a.roomId).child("messages").child(m.id)
+        val upd = hashMapOf<String, Any>("text" to t, "edited" to ServerValue.TIMESTAMP)
+        ref.updateChildren(upd).addOnFailureListener {
+            ref.child("text").setValue(t).addOnFailureListener {
+                a.wToast("Не удалось изменить: правила базы не разрешают")
+            }
+        }
     }
     private fun handleReactionsChanged(key: String, snapshot: DataSnapshot) {
         val now = parseReactions(snapshot)

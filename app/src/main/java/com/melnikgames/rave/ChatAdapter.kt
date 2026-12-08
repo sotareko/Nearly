@@ -44,6 +44,7 @@ class ChatAdapter(
     var onQuoteClick: ((String) -> Unit)? = null
     var onReport: ((ChatMessage) -> Unit)? = null
     var onAvatar: ((ChatMessage) -> Unit)? = null
+    var onMessageMenu: ((ChatMessage) -> Unit)? = null
     // ---------- звезда: добавить стикер из чата себе / убрать свой ----------
     private var stickersUnlisten: (() -> Unit)? = null
     private var stickersLoaded = false
@@ -263,6 +264,15 @@ class ChatAdapter(
     fun addSystem(text: String) {
         add(ChatMessage("", "", "", text, System.currentTimeMillis(), null, emptyMap(), true))
     }
+    fun updateText(id: String, text: String, edited: Long) {
+        if (id.isEmpty()) return
+        val idx = items.indexOfFirst { it.id == id }
+        if (idx < 0) return
+        val old = items[idx]
+        if (old.text == text && old.edited == edited) return
+        items[idx] = old.copy(text = text, edited = edited)
+        notifyItemChanged(idx)
+    }
     var onReactionGrow: ((String, String, Long) -> Unit)? = null
     fun updateReactions(id: String, reactions: Map<String, Long>) {
         if (id.isEmpty()) return
@@ -345,7 +355,7 @@ class ChatAdapter(
             return
         }
         val m = items[position]
-        val time = if (m.ts > 0) timeFormat.format(Date(m.ts)) else ""
+        val time = (if (m.ts > 0) timeFormat.format(Date(m.ts)) else "") + (if (m.edited > 0L) " · изм." else "")
         holder.itemView.scaleX = 1f
         holder.itemView.scaleY = 1f
         holder.itemView.alpha = 1f
@@ -406,6 +416,14 @@ class ChatAdapter(
             return
         }
         v.isClickable = true
+        v.isLongClickable = true
+        v.setOnLongClickListener {
+            v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            v.animate().cancel()
+            v.animate().scaleX(1f).scaleY(1f).setDuration(140).start()
+            onMessageMenu?.invoke(m)
+            true
+        }
         v.setOnTouchListener { view, ev ->
             when (ev.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
@@ -666,6 +684,8 @@ class ChatAdapter(
     private fun bindContent(txt: TextView, img: ImageView, m: ChatMessage) {
         img.tag = null
         img.setOnClickListener(null)
+        img.setOnLongClickListener(null)
+        img.isLongClickable = false
         img.isClickable = false
         txt.setOnClickListener(null)
         txt.isClickable = false
@@ -680,6 +700,7 @@ class ChatAdapter(
             applySize(img, isPhoto)
             img.visibility = View.VISIBLE
             txt.visibility = View.GONE
+            if (isPhoto) img.setOnLongClickListener { onMessageMenu?.invoke(m); true }
             loadChatImage(txt, img, m, url)
         } else if (legacy != null) {
             val isPhoto = m.photoBase64 != null
