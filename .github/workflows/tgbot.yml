@@ -38,4 +38,5 @@ jobs:
           RUN_MINUTES: "345"
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TG_ADMIN_IDS: ${{ secrets.TG_ADMIN_IDS }}
-          RELEASE_WORKFLOW: "release.yml"
+          RELEASE_WORKFLOW: "build.yml"
+          RELEASE_REF: "test"
