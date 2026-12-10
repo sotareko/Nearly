@@ -994,21 +994,6 @@ class AdminActivity : BaseActivity() {
             })
         dlg.show()
     }
-    private fun askExportAll() {
-        if (exporting) { say("Экспорт уже идёт"); return }
-        if (loading) { say("Дождись окончания загрузки списка"); return }
-        confirm("Экспорт всех чатов в DOCX",
-            "Будут выгружены сообщения всех комнат: аватарки, имена, время, текст, стикеры, фото, реакции и цитаты. " +
-                    "Системных сообщений («вошёл/вышел») в базе нет, поэтому в файл они не попадут. " +
-                    "Это может занять несколько минут и потратить трафик.") {
-            val stamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.US).format(Date())
-            try {
-                exportPicker.launch("nearly_chats_$stamp.docx")
-            } catch (e: Exception) {
-                say("Не удалось открыть выбор файла")
-            }
-        }
-    }
     private fun startExport(uri: Uri) {
         if (exporting || pickedRoom.isEmpty()) return
         if (FirebaseAuth.getInstance().currentUser?.uid != ADMIN_UID) return

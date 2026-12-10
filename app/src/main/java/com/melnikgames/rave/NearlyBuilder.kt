@@ -3,7 +3,6 @@ package com.melnikgames.rave
 import android.app.Activity
 import android.app.Dialog
 import android.content.DialogInterface
-import android.graphics.Typeface
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View

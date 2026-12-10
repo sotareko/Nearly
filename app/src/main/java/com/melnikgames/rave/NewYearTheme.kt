@@ -2,21 +2,18 @@ package com.melnikgames.rave
 
 import android.app.Activity
 import android.content.Context
-import android.content.res.ColorStateList
 import android.graphics.*
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
-import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
-import androidx.appcompat.widget.SwitchCompat
 import androidx.core.graphics.ColorUtils
 import java.io.File
 import java.io.FileOutputStream
@@ -158,44 +155,6 @@ object NewYearTheme {
             
             if (on) apply(true, false)
             watch()
-        }
-
-        private fun addToggle(initial: Boolean) {
-            fun tint(on: Int, off: Int) = ColorStateList(
-                arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(on, off)
-            )
-            val sw = SwitchCompat(ctx).apply {
-                isChecked = initial
-                thumbTintList = tint(Color.WHITE, 0xFFB9AEDC.toInt())
-                trackTintList = tint(0xFF38BDF8.toInt(), 0x33FFFFFF)
-            }
-            val label = TextView(ctx).apply {
-                text = "❄️ Новый год"
-                setTextColor(Color.WHITE)
-                textSize = 14f
-            }
-            val pill = GradientDrawable().apply {
-                cornerRadius = 22f * d
-                setColor(0x1AFFFFFF)
-                setStroke(maxOf(1, d.toInt()), 0x33FFFFFF)
-            }
-            val wrap = LinearLayout.LayoutParams.WRAP_CONTENT
-            val row = LinearLayout(ctx).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                background = pill
-                setPadding((14f * d).toInt(), (6f * d).toInt(), (8f * d).toInt(), (6f * d).toInt())
-                addView(label, LinearLayout.LayoutParams(wrap, wrap).apply { marginEnd = (10f * d).toInt() })
-                addView(sw, LinearLayout.LayoutParams(wrap, wrap))
-                setOnClickListener { sw.toggle() }
-            }
-            sw.setOnCheckedChangeListener { _, on ->
-                if (on) HalloweenTheme.disable(ctx)
-                prefs(ctx).edit().putBoolean(KEY_ON, on).apply()
-                apply(on, true)
-            }
-            ThemeLink.addRow(hero, row, d)
-            ThemeLink.ny = java.lang.ref.WeakReference(sw)
         }
 
         private var shown = false

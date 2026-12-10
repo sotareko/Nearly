@@ -1,10 +1,6 @@
 package com.melnikgames.rave
 import android.os.SystemClock
-import android.util.TypedValue
-import android.view.Gravity
 import android.view.View
-import android.view.ViewGroup
-import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
@@ -131,66 +127,6 @@ internal class WatchSync(private val a: WatchActivity) {
         handler.post(driftRunnable)
     }
     private var driftView: TextView? = null
-    private fun ensureDriftView() {
-        if (driftView != null) return
-        val d = a.resources.displayMetrics.density
-        val tv = TextView(a)
-        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-        tv.typeface = android.graphics.Typeface.MONOSPACE
-        tv.gravity = Gravity.CENTER
-        tv.maxLines = 1
-        tv.setPadding((8 * d).toInt(), (3 * d).toInt(), (8 * d).toInt(), (3 * d).toInt())
-        tv.setBackgroundColor(0x99000000.toInt())
-        tv.setTextColor(0xFF4CC2A1.toInt())
-        tv.visibility = View.GONE
-        val lp = FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-            Gravity.TOP or Gravity.START
-        )
-        val m = (8 * d).toInt()
-        lp.setMargins(m, m, m, m)
-        b.playerContainer.addView(tv, lp)
-        driftView = tv
-        tv.post(object : Runnable {
-            override fun run() {
-                updateDriftView()
-                if (tv.isAttachedToWindow) tv.postDelayed(this, 250)
-            }
-        })
-    }
-    private fun updateDriftView() {
-        val tv = driftView ?: return
-        val p = a.player
-        val s = syncState
-        if (p == null || s == null) {
-            tv.visibility = View.GONE
-            return
-        }
-        tv.visibility = View.VISIBLE
-        val text: String
-        val color: Int
-        if (a.wPresence.onlineOthers.isEmpty()) {
-            text = "\u2014 \u043e\u0434\u0438\u043d \u0432 \u043a\u043e\u043c\u043d\u0430\u0442\u0435"
-            color = 0xFF959AA1.toInt()
-        } else if (p.playbackState == Player.STATE_BUFFERING) {
-            text = "\u23F3 \u0431\u0443\u0444\u0435\u0440\u0438\u0437\u0430\u0446\u0438\u044f"
-            color = 0xFFF59E0B.toInt()
-        } else {
-            val diff = expectedPosition(s, p) - p.currentPosition
-            val ab = Math.abs(diff)
-            val pause = if (s.isPlaying) "" else "\u23F8 "
-            val ms = " \u043c\u0441"
-            text = if (ab < 500L) pause + "\u2713 " + diff + ms
-            else if (diff > 0) pause + "\u043e\u0442\u0441\u0442\u0430\u044e " + ab + ms
-            else pause + "\u0432\u043f\u0435\u0440\u0435\u0434\u0438 " + ab + ms
-            color = if (ab < 500L) 0xFF4CC2A1.toInt()
-            else if (ab <= 3000L) 0xFFF59E0B.toInt()
-            else 0xFFEF4444.toInt()
-        }
-        if (tv.text.toString() != text) tv.text = text
-        if (tv.currentTextColor != color) tv.setTextColor(color)
-    }
     private fun checkDrift() {
         val p = a.player ?: return
         val s = syncState ?: return

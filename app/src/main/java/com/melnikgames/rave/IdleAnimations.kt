@@ -4,7 +4,6 @@ import android.animation.ObjectAnimator
 import android.view.View
 import android.view.ViewGroup
 import android.view.animation.AccelerateDecelerateInterpolator
-import android.view.animation.LinearInterpolator
 import com.melnikgames.rave.databinding.ActivityMainBinding
 
 object IdleAnimations {
@@ -24,16 +23,6 @@ object IdleAnimations {
             }
             p = p.parent as? View
         }
-    }
-
-    private fun spin(v: View, ms: Long, out: MutableList<ObjectAnimator>) {
-        val a = ObjectAnimator.ofFloat(v, "rotation", 0f, 360f)
-        a.duration = ms
-        a.repeatCount = ObjectAnimator.INFINITE
-        a.repeatMode = ObjectAnimator.RESTART
-        a.interpolator = LinearInterpolator()
-        a.start()
-        out.add(a)
     }
 
     private fun pulse(v: View, from: Float, to: Float, ms: Long, out: MutableList<ObjectAnimator>) {

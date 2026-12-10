@@ -122,7 +122,6 @@ class ChatAdapter(
         private const val PHOTO_MAX_H_DP = 320
         private const val PHOTO_RADIUS_DP = 16
         private const val CHIP_HEIGHT_DP = 28
-        private const val PLUS_MIN_WIDTH_DP = 36
     }
     private val items = ArrayList<ChatMessage>()
     private val timeFormat = SimpleDateFormat("HH:mm", Locale.getDefault())

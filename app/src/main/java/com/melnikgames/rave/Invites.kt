@@ -1,7 +1,6 @@
 package com.melnikgames.rave
 import android.app.Activity
 import android.content.Intent
-import android.graphics.Color
 import android.graphics.Typeface
 import android.net.Uri
 import android.util.TypedValue
@@ -21,7 +20,6 @@ import com.google.firebase.database.ServerValue
 object Invites {
     private const val MAX_AGE_MS = 30 * 60 * 1000L
     private val TEXT = 0xFFECEAE4.toInt()
-    private val DIM = 0xFF959AA1.toInt()
     private val ACCENT = 0xFF4CC2A1.toInt()
     private val LINE = 0xFF272C31.toInt()
     private fun toast(a: Activity, msg: String) {

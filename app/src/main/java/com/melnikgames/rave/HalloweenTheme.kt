@@ -2,7 +2,6 @@ package com.melnikgames.rave
 
 import android.app.Activity
 import android.content.Context
-import android.content.res.ColorStateList
 import android.graphics.*
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
@@ -197,48 +196,6 @@ private class HwController(
         
         if (on) apply(true, false)
         watch()
-    }
-
-    private fun addToggle(initial: Boolean) {
-        fun tint(on: Int, off: Int) = ColorStateList(
-            arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(on, off)
-        )
-        val sw = SwitchCompat(ctx).apply {
-            isChecked = initial
-            thumbTintList = tint(Color.WHITE, hc(0xFFB9AEDC))
-            trackTintList = tint(hc(0xFFFF8F00), 0x33FFFFFF)
-        }
-        val label = TextView(ctx).apply {
-            text = "🎃 Хеллоуин"
-            setTextColor(Color.WHITE)
-            textSize = 14f
-        }
-        val pill = GradientDrawable().apply {
-            cornerRadius = 22f * d
-            setColor(0x1AFFFFFF)
-            setStroke(maxOf(1, d.toInt()), 0x33FFFFFF)
-        }
-        val wrap = LinearLayout.LayoutParams.WRAP_CONTENT
-        val row = LinearLayout(ctx).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            background = pill
-            setPadding((14f * d).toInt(), (6f * d).toInt(), (8f * d).toInt(), (6f * d).toInt())
-            addView(label, LinearLayout.LayoutParams(wrap, wrap).apply { marginEnd = (10f * d).toInt() })
-            addView(sw, LinearLayout.LayoutParams(wrap, wrap))
-            setOnClickListener { sw.toggle() }
-        }
-        sw.setOnCheckedChangeListener { _, on ->
-            if (on) {
-                HalloweenTheme.clearNewYear(ctx)
-                val ny = ThemeLink.ny?.get()
-                if (ny != null && ny.isChecked) ny.isChecked = false
-            }
-            HalloweenTheme.setOn(ctx, on)
-            apply(on, true)
-        }
-        ThemeLink.hw = WeakReference(sw)
-        ThemeLink.addRow(hero, row, d)
     }
 
     private var shown = false

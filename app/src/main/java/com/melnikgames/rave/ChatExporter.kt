@@ -402,37 +402,6 @@ object ChatExporter {
             }
             return ok.get() ?: throw DbError(err.get() ?: "нет доступа к базе")
         }
-        private fun listRooms(): List<String> {
-            val user = FirebaseAuth.getInstance().currentUser ?: throw IOException("нет входа")
-            val token = try {
-                Tasks.await(user.getIdToken(false), 30, TimeUnit.SECONDS).token
-            } catch (e: Exception) {
-                null
-            } ?: throw IOException("не удалось получить токен")
-            val base = Fb.db.reference.toString()
-            val url = URL(base.trimEnd('/') + "/rooms.json?shallow=true&auth=" + URLEncoder.encode(token, "UTF-8"))
-            val c = url.openConnection() as HttpURLConnection
-            c.connectTimeout = 15000
-            c.readTimeout = 30000
-            try {
-                if (c.responseCode != 200) {
-                    throw IOException("нет доступа к списку комнат (HTTP " + c.responseCode + "), проверь правила базы")
-                }
-                val text = c.inputStream.bufferedReader().use { it.readText() }
-                if (text.trim() == "null") return emptyList()
-                val o = JSONObject(text)
-                val out = ArrayList<String>()
-                val it = o.keys()
-                while (it.hasNext()) {
-                    val k = it.next()
-                    if (Fb.isValidCode(k)) out.add(k)
-                }
-                out.sort()
-                return out
-            } finally {
-                c.disconnect()
-            }
-        }
         private fun roomName(code: String): String {
             return try {
                 val r = Fb.room(code)

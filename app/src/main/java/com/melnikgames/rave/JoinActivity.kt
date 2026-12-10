@@ -7,7 +7,6 @@ import android.annotation.SuppressLint
 import android.content.Intent
 import android.graphics.LinearGradient
 import android.graphics.Matrix
-import android.graphics.Shader
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
@@ -318,73 +317,6 @@ class JoinActivity : BaseActivity() {
         reveal(b.btnConnect, 700, dp(34f))
         reveal(tabsBar, 820)
         skeleton?.let { reveal(it, 900) }
-    }
-    private fun startIdleAnimations() {
-        val ai = AccelerateDecelerateInterpolator()
-        loop(ObjectAnimator.ofPropertyValuesHolder(
-            b.orbPink,
-            PropertyValuesHolder.ofFloat(View.TRANSLATION_X, 0f, dp(56f)),
-            PropertyValuesHolder.ofFloat(View.SCALE_X, 1f, 1.22f),
-            PropertyValuesHolder.ofFloat(View.SCALE_Y, 1f, 1.22f),
-            PropertyValuesHolder.ofFloat(View.ALPHA, 0.75f, 1f)
-        ).apply { duration = 6800; interpolator = ai })
-        loop(ObjectAnimator.ofPropertyValuesHolder(
-            b.orbPurple,
-            PropertyValuesHolder.ofFloat(View.TRANSLATION_X, 0f, -dp(60f)),
-            PropertyValuesHolder.ofFloat(View.SCALE_X, 1.15f, 0.92f),
-            PropertyValuesHolder.ofFloat(View.SCALE_Y, 1.15f, 0.92f),
-            PropertyValuesHolder.ofFloat(View.ALPHA, 1f, 0.7f)
-        ).apply { duration = 8200; interpolator = ai })
-        loop(ObjectAnimator.ofFloat(b.heroBox, View.TRANSLATION_Y, 0f, -dp(9f))
-            .apply { duration = 2600; interpolator = ai })
-        loop(ObjectAnimator.ofPropertyValuesHolder(
-            b.heroOrb,
-            PropertyValuesHolder.ofFloat(View.SCALE_X, 0.95f, 1.18f),
-            PropertyValuesHolder.ofFloat(View.SCALE_Y, 0.95f, 1.18f),
-            PropertyValuesHolder.ofFloat(View.ALPHA, 0.7f, 1f)
-        ).apply { duration = 2900; interpolator = ai })
-        b.heroCard.cameraDistance = 9000f * resources.displayMetrics.density
-        loop(ObjectAnimator.ofFloat(b.heroCard, View.ROTATION_Y, -16f, 16f)
-            .apply { duration = 4200; interpolator = ai })
-        loop(ObjectAnimator.ofFloat(b.heroCard, View.ROTATION_X, 9f, -9f)
-            .apply { duration = 5300; interpolator = ai })
-        loop(ObjectAnimator.ofFloat(b.heroCard, View.ROTATION, -3f, 3f)
-            .apply { duration = 6100; interpolator = ai })
-    }
-    private fun startTitleShimmer() {
-        val tv = b.txtJoinBig
-        val base = ContextCompat.getColor(this, R.color.nm_text)
-        val hi = 0xFFF9A8D4.toInt()
-        val anim = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = 4800
-            interpolator = LinearInterpolator()
-        }
-        anim.addUpdateListener { va ->
-            val w = tv.width.toFloat()
-            if (w <= 0f) return@addUpdateListener
-            val band = w * 0.55f
-            val cur = titleShader
-            val sh: LinearGradient
-            if (cur == null || titleShaderW != w) {
-                sh = LinearGradient(
-                    0f, 0f, band, 0f,
-                    intArrayOf(base, hi, base),
-                    floatArrayOf(0f, 0.5f, 1f),
-                    Shader.TileMode.CLAMP
-                )
-                titleShader = sh
-                titleShaderW = w
-                tv.paint.shader = sh
-            } else {
-                sh = cur
-            }
-            val f = va.animatedValue as Float
-            val sweep = (f / 0.6f).coerceAtMost(1f)
-            titleMatrix.setTranslate(-band + (w + band) * sweep, 0f)
-            sh.setLocalMatrix(titleMatrix)
-            tv.invalidate()
-        }
-        loop(anim, reverse = false)
     }
     private fun setupInteractions() {
         pressEffect(b.btnBack, 0.86f)

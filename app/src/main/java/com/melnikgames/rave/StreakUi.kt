@@ -8,7 +8,6 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Handler
 import android.os.Looper
 import android.text.TextUtils
-import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -18,9 +17,16 @@ import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
 import androidx.core.graphics.ColorUtils
-import com.google.android.material.color.MaterialColors
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import java.lang.ref.WeakReference
+import android.app.Dialog
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.RippleDrawable
+import android.view.Window
+import android.view.WindowManager
+import android.view.ViewTreeObserver
+import android.view.animation.DecelerateInterpolator
+import androidx.core.content.ContextCompat
 object StreakUi {
     private const val TAG = "streak_overlay"
     private const val STREAKS_KEY = "streaks_json"
@@ -40,7 +46,7 @@ object StreakUi {
         val caption: TextView
     )
     private var ref: WeakReference<Holder>? = null
-    private var detailDlg: android.app.Dialog? = null
+    private var detailDlg: Dialog? = null
     private var watchedPrefs: SharedPreferences? = null
     private var watcher: SharedPreferences.OnSharedPreferenceChangeListener? = null
     private fun sp(c: Context) = c.getSharedPreferences("rave_prefs", Context.MODE_PRIVATE)
@@ -185,7 +191,7 @@ object StreakUi {
             this.rank = rank
             this.active = active
         }
-    private fun onSurface(c: Context): Int = androidx.core.content.ContextCompat.getColor(c, R.color.nm_text)
+    private fun onSurface(c: Context): Int = ContextCompat.getColor(c, R.color.nm_text)
     private fun label(c: Context, s: String, size: Float, color: Int, bold: Boolean = false): TextView =
         TextView(c).apply {
             text = s
@@ -207,7 +213,7 @@ object StreakUi {
             .setPositiveButton("Понятно") { _, _ -> onOk?.invoke() }
             .show()
     }
-    private fun startTicker(d: android.app.Dialog, block: () -> Unit) {
+    private fun startTicker(d: Dialog, block: () -> Unit) {
         val hd = Handler(Looper.getMainLooper())
         val r = object : Runnable {
             override fun run() {
@@ -234,18 +240,40 @@ object StreakUi {
             isClickable = true
             setOnClickListener { onClick() }
         }
-    private fun clr(c: Context, id: Int): Int = androidx.core.content.ContextCompat.getColor(c, id)
-    private fun rippleBg(): android.graphics.drawable.Drawable =
-        android.graphics.drawable.RippleDrawable(
-            ColorStateList.valueOf(0x22FFFFFF),
-            null,
-            android.graphics.drawable.ColorDrawable(0xFFFFFFFF.toInt())
-        )
+    private fun clr(c: Context, id: Int): Int = ContextCompat.getColor(c, id)
+    private fun rippleBg(): Drawable =
+        RippleDrawable(ColorStateList.valueOf(0x22FFFFFF), null, ColorDrawable(0xFFFFFFFF.toInt()))
     private fun hairline(c: Context): View =
         View(c).apply { setBackgroundColor(clr(c, R.color.nm_stroke)) }
-    private fun sheet(a: Activity, header: View, content: View, footer: View?): android.app.Dialog {
-        val dlg = android.app.Dialog(a)
-        dlg.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
+    private fun rnd(c: Context, dp: Int, color: Int) = GradientDrawable().apply {
+        cornerRadius = c.dp(dp).toFloat()
+        setColor(color)
+    }
+    private fun lpx(
+        c: Context, w: Int = MATCH, h: Int = WRAP,
+        top: Int = 0, left: Int = 0, right: Int = 0, wt: Float = 0f
+    ) = LinearLayout.LayoutParams(w, h, wt).also {
+        it.topMargin = c.dp(top)
+        it.leftMargin = c.dp(left)
+        it.rightMargin = c.dp(right)
+    }
+    private fun line1(a: Activity, text: String, size: Float, color: Int, bold: Boolean = false) =
+        label(a, text, size, color, bold).apply {
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+        }
+    private fun tapRow(a: Activity, l: Int, t: Int, r: Int, b: Int, onClick: () -> Unit) =
+        LinearLayout(a).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(a.dp(l), a.dp(t), a.dp(r), a.dp(b))
+            background = rippleBg()
+            isClickable = true
+            setOnClickListener { onClick() }
+        }
+    private fun sheet(a: Activity, header: View, content: View, footer: View?): Dialog {
+        val dlg = Dialog(a)
+        dlg.requestWindowFeature(Window.FEATURE_NO_TITLE)
         val root = LinearLayout(a).apply {
             orientation = LinearLayout.VERTICAL
             background = GradientDrawable().apply {
@@ -266,26 +294,25 @@ object StreakUi {
         sc.isVerticalScrollBarEnabled = false
         sc.overScrollMode = View.OVER_SCROLL_NEVER
         sc.addView(content)
-        root.addView(header, LinearLayout.LayoutParams(MATCH, WRAP))
-        root.addView(sc, LinearLayout.LayoutParams(MATCH, WRAP))
-        if (footer != null) root.addView(footer, LinearLayout.LayoutParams(MATCH, WRAP))
+        root.addView(header, lpx(a))
+        root.addView(sc, lpx(a))
+        if (footer != null) root.addView(footer, lpx(a))
         dlg.setContentView(root)
-        val w = dlg.window
-        if (w != null) {
-            w.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
-            w.setLayout(MATCH, WRAP)
-            w.setGravity(Gravity.BOTTOM)
-            w.addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-            w.setDimAmount(0.6f)
+        dlg.window?.apply {
+            setBackgroundDrawable(ColorDrawable(0))
+            setLayout(MATCH, WRAP)
+            setGravity(Gravity.BOTTOM)
+            addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            setDimAmount(0.6f)
         }
-        root.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
+        root.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
             override fun onPreDraw(): Boolean {
                 root.viewTreeObserver.removeOnPreDrawListener(this)
                 root.translationY = root.height.toFloat()
                 root.animate()
                     .translationY(0f)
                     .setDuration(280L)
-                    .setInterpolator(android.view.animation.DecelerateInterpolator(1.6f))
+                    .setInterpolator(DecelerateInterpolator(1.6f))
                     .start()
                 return true
             }
@@ -293,32 +320,26 @@ object StreakUi {
         dlg.show()
         return dlg
     }
-    private fun sheetHeader(a: Activity, title: String, right: String, onRight: () -> Unit): View {
-        val row = LinearLayout(a).apply {
+    private fun sheetHeader(a: Activity, title: String, right: String, onRight: () -> Unit): View =
+        LinearLayout(a).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(a.dp(22), a.dp(18), a.dp(10), a.dp(4))
+            addView(
+                line1(a, title, 26f, clr(a, R.color.nm_text), true).apply { letterSpacing = -0.02f },
+                lpx(a, 0, wt = 1f)
+            )
+            addView(
+                label(a, right, 14f, clr(a, R.color.nm_text_dim)).apply {
+                    gravity = Gravity.CENTER
+                    setPadding(a.dp(12), a.dp(10), a.dp(12), a.dp(10))
+                    background = rippleBg()
+                    isClickable = true
+                    setOnClickListener { onRight() }
+                },
+                lpx(a, WRAP)
+            )
         }
-        row.addView(
-            label(a, title, 26f, clr(a, R.color.nm_text), true).apply {
-                maxLines = 1
-                ellipsize = TextUtils.TruncateAt.END
-                letterSpacing = -0.02f
-            },
-            LinearLayout.LayoutParams(0, WRAP, 1f)
-        )
-        row.addView(
-            label(a, right, 14f, clr(a, R.color.nm_text_dim)).apply {
-                gravity = Gravity.CENTER
-                setPadding(a.dp(12), a.dp(10), a.dp(12), a.dp(10))
-                background = rippleBg()
-                isClickable = true
-                setOnClickListener { onRight() }
-            },
-            LinearLayout.LayoutParams(WRAP, WRAP)
-        )
-        return row
-    }
     private fun primaryButton(a: Activity, text: String, onClick: () -> Unit): TextView =
         TextView(a).apply {
             this.text = text
@@ -326,13 +347,8 @@ object StreakUi {
             gravity = Gravity.CENTER
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(clr(a, R.color.nm_on_accent))
-            background = android.graphics.drawable.RippleDrawable(
-                ColorStateList.valueOf(0x33000000),
-                GradientDrawable().apply {
-                    cornerRadius = a.dp(16).toFloat()
-                    setColor(clr(a, R.color.nm_accent))
-                },
-                null
+            background = RippleDrawable(
+                ColorStateList.valueOf(0x33000000), rnd(a, 16, clr(a, R.color.nm_accent)), null
             )
             isClickable = true
             setOnClickListener { onClick() }
@@ -358,14 +374,7 @@ object StreakUi {
         val alive = s.alive(t)
         val txt = clr(a, R.color.nm_text)
         val dim = clr(a, R.color.nm_text_dim)
-        val row = LinearLayout(a).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(a.dp(22), a.dp(14), a.dp(22), a.dp(14))
-            background = rippleBg()
-            isClickable = true
-            setOnClickListener { onClick() }
-        }
+        val row = tapRow(a, 22, 14, 22, 14, onClick)
         row.addView(
             TextView(a).apply {
                 text = s.current(t).toString()
@@ -376,52 +385,32 @@ object StreakUi {
                 letterSpacing = -0.03f
                 minWidth = a.dp(64)
             },
-            LinearLayout.LayoutParams(WRAP, WRAP)
+            lpx(a, WRAP)
         )
         val info = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
-        info.addView(label(a, s.name.ifEmpty { "Без имени" }, 16f, txt, true).apply {
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
-        })
+        info.addView(line1(a, s.name.ifEmpty { "Без имени" }, 16f, txt, true))
         val sub = label(a, statusShort(s, t), 12f, dim)
         subs.add(Pair(sub, s))
-        info.addView(sub, LinearLayout.LayoutParams(MATCH, WRAP).also { it.topMargin = a.dp(2) })
-        row.addView(info, LinearLayout.LayoutParams(0, WRAP, 1f).also {
-            it.leftMargin = a.dp(8)
-            it.rightMargin = a.dp(8)
-        })
+        info.addView(sub, lpx(a, top = 2))
+        row.addView(info, lpx(a, 0, left = 8, right = 8, wt = 1f))
         row.addView(
             fire(a, 34, alive, false, FlameView.rankOf(s.current(t))),
-            LinearLayout.LayoutParams(a.dp(34), a.dp(34))
+            lpx(a, a.dp(34), a.dp(34))
         )
         return row
     }
     private fun pendingRow(a: Activity, name: String, onClick: () -> Unit): View {
         val txt = clr(a, R.color.nm_text)
         val dim = clr(a, R.color.nm_text_dim)
-        val row = LinearLayout(a).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(a.dp(22), a.dp(14), a.dp(22), a.dp(14))
-            background = rippleBg()
-            isClickable = true
-            alpha = 0.75f
-            setOnClickListener { onClick() }
-        }
+        val row = tapRow(a, 22, 14, 22, 14, onClick).apply { alpha = 0.75f }
         row.addView(
             label(a, "…", 30f, dim, true).apply { minWidth = a.dp(64) },
-            LinearLayout.LayoutParams(WRAP, WRAP)
+            lpx(a, WRAP)
         )
         val info = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
-        info.addView(label(a, name.ifEmpty { "Без имени" }, 16f, txt, true).apply {
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
-        })
-        info.addView(
-            label(a, "Ждём ответа · тап, чтобы отменить", 12f, dim),
-            LinearLayout.LayoutParams(MATCH, WRAP).also { it.topMargin = a.dp(2) }
-        )
-        row.addView(info, LinearLayout.LayoutParams(0, WRAP, 1f).also { it.leftMargin = a.dp(8) })
+        info.addView(line1(a, name.ifEmpty { "Без имени" }, 16f, txt, true))
+        info.addView(label(a, "Ждём ответа · тап, чтобы отменить", 12f, dim), lpx(a, top = 2))
+        row.addView(info, lpx(a, 0, left = 8, wt = 1f))
         return row
     }
     private fun requestRow(a: Activity, name: String, onYes: () -> Unit, onNo: () -> Unit): View {
@@ -432,26 +421,20 @@ object StreakUi {
             orientation = LinearLayout.HORIZONTAL
             setPadding(a.dp(22), a.dp(14), a.dp(22), a.dp(10))
         }
-        row.addView(
-            View(a).apply { setBackgroundColor(acc) },
-            LinearLayout.LayoutParams(a.dp(3), MATCH).also { it.rightMargin = a.dp(14) }
-        )
+        row.addView(View(a).apply { setBackgroundColor(acc) }, lpx(a, a.dp(3), MATCH, right = 14))
         val body = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
         body.addView(
             label(a, (if (name.isEmpty()) "Друг" else name) + " зовёт в общий огонёк", 16f, txt, true)
         )
         body.addView(
             label(a, "Один на двоих: растёт, когда смотрите вместе.", 12f, dim),
-            LinearLayout.LayoutParams(MATCH, WRAP).also { it.topMargin = a.dp(2) }
+            lpx(a, top = 2)
         )
         val btns = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL }
-        btns.addView(textBtn(a, "Принять", acc, true, 0, onYes), LinearLayout.LayoutParams(WRAP, WRAP))
-        btns.addView(
-            textBtn(a, "Отклонить", dim, false, 14, onNo),
-            LinearLayout.LayoutParams(WRAP, WRAP).also { it.leftMargin = a.dp(14) }
-        )
-        body.addView(btns, LinearLayout.LayoutParams(WRAP, WRAP).also { it.topMargin = a.dp(4) })
-        row.addView(body, LinearLayout.LayoutParams(0, WRAP, 1f))
+        btns.addView(textBtn(a, "Принять", acc, true, 0, onYes), lpx(a, WRAP))
+        btns.addView(textBtn(a, "Отклонить", dim, false, 14, onNo), lpx(a, WRAP, left = 14))
+        body.addView(btns, lpx(a, WRAP, top = 4))
+        row.addView(body, lpx(a, 0, wt = 1f))
         return row
     }
     private fun showList(h: Holder) {
@@ -466,16 +449,11 @@ object StreakUi {
             orientation = LinearLayout.VERTICAL
             setPadding(0, a.dp(4), 0, a.dp(8))
         }
-        var dlg: android.app.Dialog? = null
+        var dlg: Dialog? = null
         val subs = ArrayList<Pair<TextView, StreakStore.Streak>>()
         fun add(v: View) {
-            if (col.childCount > 0) {
-                col.addView(hairline(a), LinearLayout.LayoutParams(MATCH, 1).also {
-                    it.leftMargin = a.dp(22)
-                    it.rightMargin = a.dp(22)
-                })
-            }
-            col.addView(v, LinearLayout.LayoutParams(MATCH, WRAP))
+            if (col.childCount > 0) col.addView(hairline(a), lpx(a, h = 1, left = 22, right = 22))
+            col.addView(v, lpx(a))
         }
         if (list.isEmpty() && inc.isEmpty() && out.isEmpty()) {
             col.addView(label(a,
@@ -596,55 +574,32 @@ object StreakUi {
         cd.setTextColor(if (need) WARN else main)
         cd.text = StreakStore.leftText(StreakStore.leftMs(s), true)
     }
-    private fun thinBar(c: Context, frac: Float, track: Int, fill: Int): View {
-        val bar = LinearLayout(c).apply {
+    private fun thinBar(c: Context, frac: Float, track: Int, fill: Int): View =
+        LinearLayout(c).apply {
             orientation = LinearLayout.HORIZONTAL
             weightSum = 1f
-            background = GradientDrawable().apply {
-                cornerRadius = c.dp(2).toFloat()
-                setColor(track)
+            background = rnd(c, 2, track)
+            val f = frac.coerceIn(0f, 1f)
+            if (f > 0f) addView(View(c).apply { background = rnd(c, 2, fill) }, lpx(c, 0, MATCH, wt = f))
+        }
+    private fun strip(a: Activity, s: StreakStore.Streak, t: Long, on: Int, off: Int): View =
+        LinearLayout(a).apply {
+            orientation = LinearLayout.HORIZONTAL
+            for (j in 13 downTo 0) {
+                addView(
+                    View(a).apply { background = rnd(a, 4, if (s.ranDay(t - j)) on else off) },
+                    lpx(a, 0, a.dp(26), left = if (j == 13) 0 else 4, wt = 1f)
+                )
             }
         }
-        val f = frac.coerceIn(0f, 1f)
-        if (f > 0f) {
-            bar.addView(View(c).apply {
-                background = GradientDrawable().apply {
-                    cornerRadius = c.dp(2).toFloat()
-                    setColor(fill)
-                }
-            }, LinearLayout.LayoutParams(0, MATCH, f))
-        }
-        return bar
-    }
-    private fun strip(a: Activity, s: StreakStore.Streak, t: Long, on: Int, off: Int): View {
-        val row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL }
-        for (j in 13 downTo 0) {
-            val ran = s.ranDay(t - j)
-            val cell = View(a).apply {
-                background = GradientDrawable().apply {
-                    cornerRadius = a.dp(4).toFloat()
-                    setColor(if (ran) on else off)
-                }
-            }
-            row.addView(cell, LinearLayout.LayoutParams(0, a.dp(26), 1f).also {
-                it.leftMargin = if (j == 13) 0 else a.dp(4)
-            })
-        }
-        return row
-    }
-    private fun statRow(a: Activity, k: String, v: String, dim: Int, txt: Int): View {
-        val row = LinearLayout(a).apply {
+    private fun statRow(a: Activity, k: String, v: String, dim: Int, txt: Int): View =
+        LinearLayout(a).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(0, a.dp(12), 0, a.dp(12))
+            addView(label(a, k, 14f, dim), lpx(a, 0, wt = 1f))
+            addView(line1(a, v, 14f, txt, true))
         }
-        row.addView(label(a, k, 14f, dim), LinearLayout.LayoutParams(0, WRAP, 1f))
-        row.addView(label(a, v, 14f, txt, true).apply {
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
-        })
-        return row
-    }
     private fun preview(
         a: Activity, s: StreakStore.Streak, t: Long, days: Int, txt: Int, dim: Int, acc: Int
     ): View {
@@ -654,17 +609,17 @@ object StreakUi {
             gravity = Gravity.CENTER_HORIZONTAL
         }
         val flame = fire(a, 72, true, false, 1)
-        box.addView(flame, LinearLayout.LayoutParams(a.dp(72), a.dp(72)).also { it.topMargin = a.dp(4) })
+        box.addView(flame, lpx(a, a.dp(72), a.dp(72), top = 4))
         val lbl = RollText(a, 15f, txt)
         val dt = label(a, "", 12f, dim).apply { gravity = Gravity.CENTER }
-        box.addView(lbl, LinearLayout.LayoutParams(MATCH, WRAP).also { it.topMargin = a.dp(4) })
-        box.addView(dt, LinearLayout.LayoutParams(MATCH, WRAP).also { it.topMargin = a.dp(2) })
+        box.addView(lbl, lpx(a, top = 4))
+        box.addView(dt, lpx(a, top = 2))
         val sb = SeekBar(a).apply {
             max = 89
             progressTintList = ColorStateList.valueOf(acc)
             thumbTintList = ColorStateList.valueOf(acc)
         }
-        box.addView(sb, LinearLayout.LayoutParams(MATCH, WRAP).also { it.topMargin = a.dp(6) })
+        box.addView(sb, lpx(a, top = 6))
         val chips = ArrayList<Pair<Int, TextView>>()
         fun show(d: Int) {
             val r = FlameView.rankOf(d)
@@ -698,12 +653,12 @@ object StreakUi {
                 setOnClickListener { sb.progress = m - 1 }
             }
             chips.add(Pair(m, tv))
-            row.addView(tv, LinearLayout.LayoutParams(0, WRAP, 1f))
+            row.addView(tv, lpx(a, 0, wt = 1f))
         }
-        box.addView(row, LinearLayout.LayoutParams(MATCH, WRAP).also { it.topMargin = a.dp(2) })
+        box.addView(row, lpx(a, top = 2))
         box.addView(label(a, "Даты — если смотреть вместе каждый день", 11f, dim).apply {
             gravity = Gravity.CENTER
-        }, LinearLayout.LayoutParams(MATCH, WRAP).also { it.topMargin = a.dp(4) })
+        }, lpx(a, top = 4))
         val start = (days + 1).coerceIn(1, 90)
         sb.progress = start - 1
         show(start)
@@ -725,13 +680,8 @@ object StreakUi {
         val txt = clr(a, R.color.nm_text)
         val dim = clr(a, R.color.nm_text_dim)
         val acc = clr(a, R.color.nm_accent)
-        val side = a.dp(22)
-        fun lp(top: Int, hh: Int = WRAP) = LinearLayout.LayoutParams(MATCH, hh).also {
-            it.topMargin = a.dp(top)
-            it.leftMargin = side
-            it.rightMargin = side
-        }
-        var dlg: android.app.Dialog? = null
+        fun lp(top: Int, hh: Int = WRAP) = lpx(a, h = hh, top = top, left = 22, right = 22)
+        var dlg: Dialog? = null
         val col = LinearLayout(a).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(0, 0, 0, a.dp(6))
@@ -753,16 +703,13 @@ object StreakUi {
         big.addView(
             label(a, StreakStore.rankName(days), 15f,
                 FlameView.rankColor(FlameView.rankOf(days)), true),
-            LinearLayout.LayoutParams(WRAP, WRAP).also { it.topMargin = a.dp(6) }
+            lpx(a, WRAP, top = 6)
         )
-        big.addView(
-            label(a, "Общий огонёк на двоих", 12f, dim),
-            LinearLayout.LayoutParams(WRAP, WRAP).also { it.topMargin = a.dp(2) }
-        )
-        hero.addView(big, LinearLayout.LayoutParams(0, WRAP, 1f))
+        big.addView(label(a, "Общий огонёк на двоих", 12f, dim), lpx(a, WRAP, top = 2))
+        hero.addView(big, lpx(a, 0, wt = 1f))
         hero.addView(
             fire(a, 96, days > 0, false, FlameView.rankOf(days)),
-            LinearLayout.LayoutParams(a.dp(96), a.dp(96))
+            lpx(a, a.dp(96), a.dp(96))
         )
         col.addView(hero, lp(8))
         val cdTitle = label(a, "", 12f, dim)
@@ -776,7 +723,7 @@ object StreakUi {
         rankRow.addView(
             label(a, if (next == null) "Высший ранг достигнут"
             else "До ранга «" + StreakStore.rankName(next) + "»", 12f, dim),
-            LinearLayout.LayoutParams(0, WRAP, 1f)
+            lpx(a, 0, wt = 1f)
         )
         if (next != null) {
             rankRow.addView(label(a, "ещё " + StreakStore.daysLabel(next - days), 12f, txt, true))
@@ -787,7 +734,7 @@ object StreakUi {
         col.addView(label(a, "Последние 14 дней", 12f, dim), lp(24))
         col.addView(strip(a, s, t, acc, ColorUtils.setAlphaComponent(txt, 36)), lp(8))
         val cap = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL }
-        cap.addView(label(a, "14 дней назад", 11f, dim), LinearLayout.LayoutParams(0, WRAP, 1f))
+        cap.addView(label(a, "14 дней назад", 11f, dim), lpx(a, 0, wt = 1f))
         cap.addView(label(a, "сегодня", 11f, dim))
         col.addView(cap, lp(6))
         val lastText = when {
@@ -811,8 +758,8 @@ object StreakUi {
         )
         val stats = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
         for ((i, r) in rows.withIndex()) {
-            if (i > 0) stats.addView(hairline(a), LinearLayout.LayoutParams(MATCH, 1))
-            stats.addView(statRow(a, r.first, r.second, dim, txt), LinearLayout.LayoutParams(MATCH, WRAP))
+            if (i > 0) stats.addView(hairline(a), lpx(a, h = 1))
+            stats.addView(statRow(a, r.first, r.second, dim, txt), lpx(a))
         }
         col.addView(hairline(a), lp(20, 1))
         col.addView(stats, lp(0))
@@ -820,19 +767,12 @@ object StreakUi {
         col.addView(label(a, hint, 13f, dim).apply { setLineSpacing(0f, 1.15f) }, lp(14))
         val pv = preview(a, s, t, days, txt, dim, acc).apply { visibility = View.GONE }
         val pvState = label(a, "Показать", 13f, acc, true)
-        val pvRow = LinearLayout(a).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, a.dp(12), 0, a.dp(12))
-            background = rippleBg()
-            isClickable = true
-            setOnClickListener {
-                val open = pv.visibility != View.VISIBLE
-                pv.visibility = if (open) View.VISIBLE else View.GONE
-                pvState.text = if (open) "Скрыть" else "Показать"
-            }
+        val pvRow = tapRow(a, 0, 12, 0, 12) {
+            val open = pv.visibility != View.VISIBLE
+            pv.visibility = if (open) View.VISIBLE else View.GONE
+            pvState.text = if (open) "Скрыть" else "Показать"
         }
-        pvRow.addView(label(a, "Каким станет огонёк", 14f, txt), LinearLayout.LayoutParams(0, WRAP, 1f))
+        pvRow.addView(label(a, "Каким станет огонёк", 14f, txt), lpx(a, 0, wt = 1f))
         pvRow.addView(pvState)
         col.addView(pvRow, lp(8))
         col.addView(pv, lp(0))
@@ -858,13 +798,10 @@ object StreakUi {
                 dlg?.dismiss()
                 confirmDelete(h, s)
             },
-            LinearLayout.LayoutParams(WRAP, WRAP)
+            lpx(a, WRAP)
         )
-        footer.addView(View(a), LinearLayout.LayoutParams(0, 1, 1f))
-        footer.addView(
-            textBtn(a, "Закрыть", txt, true, 14) { dlg?.dismiss() },
-            LinearLayout.LayoutParams(WRAP, WRAP)
-        )
+        footer.addView(View(a), lpx(a, 0, 1, wt = 1f))
+        footer.addView(textBtn(a, "Закрыть", txt, true, 14) { dlg?.dismiss() }, lpx(a, WRAP))
         val shown = sheet(a, header, col, footer)
         dlg = shown
         detailDlg = shown

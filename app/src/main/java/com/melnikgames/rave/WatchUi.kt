@@ -1,5 +1,4 @@
 package com.melnikgames.rave
-import android.graphics.Color
 import android.view.View
 import androidx.media3.common.Player
 internal class WatchUi(private val a: WatchActivity) {

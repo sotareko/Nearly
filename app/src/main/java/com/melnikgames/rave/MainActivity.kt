@@ -8,7 +8,6 @@ import android.os.Bundle
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewTreeObserver
-import android.view.animation.AccelerateDecelerateInterpolator
 import android.view.animation.DecelerateInterpolator
 import androidx.core.app.ActivityOptionsCompat
 import androidx.core.view.ViewCompat
@@ -308,21 +307,6 @@ class MainActivity : BaseActivity() {
                 .setInterpolator(DecelerateInterpolator())
                 .start()
         }
-    }
-    private fun startFloating() {
-        float(b.glowTop, "translationY", 0f, dp(30), 7000)
-        float(b.glowTop, "translationX", 0f, -dp(24), 9000)
-        float(b.glowBottom, "translationY", 0f, -dp(30), 8000)
-        float(b.glowBottom, "translationX", 0f, dp(30), 10000)
-    }
-    private fun float(v: View, prop: String, from: Float, to: Float, ms: Long) {
-        val a = ObjectAnimator.ofFloat(v, prop, from, to)
-        a.duration = ms
-        a.repeatCount = ObjectAnimator.INFINITE
-        a.repeatMode = ObjectAnimator.REVERSE
-        a.interpolator = AccelerateDecelerateInterpolator()
-        a.start()
-        floaters.add(a)
     }
     private val pickContact = registerForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.GetContent()
