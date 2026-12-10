@@ -184,7 +184,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginStart="8dp"
                             android:text="@string/room_found"
-                            android:textColor="@color/nm_accent"
+                            android:textColor="@color/nm_pink"
                             android:textSize="13sp" />
                     </LinearLayout>
 
@@ -312,7 +312,7 @@
         android:layout_gravity="center"
         android:background="@drawable/bg_loading_circle"
         android:elevation="24dp"
-        android:indeterminateTint="@color/nm_accent"
+        android:indeterminateTint="@color/nm_pink"
         android:padding="16dp"
         android:visibility="gone" />
 </FrameLayout>

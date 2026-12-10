@@ -278,15 +278,10 @@ class MainActivity : BaseActivity() {
         )
     }
     private fun confirmRemove(video: VideoInfo) {
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.remove_recent_title)
-            .setMessage(getString(R.string.remove_recent_msg, video.name))
-            .setPositiveButton(R.string.remove) { _, _ ->
-                store.removeRecent(video.hash)
-                refresh()
-            }
-            .setNegativeButton(R.string.cancel, null)
-            .show()
+        VideoDialog.show(this, video) {
+            store.removeRecent(video.hash)
+            refresh()
+        }
     }
     private fun playIntro() {
         val dy = dp(24)

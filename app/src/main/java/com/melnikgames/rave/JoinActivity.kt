@@ -426,7 +426,7 @@ class JoinActivity : BaseActivity() {
         val ind = View(this)
         ind.background = GradientDrawable(
             GradientDrawable.Orientation.LEFT_RIGHT,
-            intArrayOf(0xFF8B5CF6.toInt(), 0xFF8B5CF6.toInt())
+            intArrayOf(0xFF8B5CF6.toInt(), 0xFFEC4899.toInt())
         ).apply { cornerRadius = 11 * d }
         bar.addView(ind, FrameLayout.LayoutParams(0, matchW).apply { setMargins(pad, pad, pad, pad) })
         val row = LinearLayout(this)

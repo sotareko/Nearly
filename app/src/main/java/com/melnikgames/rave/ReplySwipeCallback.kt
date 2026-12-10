@@ -18,7 +18,7 @@ class ReplySwipeCallback(
     private val maxSwipe = 80 * d
     private val trigger = 56 * d
     private val icon = ContextCompat.getDrawable(context, R.drawable.ic_reply)!!.mutate()
-    private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF8B5CF6.toInt() }
+    private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFEC4899.toInt() }
     private var active = false
     private var lastDx = 0f
     private var vibrated = false

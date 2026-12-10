@@ -76,7 +76,7 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:progressTint="@color/nm_accent"
+                    android:progressTint="@color/nm_pink"
                     android:thumbTint="@color/nm_text_dim" />
                 <TextView
                     android:id="@+id/txtTotal"
@@ -163,7 +163,7 @@
                 android:paddingStart="6dp"
                 android:paddingEnd="6dp"
                 android:text="@string/invite"
-                android:textColor="@color/nm_accent" />
+                android:textColor="@color/nm_pink" />
             <Button
                 android:id="@+id/btnLeave"
                 style="@style/Widget.Material3.Button.TextButton"
@@ -204,7 +204,7 @@
                 android:layout_width="3dp"
                 android:layout_height="32dp"
                 android:layout_marginStart="10dp"
-                android:background="@color/nm_accent" />
+                android:background="@color/nm_pink" />
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
@@ -217,7 +217,7 @@
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
                     android:maxLines="1"
-                    android:textColor="@color/nm_accent"
+                    android:textColor="@color/nm_pink"
                     android:textSize="13sp"
                     android:textStyle="bold" />
                 <TextView

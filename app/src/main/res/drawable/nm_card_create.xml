@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
-    <solid android:color="@color/nm_accent" />
+    <gradient android:angle="315" android:startColor="@color/nm_accent" android:endColor="@color/nm_pink" />
     <corners android:radius="16dp" />
 </shape>

@@ -84,7 +84,7 @@
                     android:paddingEnd="8dp"
                     android:paddingBottom="2dp"
                     android:text="@string/cloud_badge"
-                    android:textColor="@color/nm_accent"
+                    android:textColor="@color/nm_pink"
                     android:textSize="11sp"
                     android:visibility="gone" />
             </LinearLayout>

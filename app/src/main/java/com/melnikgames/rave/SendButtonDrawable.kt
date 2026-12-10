@@ -61,7 +61,7 @@ class SendButtonDrawable : Drawable() {
         val rad = min(b.width(), b.height()) / 2f
         body = LinearGradient(
             b.left.toFloat(), b.top.toFloat(), b.right.toFloat(), b.bottom.toFloat(),
-            intArrayOf(0xFF8B5CF6.toInt(), 0xFF8B5CF6.toInt(), 0xFF8B5CF6.toInt()),
+            intArrayOf(0xFF8B5CF6.toInt(), 0xFFBC52CA.toInt(), 0xFFEC4899.toInt()),
             floatArrayOf(0f, 0.5f, 1f),
             Shader.TileMode.CLAMP
         )

@@ -80,7 +80,7 @@ object NearlyDialog {
         for (act in actions) {
             val b = TextView(a)
             b.text = act.label
-            b.setTextColor(ContextCompat.getColor(a, R.color.nm_accent))
+            b.setTextColor(ContextCompat.getColor(a, R.color.nm_pink))
             b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
             b.setTypeface(b.typeface, Typeface.BOLD)
             b.gravity = Gravity.CENTER

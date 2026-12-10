@@ -12,13 +12,15 @@
         <item name="android:textColor">@color/nm_btn_text</item>
         <item name="android:stateListAnimator">@null</item>
         <item name="android:elevation">0dp</item>
-        <item name="backgroundTint">@color/nm_btn_bg</item>
+        <item name="android:background">@drawable/nm_btn_grad</item>
+        <item name="backgroundTint">@null</item>
         <item name="cornerRadius">16dp</item>
     </style>
 
     <!-- Вторичная кнопка: плоская, на тон светлее поверхности -->
     <style name="NmButtonTonal" parent="NmButton">
         <item name="android:textColor">@color/nm_btn2_text</item>
+        <item name="android:background">@drawable/nm_btn_flat</item>
         <item name="backgroundTint">@color/nm_surface2</item>
         <item name="iconTint">@color/nm_text</item>
         <item name="iconPadding">8dp</item>
@@ -35,7 +37,7 @@
         <item name="boxStrokeWidth">1dp</item>
         <item name="boxStrokeWidthFocused">1.5dp</item>
         <item name="boxBackgroundColor">@color/nm_surface2</item>
-        <item name="hintTextColor">@color/nm_accent</item>
+        <item name="hintTextColor">@color/nm_pink</item>
         <item name="android:textColorHint">@color/nm_text_dim</item>
         <item name="helperTextTextColor">@color/nm_text_dim</item>
     </style>

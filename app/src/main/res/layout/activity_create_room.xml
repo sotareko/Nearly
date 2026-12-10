@@ -395,7 +395,7 @@
                     android:id="@+id/progress"
                     android:layout_width="40dp"
                     android:layout_height="40dp"
-                    android:indeterminateTint="@color/nm_accent" />
+                    android:indeterminateTint="@color/nm_pink" />
 
                 <TextView
                     android:id="@+id/txtStatus"
@@ -495,7 +495,7 @@
                         android:layout_weight="1"
                         android:ellipsize="end"
                         android:singleLine="true"
-                        android:textColor="@color/nm_accent"
+                        android:textColor="@color/nm_pink"
                         android:textIsSelectable="true"
                         android:textSize="15sp" />
                 </LinearLayout>

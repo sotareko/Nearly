@@ -60,6 +60,7 @@ class ProfileActivity : BaseActivity() {
         b.recyclerPartners.layoutManager = LinearLayoutManager(this)
         b.recyclerPartners.adapter = adapter
         if (intent.getStringExtra(EXTRA_UID) == null) {
+            CloudStorageCard.install(b.cardAccount)
             AboutUi.bindMine(this, b.cardName)
         }
         if (savedInstanceState == null) {

@@ -31,7 +31,7 @@ object StreakUi {
     private const val TAG = "streak_overlay"
     private const val STREAKS_KEY = "streaks_json"
     private const val CARD_TICK_MS = 30_000L
-    private val HOT = 0xFF8B5CF6.toInt()
+    private val HOT = 0xFFEC4899.toInt()
     private val WARN = 0xFFFF5252.toInt()
     private val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
     private val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
@@ -348,7 +348,12 @@ object StreakUi {
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(clr(a, R.color.nm_on_accent))
             background = RippleDrawable(
-                ColorStateList.valueOf(0x33000000), rnd(a, 16, clr(a, R.color.nm_accent)), null
+                ColorStateList.valueOf(0x33000000),
+                GradientDrawable(
+                    GradientDrawable.Orientation.LEFT_RIGHT,
+                    intArrayOf(clr(a, R.color.nm_accent), clr(a, R.color.nm_pink))
+                ).apply { cornerRadius = a.dp(16).toFloat() },
+                null
             )
             isClickable = true
             setOnClickListener { onClick() }

@@ -52,7 +52,7 @@ object NewsDialog {
     private val EMPTY = 0xFF4A4F56.toInt()
     private val TEXT = 0xFFECEAE4.toInt()
     private val DIM = 0xFF959AA1.toInt()
-    private val ACCENT = 0xFF8B5CF6.toInt()
+    private val ACCENT = 0xFFEC4899.toInt()
     private val ON_ACCENT = 0xFFF5F3FF.toInt()
 
     private var picked: ((Uri) -> Unit)? = null

@@ -152,7 +152,7 @@
                 android:layout_height="wrap_content"
                 android:fontFamily="sans-serif-medium"
                 android:text="@string/room_join_action"
-                android:textColor="@color/nm_accent"
+                android:textColor="@color/nm_pink"
                 android:textSize="15sp" />
         </LinearLayout>
     </LinearLayout>
