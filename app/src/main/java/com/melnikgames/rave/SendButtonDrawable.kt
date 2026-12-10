@@ -28,7 +28,7 @@ class SendButtonDrawable : Drawable() {
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
         strokeJoin = Paint.Join.ROUND
-        color = 0xFF08201A.toInt()
+        color = 0xFFF5F3FF.toInt()
     }
     private val path = Path()
     private val clip = Path()
@@ -61,14 +61,14 @@ class SendButtonDrawable : Drawable() {
         val rad = min(b.width(), b.height()) / 2f
         body = LinearGradient(
             b.left.toFloat(), b.top.toFloat(), b.right.toFloat(), b.bottom.toFloat(),
-            intArrayOf(0xFF4CC2A1.toInt(), 0xFF4CC2A1.toInt(), 0xFF4CC2A1.toInt()),
+            intArrayOf(0xFF8B5CF6.toInt(), 0xFF8B5CF6.toInt(), 0xFF8B5CF6.toInt()),
             floatArrayOf(0f, 0.5f, 1f),
             Shader.TileMode.CLAMP
         )
         if (rad > 0f) {
             glow = RadialGradient(
                 cx, cy, rad,
-                intArrayOf(0x004CC2A1, 0x004CC2A1, 0x004CC2A1),
+                intArrayOf(0x008B5CF6, 0x008B5CF6, 0x008B5CF6),
                 floatArrayOf(0f, 0.78f, 1f),
                 Shader.TileMode.CLAMP
             )

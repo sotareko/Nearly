@@ -41,7 +41,7 @@ object Reports {
     private const val BADGE_EVERY_MS = 60_000L
     private val WARN = 0xFFFFB74D.toInt()
     private val RED = 0xFFFF5252.toInt()
-    private val ACCENT = 0xFF4CC2A1.toInt()
+    private val ACCENT = 0xFF8B5CF6.toInt()
     private val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
     private val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
     private var lastBadge = 0L

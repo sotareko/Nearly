@@ -125,7 +125,7 @@ class RoomCards(
         }
         val on = r.online > 0
         b.txtOnline.text = ctx.getString(R.string.room_online_fmt, r.online)
-        b.txtOnline.setTextColor(if (on) 0xFF4CC2A1.toInt() else 0xFF959AA1.toInt())
+        b.txtOnline.setTextColor(if (on) 0xFF8B5CF6.toInt() else 0xFF959AA1.toInt())
         b.dotOnline.alpha = if (on) 1f else 0.35f
         val joinable = !r.broken
         b.btnJoin.visibility = if (joinable) View.VISIBLE else View.GONE

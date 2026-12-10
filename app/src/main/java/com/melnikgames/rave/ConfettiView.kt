@@ -26,7 +26,7 @@ class ConfettiView @JvmOverloads constructor(
     )
     private val density = resources.displayMetrics.density
     private val colors = intArrayOf(
-        0xFFFFD166.toInt(), 0xFFFFFFFF.toInt(), 0xFF06D6A0.toInt(),
+        0xFFFFD166.toInt(), 0xFFFFFFFF.toInt(), 0xFFC4B5FD.toInt(),
         0xFF60A5FA.toInt(), 0xFFFDE68A.toInt(), 0xFFF9A8D4.toInt()
     )
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)

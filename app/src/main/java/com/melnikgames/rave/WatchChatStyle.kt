@@ -26,7 +26,7 @@ internal class WatchChatStyle(private val a: WatchActivity) {
     private val handler get() = a.handler
     private val BUBBLE_PALETTE = intArrayOf(
         0xFF8B5CF6.toInt(), 0xFF6366F1.toInt(), 0xFF3B82F6.toInt(), 0xFF06B6D4.toInt(),
-        0xFF10B981.toInt(), 0xFF84CC16.toInt(), 0xFFEAB308.toInt(), 0xFFF97316.toInt(),
+        0xFFA78BFA.toInt(), 0xFFF472B6.toInt(), 0xFFEAB308.toInt(), 0xFFF97316.toInt(),
         0xFFEF4444.toInt(), 0xFFEC4899.toInt(), 0xFFD946EF.toInt(), 0xFF64748B.toInt(),
         0xFF1F2937.toInt(), 0xFFFFFFFF.toInt()
     )
@@ -226,7 +226,7 @@ internal class WatchChatStyle(private val a: WatchActivity) {
             shape.shape = android.graphics.drawable.GradientDrawable.OVAL
             shape.setColor(c)
             if (c == myBubbleColor) {
-                val ringColor = if (c == 0xFFFFFFFF.toInt()) 0xFF4CC2A1.toInt() else Color.WHITE
+                val ringColor = if (c == 0xFFFFFFFF.toInt()) 0xFF8B5CF6.toInt() else Color.WHITE
                 shape.setStroke((3 * d).toInt(), ringColor)
             } else {
                 shape.setStroke((1 * d).toInt(), 0x33FFFFFF)

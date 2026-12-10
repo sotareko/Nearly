@@ -34,7 +34,7 @@ internal class WatchVoice(private val a: WatchActivity) {
         var state = -1
     }
 
-    private val green = 0xFF4CC2A1.toInt()
+    private val green = 0xFF8B5CF6.toInt()
     private val purple = 0xFF6B727A.toInt()
     private val lilac = 0xFFECEAE4.toInt()
     private val pink = 0xFFE5584F.toInt()

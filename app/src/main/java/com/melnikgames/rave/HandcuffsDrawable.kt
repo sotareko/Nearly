@@ -305,6 +305,10 @@ class HandcuffsDrawable(val sizePx: Int) : Drawable(), Runnable {
     fun setAutoSpin(on: Boolean) {
         autoSpin = on
     }
+    fun pressIn() {
+        beginInteract()
+        scaleTarget = 0.78f
+    }
     fun beginInteract() {
         dragging = true
         settled = false
@@ -353,7 +357,7 @@ class HandcuffsDrawable(val sizePx: Int) : Drawable(), Runnable {
             if (autoSpin) spin = (spin + dt * TWO_PI * 1000f / SPIN_MS) % TWO_PI
             return
         }
-        val grow = scaleTarget > 1f
+        val grow = scaleTarget != 1f
         val kS = if (grow) GROW_K else SPRING_K
         val cS = if (grow) GROW_C else SPRING_C
         val n = ceil(dt / 0.004f).toInt().coerceAtLeast(1)

@@ -72,7 +72,7 @@ class FireworksView @JvmOverloads constructor(
         Color.parseColor("#FFD166"),
         Color.parseColor("#4DD0E1"),
         Color.parseColor("#FF8A65"),
-        Color.parseColor("#69F0AE")
+        Color.parseColor("#B388FF")
     )
     private val gold = 3
     private val rockets = Array(6) { Rocket() }

@@ -3,7 +3,7 @@ import android.view.View
 import androidx.media3.common.Player
 internal class WatchUi(private val a: WatchActivity) {
     private val b get() = a.b
-    val ppDrawable = PlayPauseDrawable(0xFF08201A.toInt())
+    val ppDrawable = PlayPauseDrawable(0xFFF5F3FF.toInt())
     private var ppShown: Boolean? = null
     fun bounceView(v: View) {
         v.animate().cancel()

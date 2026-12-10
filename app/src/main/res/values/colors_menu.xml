@@ -11,10 +11,10 @@
     <color name="nm_text_dim">#FF959AA1</color>
 
     <!-- Акцент один: «синхрон». Тёплый оранжевый остаётся только у огонька -->
-    <color name="nm_accent">#FF4CC2A1</color>
-    <color name="nm_accent_soft">#1F4CC2A1</color>
-    <color name="nm_on_accent">#FF08201A</color>
-    <color name="nm_on_accent_dim">#B308201A</color>
+    <color name="nm_accent">#FF8B5CF6</color>
+    <color name="nm_accent_soft">#1F8B5CF6</color>
+    <color name="nm_on_accent">#FFF5F3FF</color>
+    <color name="nm_on_accent_dim">#B3F5F3FF</color>
 
     <color name="nm_graphite">#FF2A2E36</color>
 

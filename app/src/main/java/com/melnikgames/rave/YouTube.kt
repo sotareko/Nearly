@@ -46,7 +46,7 @@ private val YT_BG = 0xFF101113.toInt()
 private val YT_CARD = 0xFF181B1F.toInt()
 private val YT_LINE = 0xFF262A30.toInt()
 private val YT_SUB = 0xFF8D939C.toInt()
-private val YT_ACCENT = 0xFF3ECF9E.toInt()
+private val YT_ACCENT = 0xFF8B5CF6.toInt()
 private val YT_ERR = 0xFFFF7A7A.toInt()
 
 private fun Context.say(s: String) = Toast.makeText(this, s, Toast.LENGTH_LONG).show()
@@ -67,7 +67,7 @@ private fun Context.ytPill(label: String, filled: Boolean, click: () -> Unit): T
     t.gravity = Gravity.CENTER
     t.typeface = Typeface.DEFAULT_BOLD
     t.setPadding(ytDp(20), ytDp(14), ytDp(20), ytDp(14))
-    t.setTextColor(if (filled) 0xFF0B1F18.toInt() else YT_ACCENT)
+    t.setTextColor(if (filled) 0xFFF5F3FF.toInt() else YT_ACCENT)
     t.background = ytRound(if (filled) YT_ACCENT else 0x00000000, 16)
     t.setOnClickListener { click() }
     return t

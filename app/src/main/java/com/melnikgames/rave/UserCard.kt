@@ -120,7 +120,7 @@ object UserCard {
         banner.scaleType = ImageView.ScaleType.CENTER_CROP
         banner.background = GradientDrawable(
             GradientDrawable.Orientation.LEFT_RIGHT,
-            intArrayOf(surface2, 0xFF1F3A34.toInt())
+            intArrayOf(surface2, 0xFF2E2154.toInt())
         )
         header.addView(banner, FrameLayout.LayoutParams(MATCH, bannerH))
         val avatar = ImageView(a)
@@ -281,9 +281,9 @@ object UserCard {
             val st = p.status
             if (st != null) {
                 statusTv.text = ""
-                statusTv.setCompoundDrawablesRelative(StatusDrawable(st, statusSize), null, null, null)
+                AdminCrown.coin(statusTv, st, statusSize)
             } else {
-                statusTv.setCompoundDrawablesRelative(null, null, null, null)
+                AdminCrown.noCoin(statusTv)
                 statusTv.text = when {
                     p.statusUrl.isNotEmpty() -> "…"
                     known -> "Нет"

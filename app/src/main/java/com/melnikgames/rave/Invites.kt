@@ -20,7 +20,7 @@ import com.google.firebase.database.ServerValue
 object Invites {
     private const val MAX_AGE_MS = 30 * 60 * 1000L
     private val TEXT = 0xFFECEAE4.toInt()
-    private val ACCENT = 0xFF4CC2A1.toInt()
+    private val ACCENT = 0xFF8B5CF6.toInt()
     private val LINE = 0xFF272C31.toInt()
     private fun toast(a: Activity, msg: String) {
         Toast.makeText(a, msg, Toast.LENGTH_SHORT).show()

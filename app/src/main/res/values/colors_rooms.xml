@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Исходящий пузырь: тёмная версия акцента, белый текст читается без правок кода -->
-    <color name="nm_bubble_out">#FF1F6B59</color>
+    <color name="nm_bubble_out">#FF5B3AA8</color>
     <!-- Деструктивные действия: приглушённый красный вместо розового -->
     <color name="nm_danger">#FFE5584F</color>
 </resources>

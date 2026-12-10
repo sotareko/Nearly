@@ -426,7 +426,7 @@ class JoinActivity : BaseActivity() {
         val ind = View(this)
         ind.background = GradientDrawable(
             GradientDrawable.Orientation.LEFT_RIGHT,
-            intArrayOf(0xFF4CC2A1.toInt(), 0xFF4CC2A1.toInt())
+            intArrayOf(0xFF8B5CF6.toInt(), 0xFF8B5CF6.toInt())
         ).apply { cornerRadius = 11 * d }
         bar.addView(ind, FrameLayout.LayoutParams(0, matchW).apply { setMargins(pad, pad, pad, pad) })
         val row = LinearLayout(this)
@@ -511,7 +511,7 @@ class JoinActivity : BaseActivity() {
     }
     private fun styleTabs(sel: Int, animate: Boolean) {
         val base = ContextCompat.getColor(this, R.color.nm_text)
-        val act = 0xFF08201A.toInt()
+        val act = 0xFFF5F3FF.toInt()
         val inact = ColorUtils.setAlphaComponent(base, 170)
         val ev = ArgbEvaluator()
         for (k in 0 until tabViews.size) {

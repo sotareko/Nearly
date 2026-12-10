@@ -60,7 +60,6 @@ class ProfileActivity : BaseActivity() {
         b.recyclerPartners.layoutManager = LinearLayoutManager(this)
         b.recyclerPartners.adapter = adapter
         if (intent.getStringExtra(EXTRA_UID) == null) {
-            setupStatusRow()
             AboutUi.bindMine(this, b.cardName)
         }
         if (savedInstanceState == null) {
@@ -196,6 +195,7 @@ class ProfileActivity : BaseActivity() {
     }
     fun showMyName() {
         b.txtProfileName.visibility = View.VISIBLE
+        AdminCrown.editable(b.txtProfileName) { onStatusTap() }
         AdminCrown.set(b.txtProfileName, store.userName, FirebaseAuth.getInstance().currentUser?.uid)
     }
     private fun setupReadOnly(uid: String) {
@@ -372,83 +372,31 @@ class ProfileActivity : BaseActivity() {
             .show()
     }
     private fun pickBanner() = pickImage(REQ_BANNER)
-    private var statusSlot: android.widget.ImageView? = null
-    private var statusRemove: android.widget.TextView? = null
-    private fun setupStatusRow() {
-        val me = FirebaseAuth.getInstance().currentUser?.uid
-        if (me == null) return
-        val host = b.btnChangeAvatar.parent as? android.widget.LinearLayout ?: return
-        val outer = host.parent as? android.widget.LinearLayout ?: return
-        val d = resources.displayMetrics.density
-        val row = android.widget.LinearLayout(this)
-        row.orientation = android.widget.LinearLayout.HORIZONTAL
-        row.gravity = android.view.Gravity.CENTER_VERTICAL
-        val slot = android.widget.ImageView(this)
-        slot.scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
-        val ring = android.graphics.drawable.GradientDrawable()
-        ring.shape = android.graphics.drawable.GradientDrawable.OVAL
-        ring.setColor(0x14FFFFFF)
-        ring.setStroke((1 * d).toInt().coerceAtLeast(1), 0x33FFFFFF)
-        slot.background = ring
-        slot.contentDescription = "Статус"
-        row.addView(slot, android.widget.LinearLayout.LayoutParams((44 * d).toInt(), (44 * d).toInt()))
-        val label = android.widget.TextView(this)
-        label.text = "Статус"
-        label.setTextColor(androidx.core.content.ContextCompat.getColor(this, R.color.nm_text))
-        label.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 15f)
-        val llp = android.widget.LinearLayout.LayoutParams(
-            android.view.ViewGroup.LayoutParams.WRAP_CONTENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+    private fun onStatusTap() {
+        if (isFinishing || isDestroyed) return
+        val me = FirebaseAuth.getInstance().currentUser?.uid ?: return
+        if (!AdminCrown.hasStatus(me)) {
+            pickImage(REQ_STATUS)
+            return
+        }
+        NearlyDialog.list(
+            this, "Статус", null,
+            listOf(
+                Pair("Выбрать другое фото", { pickImage(REQ_STATUS) }),
+                Pair("Убрать", { removeStatus() })
+            )
         )
-        llp.marginStart = (12 * d).toInt()
-        row.addView(label, llp)
-        val rm = android.widget.TextView(this)
-        rm.text = "Убрать"
-        rm.setTextColor(androidx.core.content.ContextCompat.getColor(this, R.color.nm_danger))
-        rm.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 14f)
-        rm.setPadding((10 * d).toInt(), (10 * d).toInt(), (10 * d).toInt(), (10 * d).toInt())
-        rm.visibility = View.GONE
-        rm.setOnClickListener {
-            Statuses.removeMine(this) { ok ->
-                if (isDestroyed) return@removeMine
-                if (ok) {
-                    renderStatusRow(null)
-                    showMyName()
-                    toast("Статус удалён")
-                } else {
-                    toast("Не удалось удалить статус")
-                }
+    }
+    private fun removeStatus() {
+        Statuses.removeMine(this) { ok ->
+            if (isDestroyed) return@removeMine
+            if (ok) {
+                showMyName()
+                toast("Статус удалён")
+            } else {
+                toast("Не удалось удалить статус")
             }
         }
-        row.addView(rm, android.widget.LinearLayout.LayoutParams(
-            android.view.ViewGroup.LayoutParams.WRAP_CONTENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT
-        ))
-        slot.setOnClickListener { pickImage(REQ_STATUS) }
-        label.setOnClickListener { pickImage(REQ_STATUS) }
-        val lp = android.widget.LinearLayout.LayoutParams(
-            android.view.ViewGroup.LayoutParams.WRAP_CONTENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT
-        )
-        lp.gravity = android.view.Gravity.CENTER_HORIZONTAL
-        lp.topMargin = (8 * d).toInt()
-        outer.addView(row, outer.indexOfChild(host) + 1, lp)
-        statusSlot = slot
-        statusRemove = rm
-        renderStatusRow(null)
-        Profiles.get(me) { p ->
-            if (!isDestroyed) renderStatusRow(p.status)
-        }
-    }
-    private fun renderStatusRow(bmp: android.graphics.Bitmap?) {
-        val slot = statusSlot ?: return
-        val d = resources.displayMetrics.density
-        if (bmp != null) {
-            slot.setPadding(0, 0, 0, 0)
-            slot.setImageDrawable(Avatars.circle(this, bmp))
-        } else {
-            val p = (10 * d).toInt()
-            slot.setPadding(p, p, p, p)
-            slot.setImageResource(R.drawable.ic_status_empty)
-        }
-        statusRemove?.visibility = if (bmp != null) View.VISIBLE else View.GONE
     }
     private fun handleStatusCropped(uri: android.net.Uri) {
         toast("Загружаем статус…")
@@ -465,7 +413,6 @@ class ProfileActivity : BaseActivity() {
                     if (bmp == null) {
                         toast("Не удалось сохранить статус: " + Statuses.lastError)
                     } else {
-                        renderStatusRow(bmp)
                         showMyName()
                         toast("Статус обновлён")
                     }

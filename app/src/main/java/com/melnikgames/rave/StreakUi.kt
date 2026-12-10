@@ -31,7 +31,7 @@ object StreakUi {
     private const val TAG = "streak_overlay"
     private const val STREAKS_KEY = "streaks_json"
     private const val CARD_TICK_MS = 30_000L
-    private val HOT = 0xFF4CC2A1.toInt()
+    private val HOT = 0xFF8B5CF6.toInt()
     private val WARN = 0xFFFF5252.toInt()
     private val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
     private val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
@@ -231,7 +231,7 @@ object StreakUi {
             textSize = 13f
             gravity = Gravity.CENTER
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(if (fill) 0xFF08201A.toInt() else main)
+            setTextColor(if (fill) 0xFFF5F3FF.toInt() else main)
             setPadding(a.dp(12), a.dp(8), a.dp(12), a.dp(8))
             background = GradientDrawable().apply {
                 cornerRadius = a.dp(14).toFloat()

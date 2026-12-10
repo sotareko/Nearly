@@ -13,40 +13,6 @@ import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.util.Base64
 
-/** Круглый статус справа от имени. */
-class StatusDrawable(val bmp: Bitmap, val sizePx: Int) : Drawable() {
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-
-    init {
-        val shader = BitmapShader(bmp, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
-        val k = sizePx / minOf(bmp.width, bmp.height).toFloat()
-        val m = Matrix()
-        m.setScale(k, k)
-        m.postTranslate((sizePx - bmp.width * k) / 2f, (sizePx - bmp.height * k) / 2f)
-        shader.setLocalMatrix(m)
-        paint.shader = shader
-        setBounds(0, 0, sizePx, sizePx)
-    }
-
-    override fun draw(canvas: Canvas) {
-        val b = bounds
-        canvas.drawCircle(b.exactCenterX(), b.exactCenterY(), minOf(b.width(), b.height()) / 2f, paint)
-    }
-
-    override fun getIntrinsicWidth(): Int = sizePx
-    override fun getIntrinsicHeight(): Int = sizePx
-    override fun setAlpha(alpha: Int) {
-        paint.alpha = alpha
-    }
-
-    override fun setColorFilter(cf: ColorFilter?) {
-        paint.colorFilter = cf
-    }
-
-    @Suppress("OVERRIDE_DEPRECATION")
-    override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
-}
-
 /**
  * Статус профиля: может поставить любой. У кого есть корона или наручники, статус заменяет их.
  * В базе: profiles/{uid}/statusUrl. Пока статуса нет, на его месте корона / наручники.

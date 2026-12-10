@@ -19,7 +19,7 @@ class RestoreOverlay(ctx: Context) : FrameLayout(ctx) {
     private val surface = 0xFF16191C.toInt()
     private val textColor = 0xFFECEAE4.toInt()
     private val dimColor = 0xFF959AA1.toInt()
-    private val accent = 0xFF4CC2A1.toInt()
+    private val accent = 0xFF8B5CF6.toInt()
     private val markers = ArrayList<ImageView>()
     private val labels = ArrayList<TextView>()
     private val done = BooleanArray(3)

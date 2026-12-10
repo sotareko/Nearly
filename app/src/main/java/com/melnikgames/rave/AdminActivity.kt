@@ -72,8 +72,8 @@ class AdminActivity : BaseActivity() {
     private val RED = 0xFFFF5252.toInt()
     private val FIRE = 0xFFFFB74D.toInt()
     private val PALETTE = intArrayOf(
-        0xFF7C4DFF.toInt(), 0xFF00BFA5.toInt(), 0xFFFF6D00.toInt(),
-        0xFF2979FF.toInt(), 0xFFE91E63.toInt(), 0xFF43A047.toInt()
+        0xFF7C4DFF.toInt(), 0xFFD946EF.toInt(), 0xFFFF6D00.toInt(),
+        0xFF2979FF.toInt(), 0xFFE91E63.toInt(), 0xFFA78BFA.toInt()
     )
     private fun col(res: Int) = ContextCompat.getColor(this, res)
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
@@ -708,7 +708,7 @@ class AdminActivity : BaseActivity() {
         }
         dlg.show()
     }
-    private val GREEN = 0xFF4CAF50.toInt()
+    private val GREEN = 0xFFEC4899.toInt()
     private fun dateTime(ts: Long): String =
         SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault()).format(Date(ts))
     private fun agoText(ts: Long): String {

@@ -73,7 +73,7 @@ object Util {
     fun avatarColor(uid: String): Int {
         val palette = intArrayOf(
             0xFF8B5CF6.toInt(), 0xFFEC4899.toInt(), 0xFF06B6D4.toInt(),
-            0xFFF59E0B.toInt(), 0xFF10B981.toInt(), 0xFFEF4444.toInt(),
+            0xFFF59E0B.toInt(), 0xFFF472B6.toInt(), 0xFFEF4444.toInt(),
             0xFF3B82F6.toInt(), 0xFFA855F7.toInt()
         )
         return palette[(uid.hashCode() and 0x7fffffff) % palette.size]

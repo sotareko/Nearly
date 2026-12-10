@@ -195,7 +195,7 @@ class ChatAdapter(
             val lum = (0.299f * r + 0.587f * g + 0.114f * bl) / 255f
             val light = lum > 0.62f
             val main = if (light) 0xFF111111.toInt() else Color.WHITE
-            val accentCol = if (light) 0xFF1F6B59.toInt() else Color.WHITE
+            val accentCol = if (light) 0xFF5B3AA8.toInt() else Color.WHITE
             txt.setTextColor(main)
             rName.setTextColor(accentCol)
             rText.setTextColor(if (light) 0xB3111111.toInt() else 0xCCFFFFFF.toInt())
