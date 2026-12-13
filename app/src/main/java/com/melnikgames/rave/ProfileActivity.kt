@@ -214,6 +214,11 @@ class ProfileActivity : BaseActivity() {
         b.recyclerPartners.visibility = View.GONE
         b.txtPartnersTitle.visibility = View.GONE
         val shared = store.partners().firstOrNull { it.uid == uid }
+        if (uid != FirebaseAuth.getInstance().currentUser?.uid) {
+            DmEntry.installPeer(b.statsCard, uid) {
+                b.inputName.text?.toString()?.trim().orEmpty().ifEmpty { shared?.name ?: "" }
+            }
+        }
         b.txtProfileName.visibility = View.VISIBLE
         AdminCrown.set(b.txtProfileName, shared?.name ?: "", uid)
         if (shared != null) {

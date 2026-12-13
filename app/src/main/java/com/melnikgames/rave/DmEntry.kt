@@ -58,6 +58,24 @@ object DmEntry {
         NearlyDialog.list(a, "Личные сообщения", null, items)
     }
 
+    /** Кнопка «Написать лично» в чужом профиле. */
+    fun installPeer(anchor: View, uid: String, name: () -> String) {
+        val parent = anchor.parent as? ViewGroup ?: return
+        val ctx = anchor.context
+        val d = anchor.resources.displayMetrics.density
+        val btn = TextView(ctx).apply {
+            text = "Написать лично"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+            setTextColor(0xFFFFFFFF.toInt())
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            gravity = android.view.Gravity.CENTER
+            setBackgroundResource(R.drawable.nm_btn_grad)
+            setOnClickListener { ctx.startActivity(DmActivity.intent(ctx, uid, name().ifEmpty { "Гость" })) }
+        }
+        val lp = ViewGroup.MarginLayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (52 * d).toInt())
+        lp.topMargin = (16 * d).toInt()
+        parent.addView(btn, parent.indexOfChild(anchor), lp)
+    }
     fun install(below: View) {
         val parent = below.parent as? ViewGroup ?: return
         val ctx = below.context
