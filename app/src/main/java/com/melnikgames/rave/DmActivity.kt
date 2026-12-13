@@ -390,6 +390,41 @@ class DmActivity : AppCompatActivity() {
         if (r != null) j.put("rId", r.id).put("rName", r.name).put("rText", r.previewText(this))
         b.btnSend.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
         cancelReply()
+        val body = j.toString()
+        // мгновенно у себя
+        val shown = parse(id, body)
+        if (shown != null && !adapter.contains(id)) {
+            addMsg(shown)
+            lastActivity = System.currentTimeMillis()
+            b.recyclerChat.scrollToPosition(adapter.itemCount - 1)
+        }
+        // в хранилище уходит в фоне, с повторами при сбое сети
+        Thread {
+            var ok = false
+            var n = 0
+            while (!ok && n < 4) {
+                ok = S3.put(prefix + id, body)
+                if (!ok) {
+                    n++
+                    try { Thread.sleep(1500L * n) } catch (e: InterruptedException) { break }
+                }
+            }
+            if (!ok) runOnUiThread {
+                if (destroyed) return@runOnUiThread
+                Toast.makeText(this, "Не доставлено: нет связи", Toast.LENGTH_LONG).show()
+                if (restore != null && b.editMessage.text.isNullOrEmpty()) b.editMessage.setText(restore)
+            }
+        }.start()
+    }
+
+    private fun sendJsonOld(fill: (JSONObject) -> Unit, restore: String?) {
+        val (id, ts) = newId()
+        val j = JSONObject().put("uid", me).put("name", myName.take(60)).put("text", "").put("ts", ts)
+        fill(j)
+        val r = replyTarget
+        if (r != null) j.put("rId", r.id).put("rName", r.name).put("rText", r.previewText(this))
+        b.btnSend.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+        cancelReply()
         Thread {
             val ok = S3.put(prefix + id, j.toString())
             runOnUiThread {
@@ -446,6 +481,39 @@ class DmActivity : AppCompatActivity() {
 
     // ---------- реакции ----------
     private fun react(msgId: String, emoji: String) {
+        val e = emoji.replace("/", "")
+        if (msgId.isEmpty() || e.isEmpty() || !initialLoaded) return
+        val ts = System.currentTimeMillis().toString().padStart(13, '0')
+        val key = prefix + ts + "_r/" + msgId + "/" + me + "/" + e
+        // мгновенно у себя
+        val rid = addReaction(key)
+        if (rid != null) reacts[rid]?.let { adapter.updateReactions(rid, HashMap(it)) }
+        lastActivity = System.currentTimeMillis()
+        // в хранилище в фоне; если совсем не ушло, откатываем
+        Thread {
+            var ok = false
+            var n = 0
+            while (!ok && n < 4) {
+                ok = S3.put(key, "1")
+                if (!ok) {
+                    n++
+                    try { Thread.sleep(1500L * n) } catch (ex: InterruptedException) { break }
+                }
+            }
+            if (!ok) runOnUiThread {
+                if (destroyed) return@runOnUiThread
+                seenReact.remove(key)
+                reacts[msgId]?.let { m ->
+                    val c = (m[e] ?: 0L) - 1L
+                    if (c <= 0L) m.remove(e) else m[e] = c
+                    adapter.updateReactions(msgId, HashMap(m))
+                }
+                Toast.makeText(this, "Реакция не отправилась", Toast.LENGTH_SHORT).show()
+            }
+        }.start()
+    }
+
+    private fun reactOld(msgId: String, emoji: String) {
         val e = emoji.replace("/", "")
         if (msgId.isEmpty() || e.isEmpty() || !initialLoaded) return
         val ts = System.currentTimeMillis().toString().padStart(13, '0')
