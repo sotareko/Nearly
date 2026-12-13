@@ -74,7 +74,7 @@ class DmActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         peer = intent.getStringExtra("uid") ?: ""
         peerName = intent.getStringExtra("name") ?: "Личные сообщения"
-        me = Fb.uid() ?: ""
+        me = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid ?: ""
         if (peer.isEmpty() || me.isEmpty() || peer == me) {
             Toast.makeText(this, "Нужно войти в аккаунт", Toast.LENGTH_SHORT).show()
             finish()
