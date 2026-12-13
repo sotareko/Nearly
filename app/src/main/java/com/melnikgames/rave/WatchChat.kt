@@ -257,6 +257,7 @@ internal class WatchChat(private val a: WatchActivity) {
         if (m.id.isEmpty() || m.system || a.isFinishing || a.isDestroyed) return
         val items = ArrayList<Pair<String, () -> Unit>>()
         items.add(Pair("Ответить", { startReply(m) }))
+        if (m.uid.isNotEmpty() && m.uid != a.uid) items.add(Pair("Написать лично", { a.startActivity(DmActivity.intent(a, m.uid, m.name)) }))
         if (m.text.isNotEmpty()) items.add(Pair("Скопировать текст", { copyText(m.text) }))
         if (canEdit(m)) items.add(Pair("Изменить", { showEditDialog(m) }))
         NearlyDialog.list(a, "Сообщение", m.previewText(a), items)

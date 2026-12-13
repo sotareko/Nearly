@@ -61,6 +61,7 @@ class ProfileActivity : BaseActivity() {
         b.recyclerPartners.adapter = adapter
         if (intent.getStringExtra(EXTRA_UID) == null) {
             CloudStorageCard.install(b.cardAccount)
+            DmEntry.install(b.cardAccount)
             AboutUi.bindMine(this, b.cardName)
         }
         if (savedInstanceState == null) {
