@@ -79,9 +79,10 @@ object S3 {
             val q = HashMap<String, String>()
             q["list-type"] = "2"
             q["prefix"] = prefix
+            q["encoding-type"] = "url"
             if (token != null) q["continuation-token"] = token else if (after != null) q["start-after"] = after
             val xml = request("GET", "", q)?.toString(Charsets.UTF_8) ?: return null
-            for (m in Regex("<Key>([^<]+)</Key>").findAll(xml)) out.add(m.groupValues[1])
+            for (m in Regex("<Key>([^<]+)</Key>").findAll(xml)) out.add(java.net.URLDecoder.decode(m.groupValues[1], "UTF-8"))
             token = Regex("<NextContinuationToken>([^<]+)</NextContinuationToken>").find(xml)
                 ?.groupValues?.get(1)?.replace("&amp;", "&")
             if (token == null) break

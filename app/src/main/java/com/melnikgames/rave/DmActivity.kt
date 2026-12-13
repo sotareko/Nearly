@@ -16,6 +16,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.google.firebase.auth.FirebaseAuth
 import com.melnikgames.rave.databinding.ActivityDmBinding
 import org.json.JSONObject
 import java.util.Collections
@@ -23,12 +24,15 @@ import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 
 /**
- * Личные сообщения. Каждое сообщение: объект dm/<uid1>_<uid2>/<ts>_<uid> в S3.
- * Запросов мало: один list на старте, потом list "после последнего" раз в 4-10 сек, только пока экран открыт.
+ * Личные сообщения. Всё лежит в S3 под префиксом dm/<uid1>_<uid2>/:
+ *  - сообщение: <ts>_<uid>  (JSON: текст, стикер-ссылка или фото base64)
+ *  - реакция:   <ts>_r/<id сообщения>/<uid>/<эмодзи>  (пустой объект, вся информация в ключе)
+ * Один list приносит и сообщения, и реакции.
  */
 class DmActivity : AppCompatActivity() {
     companion object {
         private const val PAGE = 30
+        private const val REQ_PHOTO = 7101
         fun intent(c: Context, uid: String, name: String): Intent =
             Intent(c, DmActivity::class.java).putExtra("uid", uid).putExtra("name", name)
     }
@@ -40,7 +44,9 @@ class DmActivity : AppCompatActivity() {
     private val ui = Handler(Looper.getMainLooper())
     private val pool = Executors.newFixedThreadPool(6)
     private val known: MutableSet<String> = Collections.synchronizedSet(HashSet())
-    private val keys = ArrayList<String>()
+    private val msgKeys = ArrayList<String>()
+    private val reacts = HashMap<String, HashMap<String, Long>>()
+    private val seenReact = HashSet<String>()
     private var oldestIdx = 0
     private var newest: String? = null
     private var busy = false
@@ -74,7 +80,7 @@ class DmActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         peer = intent.getStringExtra("uid") ?: ""
         peerName = intent.getStringExtra("name") ?: "Личные сообщения"
-        me = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid ?: ""
+        me = FirebaseAuth.getInstance().currentUser?.uid ?: ""
         if (peer.isEmpty() || me.isEmpty() || peer == me) {
             Toast.makeText(this, "Нужно войти в аккаунт", Toast.LENGTH_SHORT).show()
             finish()
@@ -89,12 +95,13 @@ class DmActivity : AppCompatActivity() {
         b = ActivityDmBinding.inflate(layoutInflater)
         setContentView(b.root)
         b.root.setBackgroundColor(NearlyDialog.BG_COLOR)
-        b.txtTitle.text = peerName
         b.btnBack.setOnClickListener { finish() }
+        setupHeader()
 
-        adapter = ChatAdapter(myUid = { me }, onReact = { _, _ -> })
+        adapter = ChatAdapter(myUid = { me }, onReact = { id, e -> react(id, e) })
         adapter.onQuoteClick = { id -> jumpTo(id) }
         adapter.onMessageMenu = { m -> showMenu(m) }
+        adapter.onAvatar = { openProfile() }
         b.recyclerChat.layoutManager = LinearLayoutManager(this).apply { stackFromEnd = true }
         b.recyclerChat.adapter = adapter
         ItemTouchHelper(
@@ -117,12 +124,39 @@ class DmActivity : AppCompatActivity() {
         })
         b.btnReplyClose.setOnClickListener { cancelReply() }
         b.btnSend.setOnClickListener { send() }
+        b.btnPhoto.setOnClickListener { pickPhoto() }
+        b.btnSticker.setOnClickListener { DmStickers.show(this, me) { url -> sendSticker(url) } }
         b.editMessage.setOnEditorActionListener { _, action, _ ->
             if (action == EditorInfo.IME_ACTION_SEND) {
                 send()
                 true
             } else false
         }
+    }
+
+    // ---------- шапка: баннер и аватарка собеседника ----------
+    private fun setupHeader() {
+        b.txtTitle.text = peerName
+        b.imgAvatar.setImageDrawable(Avatars.initials(this, peerName, peer))
+        b.header.setOnClickListener { openProfile() }
+        Profiles.get(peer) { prof ->
+            if (destroyed || isDestroyed) return@get
+            if (prof.name.isNotEmpty()) {
+                peerName = prof.name
+                AdminCrown.set(b.txtTitle, prof.name, peer)
+                DmRecents.add(this, peer, prof.name)
+            }
+            if (prof.avatar != null) {
+                b.imgAvatar.setImageDrawable(Avatars.circle(this, prof.avatar))
+            } else {
+                b.imgAvatar.setImageDrawable(Avatars.initials(this, peerName, peer))
+            }
+            if (prof.banner != null) b.imgBanner.setImageBitmap(prof.banner)
+        }
+    }
+
+    private fun openProfile() {
+        startActivity(Intent(this, ProfileActivity::class.java).putExtra(ProfileActivity.EXTRA_UID, peer))
     }
 
     // ---------- разбор / загрузка ----------
@@ -134,6 +168,8 @@ class DmActivity : AppCompatActivity() {
             name = j.optString("name"),
             text = j.optString("text"),
             ts = j.optLong("ts"),
+            photoBase64 = j.optString("photo").takeIf { it.isNotEmpty() },
+            stickerUrl = j.optString("stickerUrl").takeIf { it.isNotEmpty() },
             replyToId = j.optString("rId").takeIf { it.isNotEmpty() },
             replyToName = j.optString("rName").takeIf { it.isNotEmpty() },
             replyToText = j.optString("rText").takeIf { it.isNotEmpty() }
@@ -141,6 +177,8 @@ class DmActivity : AppCompatActivity() {
     } catch (e: Exception) {
         null
     }
+
+    private fun isMsgKey(k: String) = !k.removePrefix(prefix).contains('/')
 
     private fun fetch(list: List<String>): List<Res> {
         val tasks = list.map { k ->
@@ -157,9 +195,24 @@ class DmActivity : AppCompatActivity() {
         return pool.invokeAll(tasks).map { it.get() }
     }
 
+    /** Учесть ключ реакции. Возвращает id сообщения, если счётчик изменился. */
+    private fun addReaction(k: String): String? {
+        if (!seenReact.add(k)) return null
+        val p = k.removePrefix(prefix).split("/", limit = 4)
+        if (p.size < 4 || p[1].isEmpty() || p[3].isEmpty()) return null
+        val m = reacts.getOrPut(p[1]) { HashMap() }
+        m[p[3]] = (m[p[3]] ?: 0L) + 1L
+        return p[1]
+    }
+
+    private fun withReactions(m: ChatMessage): ChatMessage {
+        val r = reacts[m.id] ?: return m
+        return m.copy(reactions = HashMap(r))
+    }
+
     private fun addMsg(m: ChatMessage) {
         known.add(m.id)
-        adapter.add(m)
+        adapter.add(withReactions(m))
         if (m.uid == me) {
             if (m.id > lastOutId) lastOutId = m.id
         } else if (m.id > lastInId) {
@@ -177,15 +230,17 @@ class DmActivity : AppCompatActivity() {
                     runOnUiThread { if (!destroyed) Toast.makeText(this, "Нет связи с хранилищем", Toast.LENGTH_SHORT).show() }
                     return@Thread
                 }
-                val start = maxOf(0, all.size - PAGE)
-                val res = fetch(all.subList(start, all.size))
+                val mk = all.filter { isMsgKey(it) }
+                val start = maxOf(0, mk.size - PAGE)
+                val res = fetch(mk.subList(start, mk.size))
                 val pr = if (res.any { it.msg?.uid == me }) S3.get("dmr/$conv/$peer") else null
                 runOnUiThread {
                     if (destroyed) return@runOnUiThread
-                    keys.clear()
-                    keys.addAll(all)
+                    msgKeys.clear()
+                    msgKeys.addAll(mk)
                     oldestIdx = start
                     newest = all.lastOrNull()
+                    for (k in all) if (!isMsgKey(k)) addReaction(k)
                     for (r in res) r.msg?.let { addMsg(it) }
                     initialLoaded = true
                     if (pr != null) {
@@ -208,24 +263,31 @@ class DmActivity : AppCompatActivity() {
         Thread {
             try {
                 val fresh = S3.list(prefix, after) ?: return@Thread
-                val res = fetch(fresh)
-                val good = ArrayList<Res>()
-                for (r in res) {
-                    if (!r.ok) break
-                    good.add(r)
+                val byKey = fetch(fresh.filter { isMsgKey(it) }).associateBy { it.key }
+                val good = ArrayList<String>()
+                for (k in fresh) {
+                    val r = byKey[k]
+                    if (r != null && !r.ok) break
+                    good.add(k)
                 }
                 val pr = if (lastOutId.isNotEmpty() && lastOutId > peerRead) S3.get("dmr/$conv/$peer") else null
                 runOnUiThread {
                     if (destroyed) return@runOnUiThread
-                    for (r in good) {
-                        newest = r.key
-                        keys.add(r.key)
-                        val m = r.msg ?: continue
-                        if (adapter.contains(m.id)) continue
-                        val stick = m.uid == me || isNearBottom()
-                        addMsg(m)
-                        lastActivity = System.currentTimeMillis()
-                        if (stick) b.recyclerChat.scrollToPosition(adapter.itemCount - 1)
+                    for (k in good) {
+                        newest = k
+                        if (isMsgKey(k)) {
+                            msgKeys.add(k)
+                            val m = byKey[k]?.msg ?: continue
+                            if (adapter.contains(m.id)) continue
+                            val stick = m.uid == me || isNearBottom()
+                            addMsg(m)
+                            lastActivity = System.currentTimeMillis()
+                            if (stick) b.recyclerChat.scrollToPosition(adapter.itemCount - 1)
+                        } else {
+                            val id = addReaction(k) ?: continue
+                            reacts[id]?.let { adapter.updateReactions(id, HashMap(it)) }
+                            lastActivity = System.currentTimeMillis()
+                        }
                     }
                     if (pr != null && pr > peerRead) {
                         peerRead = pr
@@ -244,7 +306,7 @@ class DmActivity : AppCompatActivity() {
         loadingOlder = true
         val end = oldestIdx
         val start = maxOf(0, end - PAGE)
-        val slice = ArrayList(keys.subList(start, end))
+        val slice = ArrayList(msgKeys.subList(start, end))
         Thread {
             val res = fetch(slice)
             runOnUiThread {
@@ -252,7 +314,7 @@ class DmActivity : AppCompatActivity() {
                 if (destroyed) return@runOnUiThread
                 oldestIdx = start
                 val older = ArrayList<ChatMessage>()
-                for (r in res) r.msg?.let { older.add(it) }
+                for (r in res) r.msg?.let { older.add(withReactions(it)) }
                 if (older.isEmpty()) return@runOnUiThread
                 for (m in older) known.add(m.id)
                 val lm = b.recyclerChat.layoutManager as LinearLayoutManager
@@ -286,7 +348,7 @@ class DmActivity : AppCompatActivity() {
         Thread { S3.put("dmr/$conv/$me", id) }.start()
     }
 
-    // ---------- ответ / меню / отправка ----------
+    // ---------- ответ / меню ----------
     private fun startReply(m: ChatMessage) {
         replyTarget = m
         b.txtReplyBarName.text = m.name
@@ -314,16 +376,19 @@ class DmActivity : AppCompatActivity() {
         NearlyDialog.list(this, "Сообщение", m.previewText(this), items)
     }
 
-    private fun send() {
-        val text = b.editMessage.text.toString().trim().take(1000)
-        if (text.isEmpty() || !initialLoaded) return
+    // ---------- отправка ----------
+    private fun newId(): Pair<String, Long> {
         val ts = System.currentTimeMillis()
-        val id = ts.toString().padStart(13, '0') + "_" + me
-        val j = JSONObject().put("uid", me).put("name", myName.take(60)).put("text", text).put("ts", ts)
+        return Pair(ts.toString().padStart(13, '0') + "_" + me, ts)
+    }
+
+    private fun sendJson(fill: (JSONObject) -> Unit, restore: String?) {
+        val (id, ts) = newId()
+        val j = JSONObject().put("uid", me).put("name", myName.take(60)).put("text", "").put("ts", ts)
+        fill(j)
         val r = replyTarget
         if (r != null) j.put("rId", r.id).put("rName", r.name).put("rText", r.previewText(this))
         b.btnSend.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-        b.editMessage.setText("")
         cancelReply()
         Thread {
             val ok = S3.put(prefix + id, j.toString())
@@ -338,7 +403,63 @@ class DmActivity : AppCompatActivity() {
                     }
                 } else {
                     Toast.makeText(this, "Не отправилось", Toast.LENGTH_SHORT).show()
-                    b.editMessage.setText(text)
+                    if (restore != null) b.editMessage.setText(restore)
+                }
+            }
+        }.start()
+    }
+
+    private fun send() {
+        val text = b.editMessage.text.toString().trim().take(1000)
+        if (text.isEmpty() || !initialLoaded) return
+        b.editMessage.setText("")
+        sendJson({ it.put("text", text) }, text)
+    }
+
+    private fun sendSticker(url: String) {
+        if (!initialLoaded) return
+        sendJson({ it.put("stickerUrl", url) }, null)
+    }
+
+    private fun pickPhoto() {
+        try {
+            Photos.pick(this, REQ_PHOTO, getString(R.string.photo_pick_title))
+        } catch (e: Exception) {
+            Toast.makeText(this, getString(R.string.photo_failed), Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQ_PHOTO || resultCode != RESULT_OK) return
+        val uri = data?.data ?: return
+        Toast.makeText(this, getString(R.string.photo_processing), Toast.LENGTH_SHORT).show()
+        Photos.encodeAsync(this, uri) { base64 ->
+            if (destroyed || isFinishing) return@encodeAsync
+            if (base64 == null || base64.isEmpty() || !initialLoaded) {
+                Toast.makeText(this, getString(R.string.photo_failed), Toast.LENGTH_SHORT).show()
+            } else {
+                sendJson({ it.put("photo", base64) }, null)
+            }
+        }
+    }
+
+    // ---------- реакции ----------
+    private fun react(msgId: String, emoji: String) {
+        val e = emoji.replace("/", "")
+        if (msgId.isEmpty() || e.isEmpty() || !initialLoaded) return
+        val ts = System.currentTimeMillis().toString().padStart(13, '0')
+        val key = prefix + ts + "_r/" + msgId + "/" + me + "/" + e
+        Thread {
+            val ok = S3.put(key, "1")
+            runOnUiThread {
+                if (destroyed) return@runOnUiThread
+                if (ok) {
+                    lastActivity = System.currentTimeMillis()
+                    val id = addReaction(key)
+                    if (id != null) reacts[id]?.let { adapter.updateReactions(id, HashMap(it)) }
+                } else {
+                    Toast.makeText(this, "Не отправилось", Toast.LENGTH_SHORT).show()
                 }
             }
         }.start()
