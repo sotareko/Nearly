@@ -228,6 +228,15 @@ class MainActivity : BaseActivity() {
     override fun onResume() {
         super.onResume()
         // fix: возобновить анимации после профиля
+        // fix: аватар после профиля
+        b.imgAvatar.let { av ->
+            for (t in longArrayOf(0L, 500L, 1000L)) av.postDelayed({
+                if (isFinishing || isDestroyed) return@postDelayed
+                if (av.visibility != View.VISIBLE) av.visibility = View.VISIBLE
+                av.alpha = 1f
+                if (t == 1000L) Avatars.bindMine(av, store)
+            }, t)
+        }
         for (a in floaters) if (a.isPaused) a.resume()
         for (a in idle) if (a.isPaused) a.resume()
         if (ready) {
