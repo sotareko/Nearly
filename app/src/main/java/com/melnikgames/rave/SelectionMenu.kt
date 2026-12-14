@@ -15,8 +15,10 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.text.Editable
 import android.text.Selection
 import android.text.Spannable
+import android.text.method.PasswordTransformationMethod
 import android.view.ActionMode
 import android.view.Gravity
 import android.view.Menu
@@ -31,36 +33,45 @@ import android.widget.Toast
 
 /**
  * Своё меню выделения текста: тёмная плашка, иконка сверху, подпись снизу.
- * Работает одинаково на любой прошивке. Ставится на все выделяемые TextView
- * (setTextIsSelectable / textIsSelectable), кроме EditText.
+ * TextView (выделяемые): Копировать, Выбрать все, Поделиться.
+ * EditText: Вырезать, Копировать, Вставить, Выбрать все.
+ * Поля пароля не трогаем.
  */
 object SelectionMenu {
     private const val BG = 0xFF2E2E2E.toInt()
     private const val ICON_COPY = 0
     private const val ICON_ALL = 1
     private const val ICON_SHARE = 2
+    private const val ICON_CUT = 3
+    private const val ICON_PASTE = 4
 
+    /** Для Activity: сканирует её окно сама. */
     fun attach(activity: Activity) {
         Handler(Looper.getMainLooper()).post {
             if (activity.isFinishing || activity.isDestroyed) return@post
-            val root = activity.window.decorView
-            scan(root)
-            root.viewTreeObserver.addOnGlobalLayoutListener { scan(root) }
+            attachTo(activity.window.decorView)
         }
     }
 
+    /** Для отдельных окон (диалоги): SelectionMenu.attachTo(dialog.window!!.decorView) */
+    fun attachTo(root: View) {
+        scan(root)
+        root.viewTreeObserver.addOnGlobalLayoutListener { scan(root) }
+    }
+
     private fun scan(v: View) {
-        if (v is TextView && v !is EditText && v.isTextSelectable &&
-            v.customSelectionActionModeCallback !is Cb
-        ) {
-            v.customSelectionActionModeCallback = Cb(v)
+        if (v is TextView && v.customSelectionActionModeCallback !is Cb) {
+            val pass = v.transformationMethod is PasswordTransformationMethod
+            if (!pass && (v is EditText || v.isTextSelectable)) {
+                v.customSelectionActionModeCallback = Cb(v, v is EditText)
+            }
         }
         if (v is ViewGroup) {
             for (i in 0 until v.childCount) scan(v.getChildAt(i))
         }
     }
 
-    private class Cb(private val tv: TextView) : ActionMode.Callback2() {
+    private class Cb(private val tv: TextView, private val editable: Boolean) : ActionMode.Callback2() {
         private var popup: PopupWindow? = null
         private var actionMode: ActionMode? = null
 
@@ -144,19 +155,31 @@ object SelectionMenu {
             else pw.showAtLocation(tv, Gravity.NO_GRAVITY, x, y)
         }
 
+        private fun hasClip(): Boolean {
+            val cm = tv.context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            return cm.hasPrimaryClip()
+        }
+
         private fun build(): PopupWindow {
             val ctx = tv.context
             val row = LinearLayout(ctx).apply {
                 orientation = LinearLayout.HORIZONTAL
-                setPadding(d(6), d(4), d(6), d(4))
+                setPadding(d(4), d(4), d(4), d(4))
                 background = GradientDrawable().apply {
                     setColor(BG)
                     cornerRadius = d(22).toFloat()
                 }
             }
-            row.addView(button(ctx, ICON_COPY, "Копировать") { copy() })
-            row.addView(button(ctx, ICON_ALL, "Выбрать все") { selectAll() })
-            row.addView(button(ctx, ICON_SHARE, "Поделиться") { share() })
+            if (editable) {
+                row.addView(button(ctx, ICON_CUT, "Вырезать") { cut() })
+                row.addView(button(ctx, ICON_COPY, "Копировать") { copy() })
+                if (hasClip()) row.addView(button(ctx, ICON_PASTE, "Вставить") { paste() })
+                row.addView(button(ctx, ICON_ALL, "Выбрать все") { selectAll() })
+            } else {
+                row.addView(button(ctx, ICON_COPY, "Копировать") { copy() })
+                row.addView(button(ctx, ICON_ALL, "Выбрать все") { selectAll() })
+                row.addView(button(ctx, ICON_SHARE, "Поделиться") { share() })
+            }
             return PopupWindow(
                 row, ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, false
             ).apply {
@@ -169,12 +192,12 @@ object SelectionMenu {
             val b = LinearLayout(ctx)
             b.orientation = LinearLayout.VERTICAL
             b.gravity = Gravity.CENTER_HORIZONTAL
-            b.setPadding(d(10), d(8), d(10), d(8))
+            b.setPadding(d(8), d(8), d(8), d(8))
             b.addView(IconView(ctx, kind), LinearLayout.LayoutParams(d(24), d(24)))
             val t = TextView(ctx)
             t.text = label
             t.setTextColor(Color.WHITE)
-            t.textSize = 12f
+            t.textSize = 11f
             t.maxLines = 1
             t.setPadding(0, d(4), 0, 0)
             b.addView(t)
@@ -186,27 +209,50 @@ object SelectionMenu {
             return b
         }
 
-        private fun selText(): String {
-            val s = minOf(tv.selectionStart, tv.selectionEnd).coerceAtLeast(0)
-            val e = maxOf(tv.selectionStart, tv.selectionEnd).coerceAtLeast(0)
-            return tv.text.subSequence(s, e).toString()
-        }
+        private fun selStart() = minOf(tv.selectionStart, tv.selectionEnd).coerceAtLeast(0)
+        private fun selEnd() = maxOf(tv.selectionStart, tv.selectionEnd).coerceAtLeast(0)
+        private fun selText(): String = tv.text.subSequence(selStart(), selEnd()).toString()
 
         private fun finishSelection() {
             (tv.text as? Spannable)?.let { Selection.setSelection(it, maxOf(tv.selectionEnd, 0)) }
             actionMode?.finish()
         }
 
+        private fun putClip(t: String) {
+            val cm = tv.context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            cm.setPrimaryClip(ClipData.newPlainText("text", t))
+            if (Build.VERSION.SDK_INT < 33) {
+                Toast.makeText(tv.context, "Скопировано", Toast.LENGTH_SHORT).show()
+            }
+        }
+
         private fun copy() {
             val t = selText()
+            if (t.isNotEmpty()) putClip(t)
+            finishSelection()
+        }
+
+        private fun cut() {
+            val t = selText()
             if (t.isNotEmpty()) {
-                val cm = tv.context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                cm.setPrimaryClip(ClipData.newPlainText("text", t))
-                if (Build.VERSION.SDK_INT < 33) {
-                    Toast.makeText(tv.context, "Скопировано", Toast.LENGTH_SHORT).show()
-                }
+                putClip(t)
+                (tv.text as? Editable)?.delete(selStart(), selEnd())
             }
             finishSelection()
+        }
+
+        private fun paste() {
+            val cm = tv.context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            val clip = cm.primaryClip
+            val text = if (clip != null && clip.itemCount > 0) clip.getItemAt(0).coerceToText(tv.context) else null
+            val ed = tv.text as? Editable
+            if (text != null && ed != null) {
+                val s = selStart()
+                val e = selEnd()
+                ed.replace(s, e, text)
+                Selection.setSelection(ed, minOf(s + text.length, ed.length))
+            }
+            actionMode?.finish()
         }
 
         private fun selectAll() {
@@ -258,6 +304,20 @@ object SelectionMenu {
                     p.lineTo(11f, 15.5f)
                     p.lineTo(16f, 9f)
                     c.drawPath(p, line)
+                }
+                ICON_CUT -> {
+                    c.drawCircle(6.5f, 18f, 2.8f, line)
+                    c.drawCircle(17.5f, 18f, 2.8f, line)
+                    c.drawLine(8.4f, 16f, 19f, 4f, line)
+                    c.drawLine(15.6f, 16f, 5f, 4f, line)
+                }
+                ICON_PASTE -> {
+                    c.drawRoundRect(RectF(5f, 4f, 19f, 21f), 2.5f, 2.5f, line)
+                    val clip = RectF(8.5f, 2f, 15.5f, 6f)
+                    c.drawRoundRect(clip, 1.5f, 1.5f, fill)
+                    c.drawRoundRect(clip, 1.5f, 1.5f, line)
+                    c.drawLine(12f, 10f, 12f, 17f, line)
+                    c.drawLine(8.5f, 13.5f, 15.5f, 13.5f, line)
                 }
                 else -> {
                     c.drawCircle(18f, 5f, 2.8f, line)
