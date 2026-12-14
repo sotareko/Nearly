@@ -404,6 +404,7 @@ class DmActivity : AppCompatActivity() {
             var n = 0
             while (!ok && n < 4) {
                 ok = S3.put(prefix + id, body)
+                if (ok) DmNotice.send(me, peer, myName, j)
                 if (!ok) {
                     n++
                     try { Thread.sleep(1500L * n) } catch (e: InterruptedException) { break }
@@ -495,6 +496,7 @@ class DmActivity : AppCompatActivity() {
             var n = 0
             while (!ok && n < 4) {
                 ok = S3.put(key, "1")
+                if (ok) DmNotice.react(me, peer, myName, e)
                 if (!ok) {
                     n++
                     try { Thread.sleep(1500L * n) } catch (ex: InterruptedException) { break }
@@ -544,6 +546,7 @@ class DmActivity : AppCompatActivity() {
     override fun onPause() {
         super.onPause()
         started = false
+        DmNotice.readPeer(this, peer)
         ui.removeCallbacks(tick)
     }
 

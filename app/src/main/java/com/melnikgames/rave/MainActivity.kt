@@ -29,6 +29,7 @@ class MainActivity : BaseActivity() {
     private val store: Store by lazy { Store(this) }
     private lateinit var adapter: RecentAdapter
     private val invites = Invites.Watcher()
+    private val dmNotice = DmNotice.Watcher()
     private val floaters = ArrayList<ObjectAnimator>()
     private var idle: List<ObjectAnimator> = emptyList()
     private var ready = false
@@ -52,6 +53,7 @@ class MainActivity : BaseActivity() {
         for (a in idle) if (a.isStarted && !a.isPaused) a.pause()
         if (invitesOn) {
             invites.stop()
+            dmNotice.stop()
             invitesOn = false
         }
     }
@@ -97,6 +99,7 @@ class MainActivity : BaseActivity() {
         startOnline()
         if (netReady && visible && !invitesOn) {
             invites.start(this)
+            dmNotice.start(this, b.root)
             invitesOn = true
         }
     }
