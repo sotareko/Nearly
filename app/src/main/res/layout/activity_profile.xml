@@ -137,6 +137,26 @@
             </FrameLayout>
 
             <TextView
+                android:id="@+id/btnRemoveAvatar"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center_horizontal"
+                android:layout_marginTop="-26dp"
+                android:background="@drawable/nm_pill_dark"
+                android:clickable="true"
+                android:focusable="true"
+                android:foreground="?attr/selectableItemBackground"
+                android:fontFamily="sans-serif-medium"
+                android:paddingStart="12dp"
+                android:paddingTop="8dp"
+                android:paddingEnd="12dp"
+                android:paddingBottom="8dp"
+                android:text="@string/remove_photo"
+                android:textColor="@color/nm_danger"
+                android:textSize="12sp"
+                android:visibility="gone" />
+
+            <TextView
                 android:id="@+id/txtProfileName"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -150,42 +170,17 @@
                 android:textSize="28sp"
                 android:visibility="gone" />
 
-            <LinearLayout
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_gravity="center_horizontal"
-                android:layout_marginTop="16dp"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
-
-                <Button
-                    android:id="@+id/btnChangeAvatar"
-                    style="@style/NmButtonTonal"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:minHeight="48dp"
-                    android:text="@string/change_photo" />
-
-                <Button
-                    android:id="@+id/btnRemoveAvatar"
-                    style="@style/Widget.Material3.Button.TextButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="4dp"
-                    android:minHeight="48dp"
-                    android:text="@string/remove_photo"
-                    android:textColor="@color/nm_danger" />
-            </LinearLayout>
-
-            <TextView
+            <!-- смена фото по тапу на аватар; id нужны коду -->
+            <View
+                android:id="@+id/btnChangeAvatar"
+                android:layout_width="0dp"
+                android:layout_height="0dp"
+                android:visibility="gone" />
+            <View
                 android:id="@+id/txtEditHint"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:gravity="center"
-                android:text="@string/profile_edit_hint"
-                android:textColor="@color/nm_text_dim"
-                android:textSize="13sp" />
+                android:layout_width="0dp"
+                android:layout_height="0dp"
+                android:visibility="gone" />
 
             <!-- Имя -->
             <com.google.android.material.card.MaterialCardView
