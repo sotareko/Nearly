@@ -103,6 +103,7 @@ class AdminActivity : BaseActivity() {
     }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        SelectionMenu.attach(this)
         AdminFx.prepare(this)
         if (FirebaseAuth.getInstance().currentUser?.uid != ADMIN_UID) {
             finish()

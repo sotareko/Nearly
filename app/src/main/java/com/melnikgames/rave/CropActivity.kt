@@ -34,6 +34,7 @@ class CropActivity : Activity() {
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        SelectionMenu.attach(this)
         aw = intent.getIntExtra("aw", 1).coerceAtLeast(1)
         ah = intent.getIntExtra("ah", 1).coerceAtLeast(1)
         val uri = intent.data

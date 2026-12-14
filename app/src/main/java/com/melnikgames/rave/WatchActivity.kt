@@ -87,6 +87,7 @@ class WatchActivity : BaseActivity() {
     }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        SelectionMenu.attach(this)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         b = ActivityWatchBinding.inflate(layoutInflater)
         setContentView(b.root)

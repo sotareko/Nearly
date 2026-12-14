@@ -48,6 +48,7 @@ class CreateRoomActivity : BaseActivity() {
     }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        SelectionMenu.attach(this)
         b = ActivityCreateRoomBinding.inflate(layoutInflater)
         setContentView(b.root)
         enterEdgeToEdge()

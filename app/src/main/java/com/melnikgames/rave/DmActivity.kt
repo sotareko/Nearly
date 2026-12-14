@@ -78,6 +78,7 @@ class DmActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        SelectionMenu.attach(this)
         peer = intent.getStringExtra("uid") ?: ""
         peerName = intent.getStringExtra("name") ?: "Личные сообщения"
         me = FirebaseAuth.getInstance().currentUser?.uid ?: ""

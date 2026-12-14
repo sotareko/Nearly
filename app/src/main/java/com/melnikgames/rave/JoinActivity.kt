@@ -85,6 +85,7 @@ class JoinActivity : BaseActivity() {
     }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        SelectionMenu.attach(this)
         b = ActivityJoinBinding.inflate(layoutInflater)
         setContentView(b.root)
         setupEdgeToEdge()

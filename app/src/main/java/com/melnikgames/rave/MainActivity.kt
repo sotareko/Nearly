@@ -124,6 +124,7 @@ class MainActivity : BaseActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         setTheme(R.style.Theme_Nearly)
         super.onCreate(savedInstanceState)
+        SelectionMenu.attach(this)
         if (!Fb.isSignedIn()) {
             Fb.goAuth(this)
             return

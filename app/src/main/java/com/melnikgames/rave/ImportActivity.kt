@@ -15,6 +15,7 @@ class ImportActivity : BaseActivity() {
     }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        SelectionMenu.attach(this)
         b = ActivityImportBinding.inflate(layoutInflater)
         setContentView(b.root)
         enterEdgeToEdge()

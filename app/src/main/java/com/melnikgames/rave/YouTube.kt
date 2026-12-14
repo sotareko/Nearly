@@ -322,6 +322,7 @@ class YouTubeSearchActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        SelectionMenu.attach(this)
         val text = ContextCompat.getColor(this, R.color.nm_text)
         val root = LinearLayout(this)
         root.orientation = LinearLayout.VERTICAL

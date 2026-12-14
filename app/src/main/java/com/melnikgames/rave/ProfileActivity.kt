@@ -30,6 +30,7 @@ class ProfileActivity : BaseActivity() {
     }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        SelectionMenu.attach(this)
         b = ActivityProfileBinding.inflate(layoutInflater)
         setContentView(b.root)
         androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)

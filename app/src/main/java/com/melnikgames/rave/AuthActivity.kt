@@ -46,6 +46,7 @@ class AuthActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         setTheme(R.style.Theme_Nearly)
         super.onCreate(savedInstanceState)
+        SelectionMenu.attach(this)
         Fb.track(application)
         Fb.authPending = false
         window.setBackgroundDrawable(ColorDrawable(androidx.core.content.ContextCompat.getColor(this, R.color.nm_bg)))

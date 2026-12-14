@@ -30,6 +30,7 @@ class TutorialActivity : BaseActivity() {
     private var closing = false
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        SelectionMenu.attach(this)
         setContentView(R.layout.activity_tutorial)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         window.statusBarColor = Color.TRANSPARENT
