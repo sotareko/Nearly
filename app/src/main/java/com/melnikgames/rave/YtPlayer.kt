@@ -42,7 +42,9 @@ internal class YtExoPlayer(
     private val base: ExoPlayer,
     id: String
 ) : ExoPlayer by base {
-    private val videoId = if (Regex("[A-Za-z0-9_-]{11}").matches(id)) id else ""
+    private val videoId = if (YouTube.validId(id)) id else ""
+    private val tw = Twitch.isId(videoId)
+    private val live = Twitch.isLive(videoId)
     private var web: YtWebView? = null
     private var ready = false
     private var released = false
@@ -61,6 +63,10 @@ internal class YtExoPlayer(
         w.settings.javaScriptEnabled = true
         w.settings.domStorageEnabled = true
         w.settings.mediaPlaybackRequiresUserGesture = false
+        if (tw) {
+            w.settings.useWideViewPort = true
+            w.settings.loadWithOverviewMode = true
+        }
         w.setBackgroundColor(Color.BLACK)
         w.webChromeClient = object : WebChromeClient() {
             override fun onConsoleMessage(m: ConsoleMessage): Boolean {
@@ -94,7 +100,7 @@ function play(){if(p)p.playVideo();}
 function pause(){if(p)p.pauseVideo();}
 function seek(ms){if(p)p.seekTo(ms/1000,true);}
 </script></body></html>"""
-        lastHtml = html
+        lastHtml = if (tw) Twitch.html(videoId) else html
         load()
     }
 
@@ -109,7 +115,7 @@ function seek(ms){if(p)p.seekTo(ms/1000,true);}
         w.postDelayed({
             if (released || ready) return@postDelayed
             if (tries < 3) load()
-            else a.wToast("Плеер YouTube не отвечает: " + lastErr.ifEmpty { "нет ответа от youtube.com" })
+            else a.wToast("Плеер не отвечает: " + lastErr.ifEmpty { "нет ответа от сервера" })
         }, 9000L)
     }
 
@@ -190,7 +196,8 @@ function seek(ms){if(p)p.seekTo(ms/1000,true);}
         web?.post {
             if (released) return@post
             a.wToast(
-                if (c == 101 || c == 150 || c == 153) "Автор запретил показ этого видео вне YouTube"
+                if (c == 1000) "Стример сейчас не в эфире"
+                else if (c == 101 || c == 150 || c == 153) "Автор запретил показ этого видео вне YouTube"
                 else "Видео не воспроизводится (ошибка $c)"
             )
         }
@@ -200,7 +207,7 @@ function seek(ms){if(p)p.seekTo(ms/1000,true);}
         web?.post {
             if (released) return@post
             val now = SystemClock.elapsedRealtime()
-            if (now >= guardUntil) {
+            if (!live && now >= guardUntil) {
                 pos = p
                 posAt = now
             }

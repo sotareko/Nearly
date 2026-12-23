@@ -286,11 +286,13 @@ object YouTube {
         }, { _ -> onFail("Нужно войти в аккаунт") })
     }
 
+    fun validId(s: String) = Twitch.isId(s) || Regex("[A-Za-z0-9_-]{11}").matches(s)
+
     fun open(a: Activity, code: String, videoId: String, title: String = "") {
-        if (!Regex("[A-Za-z0-9_-]{11}").matches(videoId)) return
+        if (!validId(videoId)) return
         a.startActivity(
             Intent(a, WatchActivity::class.java)
-                .putExtra("v_uri", "yt:" + videoId).putExtra("v_name", title.ifEmpty { "YouTube" })
+                .putExtra("v_uri", "yt:" + videoId).putExtra("v_name", title.ifEmpty { if (Twitch.isId(videoId)) "Twitch" else "YouTube" })
                 .putExtra("v_size", 0L).putExtra("v_dur", 0L).putExtra("v_cloud", false).putExtra("room", code)
         )
     }

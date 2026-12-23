@@ -29,6 +29,7 @@ class ImportActivity : BaseActivity() {
         b.btnBack.setOnClickListener { finish() }
         b.btnPick.setOnClickListener { pick() }
         b.cardPick.setOnClickListener { pick() }
+        Twitch.addButton(this, b.cardPick)
         YouTube.addButton(this, b.cardPick)
         b.btnNext.setOnClickListener {
             video?.let { v ->
