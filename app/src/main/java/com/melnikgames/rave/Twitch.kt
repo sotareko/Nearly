@@ -36,11 +36,8 @@ object Twitch {
         btn.typeface = Typeface.DEFAULT_BOLD
         btn.gravity = Gravity.CENTER
         btn.setTextColor(ContextCompat.getColor(a, R.color.nm_text))
-        val bg = GradientDrawable()
-        bg.setColor(0xFF181B1F.toInt())
-        bg.cornerRadius = 20 * d
-        bg.setStroke(d.toInt(), 0xFF262A30.toInt())
-        btn.background = bg
+        btn.setBackgroundResource(R.drawable.fur_surface_dark)
+        btn.clipToOutline = true
         btn.setOnClickListener { ask(a) }
         parent.addView(btn, parent.indexOfChild(anchor) + 1)
         val lp = btn.layoutParams
