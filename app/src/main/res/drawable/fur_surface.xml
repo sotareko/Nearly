@@ -12,13 +12,5 @@
             <corners android:radius="28dp" />
         </shape>
     </item>
-    <item>
-        <shape android:shape="rectangle">
-            <gradient
-                android:angle="270"
-                android:startColor="#00FFFFFF"
-                android:endColor="#33FFFFFF" />
-            <corners android:radius="28dp" />
-        </shape>
-    </item>
+    <item android:drawable="@drawable/fur_tufts" android:alpha="0.6" />
 </layer-list>
